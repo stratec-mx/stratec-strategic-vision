@@ -27,6 +27,13 @@ export const TIPO_COLINDANCIA_ETIQUETA: Record<TipoColindancia, string> = {
   industria: "Industria", escuela: "Escuela", area_verde: "Área verde", otro: "Otro",
 };
 
+/**
+ * Lo que dice un documento de una colindancia: solo contra qué da esa cara y lo que hay enseguida.
+ * Manda lo que escribió el consultor; si no escribió nada, el tipo; si tampoco, "por precisar".
+ */
+export const textoColindancia = (c: { tipo?: TipoColindancia; descripcion?: string }): string =>
+  c.descripcion?.trim() || (c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "Por precisar");
+
 /** Origen de la medida (site_plans.measurement_method). */
 export type MetodoMedicion = "gps_campo" | "levantamiento_campo" | "plano_cliente";
 export const METODO_ETIQUETA: Record<MetodoMedicion, string> = {

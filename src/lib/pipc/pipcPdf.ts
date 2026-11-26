@@ -15,7 +15,7 @@ import {
 import type { DocumentPdfInput } from "@/lib/documentPdf";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "@/lib/plano/geo";
 import { poligonoEspacio, superficie, TIPO_ESPACIO_ETIQUETA, type Nivel } from "@/lib/plano/croquis";
-import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
+import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, textoColindancia, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
 import { leerFoto, type FotoRef } from "@/lib/plano/fotos";
 import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen, type LaminaExterior } from "@/lib/plano/laminas";
@@ -571,12 +571,12 @@ export async function buildPipcPdf(input: DocumentPdfInput, fileName: string): P
     if (!inm || inm.perimetro.length < 3) return false;
     const anillo: LngLat[] = inm.perimetro.map((v) => [v.lng, v.lat]);
     tablaTexto(
-      ["Lado", "Orientación", "Colinda con", "Largo", "Descripción"],
+      ["Lado", "Hacia", "Colinda con (lo que está enseguida)"],
       lados(anillo).map((l) => {
         const c = inm.colindancias[l.indice] ?? {};
-        return [`L${l.indice + 1}`, ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion], c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "", `≈ ${l.largo.toFixed(1)} m`, c.descripcion ?? ""];
+        return [`L${l.indice + 1}`, ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion], textoColindancia(c)];
       }),
-      [0.8, 1.6, 1.8, 1.2, 4],
+      [0.8, 1.6, 7],
     );
     return true;
   };

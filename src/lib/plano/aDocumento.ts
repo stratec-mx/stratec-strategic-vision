@@ -4,7 +4,7 @@
 import type { Finding, Severity } from "@/lib/documentTemplates";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
 import { poligonoEspacio, superficie } from "./croquis";
-import { METODO_ETIQUETA, TIPO_COLINDANCIA_ETIQUETA, type Inmueble } from "./inmuebles";
+import { METODO_ETIQUETA, textoColindancia, type Inmueble } from "./inmuebles";
 import { defSimbolo } from "./simbolos";
 import { contenidoDocumento, type TipoDocumentoPlano } from "./planoPdf";
 
@@ -39,8 +39,7 @@ export function descripcionDesdePlano(inm: Inmueble, plantillaId: string): strin
     );
     const cols = lados(anillo).map((l) => {
       const c = inm.colindancias[l.indice] ?? {};
-      const con = c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo].toLowerCase() : "colindancia por precisar";
-      return `- Al ${ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion].toLowerCase()}: ${con}, ${num(l.largo)} m${c.descripcion ? `; ${c.descripcion}` : ""}.`;
+      return `- Al ${ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion].toLowerCase()}: ${textoColindancia(c).replace(/\.$/, "")}.`;
     });
     p.push(`Colindancias:\n${cols.join("\n")}`);
   }

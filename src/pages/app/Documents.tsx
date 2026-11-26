@@ -25,6 +25,9 @@ import { cargar as cargarInmuebles } from "@/lib/plano/inmuebles";
 import { descripcionDesdePlano, fusionarHallazgos, hallazgosDesdePlano, tipoPlanoPara, ubicacionDesdePlano } from "@/lib/plano/aDocumento";
 import { agregarAnexoPlano } from "@/lib/plano/planoPdf";
 import { PipcBloque, PipcDatos } from "@/components/app/pipc/PipcEditor";
+import { OpcionesConOtro } from "@/components/app/OpcionesConOtro";
+import { useUsuariosConRol } from "@/components/app/Responsable";
+import { ESTRATEGIAS_TRATAMIENTO, RESPONSABLES, RIESGOS_CATALOGO, areasParaHallazgos, separarTratamiento, unirTratamiento, type EstrategiaTratamiento } from "@/lib/documentCatalogos";
 
 type ClientRow = { id: string; name: string; contact_name: string | null };
 
@@ -331,6 +334,9 @@ export const DocumentEditor = () => {
   const setMeta = (k: keyof DocumentData["meta"], v: string) => patch((d) => ({ ...d, meta: { ...d.meta, [k]: v } }));
   // Inmuebles capturados en el módulo Inmuebles y plano (por ahora viven en este navegador).
   const inmuebles = useMemo(() => cargarInmuebles().inmuebles, []);
+  const usuarios = useUsuariosConRol(isAdmin);
+  const consultores = useMemo(() => usuarios.map((u) => u.nombre).filter(Boolean), [usuarios]);
+  const areas = useMemo(() => areasParaHallazgos(inmuebles.find((i) => i.id === data?.meta.inmuebleId)), [inmuebles, data?.meta.inmuebleId]);
   const traerDelPlano = () => {
     const inm = inmuebles.find((i) => i.id === data?.meta.inmuebleId);
     if (!inm || !template) return;
@@ -425,7 +431,7 @@ export const DocumentEditor = () => {
               <Input className="rounded-none" value={data.meta.recipient ?? ""} onChange={(e) => setMeta("recipient", e.target.value)} />
             </Field>
             <Field label="Elaboró (consultor)">
-              <Input className="rounded-none" value={data.meta.consultant ?? ""} placeholder="Nombre y cargo" onChange={(e) => setMeta("consultant", e.target.value)} />
+              <OpcionesConOtro valor={data.meta.consultant ?? ""} opciones={consultores} placeholder="Elegir consultor" etiqueta="Elaboró (consultor)" onCambio={(v) => setMeta("consultant", v)} />
             </Field>
             <Field label="Inmueble del plano (anexo)">
               <div className="flex gap-2">
@@ -480,7 +486,7 @@ export const DocumentEditor = () => {
                 {data.findings.map((f, k) => (
                   <RowBox key={f.id} index={k} onRemove={() => findingsOps.remove(k)}>
                     <div className="grid sm:grid-cols-12 gap-2">
-                      <Input className="rounded-none sm:col-span-4" placeholder="Área (p. ej. Acceso principal)" value={f.area} onChange={(e) => findingsOps.update(k, { area: e.target.value })} />
+                      <OpcionesConOtro className="sm:col-span-4" valor={f.area} opciones={areas} placeholder="Elegir área" etiqueta="Área" onCambio={(v) => findingsOps.update(k, { area: v })} />
                       <div className="sm:col-span-3">
                         <Select value={f.severity} onValueChange={(v) => findingsOps.update(k, { severity: v as Severity })}>
                           <SelectTrigger className="rounded-none"><SelectValue /></SelectTrigger>
@@ -526,7 +532,7 @@ export const DocumentEditor = () => {
                           <SelectContent>{(Object.keys(TERM_LABEL) as Term[]).map((t) => <SelectItem key={t} value={t}>{TERM_LABEL[t]}</SelectItem>)}</SelectContent>
                         </Select>
                       </div>
-                      <Input className="rounded-none sm:col-span-5" placeholder="Responsable" value={a.responsible} onChange={(e) => actionsOps.update(k, { responsible: e.target.value })} />
+                      <OpcionesConOtro className="sm:col-span-5" valor={a.responsible} opciones={RESPONSABLES} placeholder="Elegir responsable" etiqueta="Responsable" onCambio={(v) => actionsOps.update(k, { responsible: v })} />
                     </div>
                   </RowBox>
                 ))}
@@ -624,7 +630,7 @@ const LevelBadge = ({ score }: { score: number }) => {
 const RiskRow = ({ risk: r, index, onChange, onRemove }: { risk: Risk; index: number; onChange: (p: Partial<Risk>) => void; onRemove: () => void }) => (
   <RowBox index={index} onRemove={onRemove}>
     <div className="grid sm:grid-cols-12 gap-2">
-      <Input className="rounded-none sm:col-span-12 font-medium" placeholder={`R-${String(index + 1).padStart(2, "0")} · Nombre del riesgo (p. ej. Robo a mano armada en recepción)`} value={r.name} onChange={(e) => onChange({ name: e.target.value })} />
+      <OpcionesConOtro className="sm:col-span-12" valor={r.name} grupos={RIESGOS_CATALOGO} placeholder={`R-${String(index + 1).padStart(2, "0")} · Elegir riesgo`} etiqueta="Riesgo" onCambio={(v) => onChange({ name: v })} />
       <Input className="rounded-none sm:col-span-6" placeholder="Causa / amenaza" value={r.cause} onChange={(e) => onChange({ cause: e.target.value })} />
       <Input className="rounded-none sm:col-span-6" placeholder="Consecuencia" value={r.consequence} onChange={(e) => onChange({ consequence: e.target.value })} />
       <div className="sm:col-span-4">
@@ -641,10 +647,29 @@ const RiskRow = ({ risk: r, index, onChange, onRemove }: { risk: Risk; index: nu
       </div>
       <div className="sm:col-span-4"><LevelBadge score={riskScore(r)} /></div>
       <Input className="rounded-none sm:col-span-6" placeholder="Controles existentes" value={r.controls} onChange={(e) => onChange({ controls: e.target.value })} />
-      <Input className="rounded-none sm:col-span-6" placeholder="Tratamiento propuesto" value={r.treatment} onChange={(e) => onChange({ treatment: e.target.value })} />
+      <Tratamiento valor={r.treatment} onCambio={(v) => onChange({ treatment: v })} />
     </div>
   </RowBox>
 );
+
+/** Tratamiento: estrategia de ISO 31000 (lista) y la medida concreta (texto). */
+const Tratamiento = ({ valor, onCambio }: { valor: string; onCambio: (v: string) => void }) => {
+  const { estrategia, detalle } = separarTratamiento(valor);
+  return (
+    <div className="sm:col-span-6 grid grid-cols-5 gap-2">
+      <div className="col-span-2">
+        <Select value={estrategia ?? "__sin__"} onValueChange={(v) => onCambio(unirTratamiento(v === "__sin__" ? undefined : (v as EstrategiaTratamiento), detalle))}>
+          <SelectTrigger className="rounded-none" aria-label="Estrategia de tratamiento"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__sin__"><span className="text-steel">Tratamiento</span></SelectItem>
+            {ESTRATEGIAS_TRATAMIENTO.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <Input className="rounded-none col-span-3" placeholder="Medida (p. ej. botón de pánico)" value={detalle} onChange={(e) => onCambio(unirTratamiento(estrategia, e.target.value))} />
+    </div>
+  );
+};
 
 const HeatmapPreview = ({ risks }: { risks: Risk[] }) => (
   <div className="flex gap-6 flex-wrap items-start">

@@ -283,7 +283,7 @@ export function PanelExterior(p: Props) {
       {tienePredio && (
         <section className={tarjeta} aria-label="Colindancias">
           <h3 className="mb-1 text-[13px] font-semibold text-pn-texto">3 · Colindancias</h3>
-          <p className="mb-2 text-[12px] text-pn-sub">La orientación se calcula sola según hacia dónde da cada lado; puedes corregirla.</p>
+          <p className="mb-2 text-[12px] text-pn-sub">Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. En los documentos sale solo eso, sin medidas.</p>
           <div className="flex flex-col gap-2">
             {ls.map((l) => {
               const c = inm.colindancias[l.indice] ?? {};
@@ -300,7 +300,7 @@ export function PanelExterior(p: Props) {
                       Lado {l.indice + 1} · {ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion]}
                     </span>
                     <span className="text-pn-sub">
-                      {c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "sin tipo"} · {fmtM(l.largo)}
+                      <span className="line-clamp-1 max-w-[11rem] text-right">{c.descripcion?.trim() || (c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "por precisar")}</span>
                     </span>
                   </button>
                   {abierto && (
@@ -315,7 +315,7 @@ export function PanelExterior(p: Props) {
                         </select>
                       </label>
                       <label>
-                        <span className={etiqueta}>Colinda con</span>
+                        <span className={etiqueta}>Tipo</span>
                         <select value={c.tipo ?? ""} onChange={(e) => setCol(l.indice, { tipo: (e.target.value || undefined) as TipoColindancia | undefined })} className={campo}>
                           <option value="">Elegir…</option>
                           {TIPOS_COLINDANCIA.map((t) => (
@@ -324,8 +324,8 @@ export function PanelExterior(p: Props) {
                         </select>
                       </label>
                       <label className="col-span-2">
-                        <span className={etiqueta}>Descripción</span>
-                        <input value={c.descripcion ?? ""} onChange={(e) => setCol(l.indice, { descripcion: e.target.value })} placeholder="Ej. calle de dos carriles, barda de 3 m" className={campo} />
+                        <span className={etiqueta}>Colinda con (lo que está enseguida)</span>
+                        <textarea rows={2} value={c.descripcion ?? ""} onChange={(e) => setCol(l.indice, { descripcion: e.target.value })} placeholder="Ej. Calle Morelos; enseguida, tienda de abarrotes y parada de transporte público" className={campo} />
                       </label>
                     </div>
                   )}

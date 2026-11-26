@@ -35,3 +35,19 @@ describe("plurales", () => {
     expect(plural("luminaria", 2)).toBe("luminarias");
   });
 });
+
+import { textoColindancia } from "./inmuebles";
+describe("colindancias en el documento", () => {
+  it("dice solo hacia dónde da y lo que está enseguida, sin medidas", () => {
+    const inm = ejemploTemixco();
+    inm.colindancias = inm.colindancias.map((c, i) => (i === 0 ? { ...c, descripcion: "Calle Morelos; enseguida, tienda de abarrotes" } : c));
+    const bloque = descripcionDesdePlano(inm, "diagnostico-seguridad").split("Colindancias:\n")[1].split("\n\n")[0];
+    expect(bloque).toMatch(/^- Al \S+: Calle Morelos; enseguida, tienda de abarrotes\.$/m);
+    expect(bloque).not.toMatch(/\d m\b/);
+  });
+  it("sin texto usa el tipo y, sin tipo, queda por precisar", () => {
+    expect(textoColindancia({ descripcion: "  Barda del vecino " })).toBe("Barda del vecino");
+    expect(textoColindancia({ tipo: "calle" })).toBe("Calle");
+    expect(textoColindancia({})).toBe("Por precisar");
+  });
+});
