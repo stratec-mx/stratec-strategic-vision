@@ -143,7 +143,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               className="flex items-center gap-4 mb-6"
             >
               <div className="h-px w-10 bg-[#C4A04A]/70" />
-              <span className="font-condensed text-[0.82rem] uppercase tracking-[0.35em] text-[#E0BE66]">
+              <span className="font-condensed text-[1rem] uppercase tracking-[0.35em] text-[#E0BE66]">
                 Servicios · STRATEC
               </span>
             </motion.div>
@@ -211,7 +211,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                 className="border-l-4 border-[#C4A04A]/55 pl-6 pr-4 py-6 bg-[rgba(196,160,74,0.03)]"
               >
                 {/* Etiqueta visible — señal semántica para crawlers */}
-                <span className="font-condensed text-[0.78rem] uppercase tracking-[0.38em] text-[#E0BE66] block mb-4">
+                <span className="font-condensed text-[0.95rem] uppercase tracking-[0.38em] text-[#E0BE66] block mb-4">
                   ── Resumen ejecutivo
                 </span>
 
@@ -255,7 +255,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                 >
                   <div className="flex items-center gap-3 mb-8">
                     <div className="h-px w-8 bg-[#C4A04A]/40" />
-                    <span className="font-condensed text-[0.8rem] uppercase tracking-[0.3em] text-[#E0BE66]">
+                    <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                       Entregables del servicio
                     </span>
                   </div>
@@ -266,19 +266,19 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                         <tr className="border-b border-[rgba(196,160,74,0.22)]">
                           <th
                             scope="col"
-                            className="text-left font-condensed text-[0.8rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4 pr-6 whitespace-nowrap"
+                            className="text-left font-condensed text-[0.95rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4 pr-6 whitespace-nowrap"
                           >
                             Fase
                           </th>
                           <th
                             scope="col"
-                            className="text-left font-condensed text-[0.8rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4 pr-6"
+                            className="text-left font-condensed text-[0.95rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4 pr-6"
                           >
                             Entregable
                           </th>
                           <th
                             scope="col"
-                            className="text-left font-condensed text-[0.8rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4"
+                            className="text-left font-condensed text-[0.95rem] uppercase tracking-[0.22em] text-[#E0BE66] pb-4"
                           >
                             Qué resuelve
                           </th>
@@ -290,7 +290,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                             key={i}
                             className="border-b border-[rgba(255,255,255,0.04)] hover:bg-[rgba(196,160,74,0.03)] transition-colors duration-200"
                           >
-                            <td className="py-4 pr-6 font-condensed text-[0.85rem] text-[#E0BE66] whitespace-nowrap align-top leading-relaxed">
+                            <td className="py-4 pr-6 font-condensed text-[1rem] text-[#E0BE66] whitespace-nowrap align-top leading-relaxed">
                               {row.fase}
                             </td>
                             <td className="py-4 pr-6 font-condensed text-[0.98rem] text-white/90 align-top leading-relaxed">
@@ -322,7 +322,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                   {deliverablesListTitle && (
                     <div className="flex items-center gap-3 mb-7">
                       <div className="h-px w-8 bg-[#C4A04A]/40" />
-                      <span className="font-condensed text-[0.8rem] uppercase tracking-[0.3em] text-[#E0BE66]">
+                      <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                         {deliverablesListTitle}
                       </span>
                     </div>
@@ -367,7 +367,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               className="flex items-center gap-3 mb-12"
             >
               <div className="h-px w-8 bg-[#C4A04A]/40" />
-              <span className="font-condensed text-[0.8rem] uppercase tracking-[0.3em] text-[#E0BE66]">
+              <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                 Alcance del servicio
               </span>
             </motion.div>
@@ -440,7 +440,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               {/* Título de sección */}
               <div className="flex items-center gap-3 mb-10">
                 <div className="h-px w-8 bg-[#C4A04A]/40" />
-                <span className="font-condensed text-[0.8rem] uppercase tracking-[0.3em] text-[#E0BE66]">
+                <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                   Metodología y estándares
                 </span>
               </div>
@@ -454,7 +454,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                     className="border border-[rgba(196,160,74,0.25)] bg-[rgba(196,160,74,0.04)] px-4 py-2.5"
                     title={`${m.label} — ${m.desc}`}
                   >
-                    <span className="font-condensed text-[0.82rem] font-medium text-[#E0BE66] tracking-[0.12em]">
+                    <span className="font-condensed text-[1rem] font-medium text-[#E0BE66] tracking-[0.12em]">
                       {m.label}
                     </span>
                     <span className="font-condensed text-[0.68rem] text-white/35 ml-2 tracking-[0.06em]">
@@ -477,12 +477,12 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               viewport={{ once: true }}
               transition={{ duration: 0.6 }}
             >
-              <p className="font-condensed text-[0.8rem] uppercase tracking-[0.35em] text-[#E0BE66] mb-8">
+              <p className="font-condensed text-[0.95rem] uppercase tracking-[0.35em] text-[#E0BE66] mb-8">
                 — Cada propuesta se construye sobre el alcance específico del proyecto
               </p>
               <motion.a
                 href="/#contact"
-                className="inline-flex items-center gap-3 font-condensed font-medium text-[0.82rem] uppercase tracking-[0.22em] text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-10 py-4 hover:bg-[rgba(196,160,74,0.08)] hover:border-[#C4A04A] hover:text-white transition-all duration-300"
+                className="inline-flex items-center gap-3 font-condensed font-medium text-[1rem] uppercase tracking-[0.22em] text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-10 py-4 hover:bg-[rgba(196,160,74,0.08)] hover:border-[#C4A04A] hover:text-white transition-all duration-300"
                 whileHover={{ x: 2 }}
               >
                 {cta}
@@ -596,7 +596,7 @@ function BlockItem({
                 <a
                   href="/#contact"
                   tabIndex={open ? undefined : -1}
-                  className="inline-flex items-center gap-2 font-condensed text-[0.72rem] uppercase tracking-[0.2em]
+                  className="inline-flex items-center gap-2 font-condensed text-[0.9rem] uppercase tracking-[0.2em]
                              text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-6 py-2.5
                              hover:bg-[rgba(196,160,74,0.1)] hover:border-[#C4A04A] transition-all duration-300"
                 >
@@ -616,7 +616,7 @@ function SectionLabel({ children }: { children: string }) {
   return (
     <div className="flex items-center gap-3 mb-8">
       <div className="h-px w-8 bg-[#C4A04A]/40" />
-      <span className="font-condensed text-[0.8rem] uppercase tracking-[0.3em] text-[#E0BE66]">
+      <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
         {children}
       </span>
     </div>
