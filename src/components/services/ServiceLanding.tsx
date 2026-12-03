@@ -175,7 +175,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.25 }}
-              className="font-condensed font-light text-[1.05rem] text-white/60 leading-[1.8] max-w-2xl"
+              className="font-condensed text-[1.1rem] md:text-[1.18rem] text-white/85 leading-[1.75] max-w-2xl"
             >
               {lead}
             </motion.p>
@@ -222,8 +222,8 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
 
                 {/* Párrafo de respuesta directa ≤ 55 palabras — formato RAG */}
                 <p
-                  className="font-condensed font-light text-[0.97rem] leading-[1.9] max-w-3xl"
-                  style={{ color: "rgba(230,228,224,0.72)" }}
+                  className="font-condensed text-[1.08rem] md:text-[1.15rem] leading-[1.85] max-w-3xl"
+                  style={BODY_TEXT}
                 >
                   {ragSnippet.p}
                 </p>
@@ -293,12 +293,12 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                             <td className="py-4 pr-6 font-condensed text-[0.75rem] text-[#C4A04A]/65 whitespace-nowrap align-top leading-relaxed">
                               {row.fase}
                             </td>
-                            <td className="py-4 pr-6 font-condensed text-[0.87rem] text-white/78 align-top leading-relaxed">
+                            <td className="py-4 pr-6 font-condensed text-[0.98rem] text-white/90 align-top leading-relaxed">
                               {row.entregable}
                             </td>
                             <td
-                              className="py-4 font-condensed text-[0.84rem] align-top leading-relaxed"
-                              style={{ color: "rgba(230,228,224,0.52)" }}
+                              className="py-4 font-condensed text-[0.98rem] align-top leading-relaxed"
+                              style={{ color: "rgba(246,245,242,0.85)" }}
                             >
                               {row.queResuelve}
                             </td>
@@ -335,7 +335,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                       return (
                         <li
                           key={i}
-                          className="flex items-start gap-3 font-condensed text-[0.9rem]"
+                          className="flex items-start gap-3 font-condensed text-[1.02rem]"
                           style={{ color: "rgba(230,228,224,0.62)" }}
                         >
                           <span className="text-[#C4A04A]/45 mt-0.5 shrink-0 select-none">·</span>
@@ -393,7 +393,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                 transition={{ duration: 0.5 }}
                 className="mt-12 pt-8 border-t border-[rgba(196,160,74,0.15)]"
               >
-                <p className="font-condensed text-sm text-white/45 tracking-[0.1em]">
+                <p className="font-condensed text-base text-white/75 tracking-[0.1em]">
                   <span className="text-[#C4A04A] uppercase font-medium tracking-[0.18em]">
                     Modalidades:
                   </span>{" "}
@@ -411,7 +411,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                 transition={{ duration: 0.5 }}
                 className="mt-10 pl-5 border-l-2 border-[rgba(196,160,74,0.28)]"
               >
-                <p className="font-condensed italic text-[0.88rem] text-white/40 leading-relaxed">
+                <p className="font-condensed italic text-[1rem] text-white/75 leading-relaxed">
                   {nota}
                 </p>
               </motion.div>
@@ -588,8 +588,8 @@ function BlockItem({
               {/* Descripción + CTA — ocupa el espacio completo */}
               <div className="md:col-span-11">
                 <p
-                  className="font-condensed font-light text-[1rem] leading-[1.85] mb-7"
-                  style={{ color: "rgba(230, 228, 224, 0.72)" }}
+                  className="font-condensed text-[1.08rem] md:text-[1.15rem] leading-[1.8] mb-7"
+                  style={BODY_TEXT}
                 >
                   {block.p}
                 </p>
@@ -623,7 +623,7 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-const BODY_TEXT = { color: "rgba(230,228,224,0.72)" };
+const BODY_TEXT = { color: "rgba(246,245,242,0.94)" };
 
 /* ── Contenido ampliado del servicio, siempre visible ───────────────────── */
 function GuideSections({ sections }: { sections: ServiceGuideSection[] }) {
@@ -641,7 +641,7 @@ function GuideSections({ sections }: { sections: ServiceGuideSection[] }) {
                 {sec.h2}
               </h2>
               {sec.p && (
-                <p className="font-condensed font-light text-[1rem] leading-[1.85] mb-4" style={BODY_TEXT}>
+                <p className="font-condensed text-[1.08rem] md:text-[1.15rem] leading-[1.8] mb-4" style={BODY_TEXT}>
                   {sec.p}
                 </p>
               )}
@@ -650,7 +650,7 @@ function GuideSections({ sections }: { sections: ServiceGuideSection[] }) {
                   {sec.items.map((item, i) => (
                     <li
                       key={item}
-                      className="flex items-start gap-3 font-condensed font-light text-[0.98rem] leading-[1.75]"
+                      className="flex items-start gap-3 font-condensed text-[1.08rem] md:text-[1.12rem] leading-[1.7]"
                       style={BODY_TEXT}
                     >
                       <span className="text-[#C4A04A]/70 shrink-0 min-w-[1.25rem] select-none" aria-hidden="true">
@@ -692,7 +692,7 @@ function FaqSection({ faqs }: { faqs: ServiceFaq[] }) {
                   aria-hidden="true"
                 />
               </summary>
-              <p className="mt-3 font-condensed font-light text-[0.97rem] leading-[1.8]" style={BODY_TEXT}>
+              <p className="mt-3 font-condensed text-[1.08rem] md:text-[1.12rem] leading-[1.75]" style={BODY_TEXT}>
                 {f.a}
               </p>
             </details>
