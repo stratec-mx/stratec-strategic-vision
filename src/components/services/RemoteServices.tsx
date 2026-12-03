@@ -7,11 +7,14 @@ import { REMOTE_GROUPS, remoteServices } from "@/data/remoteServices";
 export const RemoteServices = ({ intro }: { intro?: string }) => (
   <section className="py-20 md:py-24">
     <div className="mb-12 max-w-3xl">
-      <div className="text-[1rem] uppercase tracking-[0.3em] text-[#E0BE66] mb-4">Servicios a distancia</div>
-      <h2 className="font-display font-light text-3xl md:text-4xl text-smoke leading-tight">
+      <div className="flex items-center gap-4 mb-5">
+        <div className="h-px w-10 bg-[#C4A04A]/70 shrink-0" />
+        <span className="font-condensed text-[0.95rem] md:text-[1rem] uppercase tracking-[0.3em] text-[#E0BE66]">Servicios a distancia</span>
+      </div>
+      <h2 className="font-serif font-light text-3xl md:text-4xl text-white leading-tight">
         Anticiparse es la mejor forma de proteger.
       </h2>
-      <p className="mt-5 text-[1.08rem] md:text-[1.15rem] text-smoke/90 leading-relaxed">
+      <p className="mt-5 font-condensed text-[1.08rem] md:text-[1.15rem] leading-relaxed" style={{ color: "rgba(246,245,242,0.94)" }}>
         {intro ?? "Atendemos a organizaciones de todo el país por videollamada, con entregables digitales y seguimiento puntual."}
       </p>
     </div>
@@ -24,9 +27,9 @@ export const RemoteServices = ({ intro }: { intro?: string }) => (
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: gi * 0.08 }}
-          className="border border-olive/25 bg-navy/40 p-7 flex flex-col"
+          className="border border-[rgba(196,160,74,0.2)] bg-[rgba(196,160,74,0.03)] p-7 flex flex-col hover:border-[#C4A04A]/50 transition-colors duration-300"
         >
-          <div className="font-display text-2xl font-light text-[#E0BE66]">{g.need}</div>
+          <div className="font-serif text-2xl font-light text-[#E0BE66]">{g.need}</div>
           <p className="text-[1rem] text-smoke/80 mt-1 mb-6">{g.text}</p>
           <ul className="space-y-5 flex-1">
             {remoteServices(g).map((s) => (

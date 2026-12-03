@@ -85,7 +85,7 @@ export default function ServicesIndex() {
             <div className="absolute inset-0 grid-bg-light opacity-25" />
           </div>
 
-          <div className="relative container-wide pb-20 pt-44 lg:pt-52">
+          <div className="relative w-full min-w-0 container-wide pb-20 pt-44 lg:pt-52">
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -119,16 +119,6 @@ export default function ServicesIndex() {
             </motion.p>
           </div>
 
-          {/* Scroll indicator */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.2 }}
-            className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-smoke/30"
-          >
-            <span className="font-condensed text-[0.6rem] uppercase tracking-[0.35em]">Scroll</span>
-            <div className="h-10 w-px bg-smoke/25" />
-          </motion.div>
         </section>
 
         {/* ══════════════════════════════════════════════════════

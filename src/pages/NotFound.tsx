@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { motion } from "framer-motion";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { rutaLimpia } from "@/lib/rutaLimpia";
@@ -29,21 +30,32 @@ const NotFound = () => {
   if (!noExiste) return <Navigate to={`${limpia}${search}${hash}`} replace />;
 
   return (
-    <div className="min-h-screen bg-smoke flex flex-col">
+    <div className="min-h-screen bg-navy-deep flex flex-col">
       <Navbar />
-      <main className="flex-1 pt-36 pb-24">
-        <div className="container-wide max-w-2xl mx-auto px-4 text-center">
-          <div className="eyebrow mb-3">— Página no encontrada</div>
-          <div className="font-display text-7xl md:text-8xl font-light text-[#C4A04A] leading-none mb-4" aria-hidden>404</div>
-          <h1 className="font-display text-3xl md:text-4xl text-navy font-light leading-tight mb-4">No encontramos esta página</h1>
-          <p className="text-steel text-[1.08rem] md:text-[1.15rem] leading-relaxed mb-10">
+      <main id="main-content" className="relative flex-1 overflow-hidden pt-36 pb-24">
+        <div className="absolute inset-0 bg-gradient-to-b from-navy-deep via-navy-deep to-[#0D0D18]" aria-hidden />
+        <div className="absolute inset-0 grid-bg-light opacity-25" aria-hidden />
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="relative container-wide max-w-2xl mx-auto text-center"
+        >
+          <div className="flex items-center justify-center gap-4 mb-6">
+            <div className="hidden sm:block h-px w-10 bg-[#C4A04A]/70" />
+            <span className="font-condensed text-[1rem] uppercase tracking-[0.35em] text-[#E0BE66]">Página no encontrada</span>
+            <div className="hidden sm:block h-px w-10 bg-[#C4A04A]/70" />
+          </div>
+          <div className="font-serif text-8xl md:text-9xl font-light text-[#E0BE66] leading-none mb-6" aria-hidden>404</div>
+          <h1 className="font-serif text-3xl md:text-5xl text-white font-light leading-tight tracking-[0.02em] mb-6">No encontramos esta página</h1>
+          <p className="font-condensed text-[1.08rem] md:text-[1.15rem] leading-[1.75] mb-10" style={{ color: "rgba(246,245,242,0.94)" }}>
             Puede que el enlace esté incompleto o que la página haya cambiado de lugar. Desde aquí puedes llegar a lo más buscado.
           </p>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <Link to="/diagnostico" className="inline-flex items-center justify-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors">
               Diagnóstico gratuito <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to="/" className="inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-smoke px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors">
+            <Link to="/" className="inline-flex items-center justify-center font-condensed text-[#E0BE66] border border-[rgba(196,160,74,0.4)] hover:border-[#C4A04A] hover:bg-[rgba(196,160,74,0.08)] hover:text-white px-6 h-12 uppercase tracking-wider text-[0.95rem] transition-colors">
               Ir al inicio
             </Link>
             <a
@@ -51,15 +63,15 @@ const NotFound = () => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => track.whatsappClick("pagina_404")}
-              className="inline-flex items-center justify-center border border-navy/30 text-navy hover:border-navy px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors"
+              className="inline-flex items-center justify-center font-condensed border border-white/25 text-white/90 hover:border-[#C4A04A] hover:text-[#E0BE66] px-6 h-12 uppercase tracking-wider text-[0.95rem] transition-colors"
             >
               Escribir por WhatsApp
             </a>
           </div>
-          <p className="mt-8 text-[0.95rem] text-steel">
-            También puedes ver todos los <Link to="/servicios" className="underline hover:text-navy">servicios</Link>.
+          <p className="mt-10 font-condensed text-[1rem]" style={{ color: "rgba(246,245,242,0.94)" }}>
+            También puedes ver todos los <Link to="/servicios" className="text-[#E0BE66] underline underline-offset-4 hover:text-white">servicios</Link>.
           </p>
-        </div>
+        </motion.div>
       </main>
       <Footer />
     </div>
