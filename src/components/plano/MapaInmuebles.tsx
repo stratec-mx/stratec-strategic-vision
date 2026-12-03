@@ -11,6 +11,8 @@ import "./plano.css";
 import { TerraDraw, TerraDrawLineStringMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { cono, destino, distancia, lados, rumbo, ORIENTACION_CORTA, type LngLat } from "@/lib/plano/geo";
+import { featuresConos } from "@/lib/plano/laminas";
+import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS, type DatosCamara, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { agregarSatelite, llaveEsri, mostrarSatelite } from "@/lib/plano/satelite";
@@ -44,6 +46,8 @@ interface Props {
   verSituacion: "todo" | "diagnostico" | "propuesta";
   /** Fondo del mapa (los de Esri y Google, solo en pantalla). */
   fondo: Fondo;
+  /** Día: bandas completas; noche: recortadas al alcance del infrarrojo. */
+  vision?: ModoVision;
   onErrorFondo(mensaje: string): void;
   onElegirInmueble(id: string): void;
   onClicMapa(p: LngLat): void;
@@ -129,8 +133,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       map.addLayer({ id: "predio-relleno", type: "fill", source: "predio", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#0B1F3A", "fill-opacity": 0.1 } });
       map.addLayer({ id: "predio-borde", type: "line", source: "predio", paint: { "line-color": "#0B1F3A", "line-width": 3 } });
       map.addLayer({ id: "predio-lado-sel", type: "line", source: "predio", filter: ["==", ["get", "lado"], true], paint: { "line-color": "#F59E0B", "line-width": 6 } });
-      map.addLayer({ id: "conos-relleno", type: "fill", source: "conos", paint: { "fill-color": "#1D4ED8", "fill-opacity": ["case", ["get", "sel"], 0.28, 0.16] } });
-      map.addLayer({ id: "conos-borde", type: "line", source: "conos", paint: { "line-color": "#1D4ED8", "line-width": 1.5, "line-opacity": 0.7 } });
+      map.addLayer({ id: "conos-relleno", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], ["case", ["get", "sel"], 0.42, 0.3], ["case", ["get", "sel"], 0.28, 0.16]] } });
+      map.addLayer({ id: "conos-borde", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.5, "line-opacity": 0.7 } });
       map.addLayer({ id: "rutas-linea", type: "line", source: "rutas", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_RUTA, "line-width": 6 } });
       map.addLayer({ id: "rutas-flechas", type: "symbol", source: "rutas", layout: { "symbol-placement": "line", "symbol-spacing": 70, "icon-image": "flecha-ruta", "icon-size": 1.5, "icon-rotation-alignment": "map", "icon-allow-overlap": true } });
       map.addLayer({ id: "recorrido-linea", type: "line", source: "recorrido", paint: { "line-color": "#B7791F", "line-width": 3, "line-dasharray": [2, 1.5] } });
@@ -251,7 +255,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
   }, [herramienta, listo]);
 
   // ── Capas del inmueble seleccionado ──
-  const { sel: selCompleto, elementoSel, ladoSel, recorrido, gps, verSituacion } = props;
+  const { sel: selCompleto, elementoSel, ladoSel, recorrido, gps, verSituacion, vision = "dia" } = props;
   // Filtro diagnóstico / propuesta: lo que no toca ver no se dibuja.
   const sel = useMemo(() => {
     if (!selCompleto || verSituacion === "todo") return selCompleto;
@@ -269,16 +273,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       featuresPredio.push({ type: "Feature", properties: { lado: true }, geometry: { type: "LineString", coordinates: [per[ladoSel], per[(ladoSel + 1) % per.length]] } });
     }
     fuente("predio")?.setData({ type: "FeatureCollection", features: featuresPredio });
-    fuente("conos")?.setData({
-      type: "FeatureCollection",
-      features: (sel?.elementos ?? [])
-        .filter((e) => e.camara)
-        .map((e) => ({
-          type: "Feature",
-          properties: { sel: e.id === elementoSel },
-          geometry: { type: "Polygon", coordinates: [cono([e.lng, e.lat], e.camara!.direccion, e.camara!.angulo, e.camara!.alcance)] },
-        })),
-    });
+    fuente("conos")?.setData({ type: "FeatureCollection", features: featuresConos(sel?.elementos ?? [], vision, elementoSel) });
     fuente("rutas")?.setData({
       type: "FeatureCollection",
       features: (sel?.rutas ?? []).map((r) => ({ type: "Feature", properties: { id: r.id }, geometry: { type: "LineString", coordinates: r.coords } })),
@@ -302,7 +297,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           }
         : vacio,
     );
-  }, [sel, elementoSel, ladoSel, recorrido, gps, listo, herramienta]);
+  }, [sel, elementoSel, ladoSel, recorrido, gps, listo, herramienta, vision]);
 
   // ── Marcadores HTML: cartera, elementos, punta de la cámara y lados ──
   const marcadores = useRef(new Map<string, maplibregl.Marker>());

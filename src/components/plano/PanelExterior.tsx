@@ -11,10 +11,12 @@ import {
   ESTADO_INFO, ESTADOS, METODO_ETIQUETA, TIPO_COLINDANCIA_ETIQUETA, TIPOS_COLINDANCIA,
   type EstadoProyecto, type Inmueble, type MetodoMedicion, type TipoColindancia,
 } from "@/lib/plano/inmuebles";
-import { avisosElemento, CONDICION_INFO, OJO_DE_PEZ, SIMBOLOS, SITUACION_ETIQUETA, type DatosCamara, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
+import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type DatosCamara, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
 import { nuevoId } from "@/lib/plano/croquis";
+import { aplicarFichaCamara, opticaCamara } from "@/lib/plano/camaraOptica";
+import { LeyendaDori } from "./LeyendaDori";
 
 export type VerSituacion = "todo" | "diagnostico" | "propuesta";
 import type { HerramientaMapa } from "./MapaInmuebles";
@@ -377,14 +379,15 @@ export function PanelExterior(p: Props) {
                   <input type="range" min={0} max={359} value={elSel.camara.direccion} onChange={(e) => setCamara({ direccion: Number(e.target.value) })} className="w-full" />
                 </label>
                 <label>
-                  <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°</span>
-                  <input type="range" min={10} max={360} value={elSel.camara.angulo} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full" />
+                  <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°{opticaCamara(elSel.ficha).angulo !== undefined ? " (lo da la ficha)" : ""}</span>
+                  <input type="range" min={10} max={360} value={elSel.camara.angulo} disabled={opticaCamara(elSel.ficha).angulo !== undefined} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full disabled:opacity-50" />
                 </label>
                 <label>
                   <span className={etiqueta}>Alcance: {elSel.camara.alcance} m</span>
                   <input type="range" min={2} max={80} step={0.5} value={elSel.camara.alcance} onChange={(e) => setCamara({ alcance: Number(e.target.value) })} className="w-full" />
                 </label>
-                <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono.</p>
+                <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un edificio o un árbol tapa la vista.</p>
+                <LeyendaDori ficha={elSel.ficha} camara={elSel.camara} />
               </div>
             )}
             <div className="mt-2">
@@ -404,13 +407,8 @@ export function PanelExterior(p: Props) {
                     ...x,
                     elementos: x.elementos.map((el) => {
                       if (el.id !== elSel.id) return el;
-                      const nuevo = { ...el, ...c };
-                      // Ojo de pez: el cono se abre a 360°; al cambiar a otro tipo vuelve a 90°.
-                      const tipoCam = c.ficha?.tipo_camara;
-                      if (nuevo.camara && tipoCam !== undefined && tipoCam !== el.ficha?.tipo_camara) {
-                        nuevo.camara = { ...nuevo.camara, angulo: tipoCam === OJO_DE_PEZ ? 360 : el.camara?.angulo === 360 ? 90 : nuevo.camara.angulo };
-                      }
-                      return nuevo;
+                      // Perfil y óptica: ajustan la apertura y el alcance del cono (ojo de pez = 360°).
+                      return aplicarFichaCamara(el, c);
                     }),
                   }))
                 }

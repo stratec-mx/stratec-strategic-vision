@@ -1,6 +1,7 @@
 // Ficha de un elemento (Documento 04 §13, D-P6): estado de un toque, datos fijos según el tipo y nota.
 // La usan el mapa exterior y el croquis interior.
 
+import { useEffect, useState } from "react";
 import { AlertTriangle, Flag } from "lucide-react";
 import { FotosElemento } from "./FotosElemento";
 import {
@@ -10,6 +11,30 @@ import {
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
+
+/** Número con decimales: guarda el texto mientras se escribe ("2." no se pierde al teclear 2.8). */
+function CampoNumero({ valor, cambiar }: { valor?: number; cambiar: (v: number | undefined) => void }) {
+  const [texto, setTexto] = useState(valor === undefined ? "" : String(valor));
+  useEffect(() => {
+    const n = Number(texto.replace(",", "."));
+    if ((valor === undefined && texto.trim() !== "") || (valor !== undefined && n !== valor)) setTexto(valor === undefined ? "" : String(valor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando el valor cambia desde fuera (p. ej. un perfil).
+  }, [valor]);
+  return (
+    <input
+      inputMode="decimal"
+      value={texto}
+      onChange={(e) => {
+        const t = e.target.value.replace(",", ".");
+        setTexto(t);
+        const n = Number(t);
+        if (t.trim() === "") cambiar(undefined);
+        else if (Number.isFinite(n)) cambiar(n);
+      }}
+      className={campo}
+    />
+  );
+}
 
 function CampoFicha({ c, valor, cambiar }: { c: Campo; valor: Ficha[string]; cambiar: (v: Ficha[string]) => void }) {
   if (c.tipo === "opcion") {
@@ -30,16 +55,7 @@ function CampoFicha({ c, valor, cambiar }: { c: Campo; valor: Ficha[string]; cam
       <label className="block">
         <span className={etiqueta}>{c.etiqueta}</span>
         <div className="flex items-center gap-1.5">
-          <input
-            inputMode="decimal"
-            value={typeof valor === "number" ? String(valor) : ""}
-            onChange={(e) => {
-              const t = e.target.value.replace(",", ".");
-              const n = Number(t);
-              cambiar(t === "" ? undefined : Number.isFinite(n) ? n : valor);
-            }}
-            className={campo}
-          />
+          <CampoNumero valor={typeof valor === "number" ? valor : undefined} cambiar={cambiar} />
           <span className="text-[13px] text-pn-sub">{c.unidad}</span>
         </div>
       </label>

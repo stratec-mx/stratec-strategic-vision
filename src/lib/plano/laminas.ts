@@ -3,13 +3,30 @@
 
 import * as maplibregl from "maplibre-gl";
 import urlWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { cono, lados, type LngLat } from "./geo";
+import { cono, lados, sectorAnular, type LngLat } from "./geo";
+import { alcanceVisible, bandasCamara, opticaCamara, type ModoVision } from "./camaraOptica";
 import { claseAbertura, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, superficie, type Nivel, type P } from "./croquis";
 import type { ElementoMapa, Inmueble } from "./inmuebles";
 import { COLOR_RUTA, defSimbolo } from "./simbolos";
 
 // Documentos arma el anexo sin abrir el mapa: el motor necesita su worker también aquí.
 maplibregl.setWorkerUrl(urlWorker);
+
+/** Conos de las cámaras: bandas de detalle (DORI) si la ficha permite calcularlas; si no, el cono azul. */
+export function featuresConos(elementos: ElementoMapa[], vision: ModoVision, elementoSel?: string | null): GeoJSON.Feature[] {
+  const out: GeoJSON.Feature[] = [];
+  for (const e of elementos) {
+    if (!e.camara) continue;
+    const c = e.camara;
+    const o = opticaCamara(e.ficha);
+    const sel = e.id === elementoSel;
+    const bandas = bandasCamara(c, o, vision);
+    const alcance = alcanceVisible(c, o, vision);
+    for (const b of bandas) out.push({ type: "Feature", properties: { sel, color: b.color }, geometry: { type: "Polygon", coordinates: sectorAnular([e.lng, e.lat], c.direccion, c.angulo, b.desde, b.hasta) } });
+    if (alcance > 0) out.push({ type: "Feature", properties: { sel, borde: bandas.length > 0 }, geometry: { type: "Polygon", coordinates: [cono([e.lng, e.lat], c.direccion, c.angulo, alcance)] } });
+  }
+  return out;
+}
 
 const ESTILO_OSM = "https://tiles.openfreemap.org/styles/liberty";
 
@@ -53,9 +70,10 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], a
     map.addLayer({ id: "predio-l", type: "line", source: "predio", paint: { "line-color": "#0B1F3A", "line-width": 3 } });
     map.addSource("conos", {
       type: "geojson",
-      data: fc(elementos.filter((e) => e.camara).map((e) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [cono([e.lng, e.lat], e.camara!.direccion, e.camara!.angulo, e.camara!.alcance)] } }))),
+      data: fc(featuresConos(elementos, "dia")),
     });
-    map.addLayer({ id: "conos", type: "fill", source: "conos", paint: { "fill-color": "#1D4ED8", "fill-opacity": 0.18, "fill-outline-color": "#1D4ED8" } });
+    map.addLayer({ id: "conos", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], 0.32, 0.18] } });
+    map.addLayer({ id: "conos-l", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.2, "line-opacity": 0.7 } });
     map.addSource("rutas", { type: "geojson", data: fc(inm.rutas.map((r) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }))) });
     map.addLayer({ id: "rutas", type: "line", source: "rutas", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_RUTA, "line-width": 5 } });
     // Lados del predio: número de lado (para el cuadro de colindancias).

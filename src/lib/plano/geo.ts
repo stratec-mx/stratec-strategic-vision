@@ -83,6 +83,30 @@ export function cono(centro: LngLat, direccion: number, angulo: number, alcance:
   return puntos;
 }
 
+/**
+ * Banda de un cono entre dos distancias (anillo parcial), como anillos GeoJSON.
+ * Con apertura de 360° es una corona: anillo exterior y, si desde > 0, un hueco.
+ */
+export function sectorAnular(centro: LngLat, direccion: number, angulo: number, desde: number, hasta: number, pasos = 24): LngLat[][] {
+  const abre = Math.max(1, Math.min(360, angulo));
+  const inicio = direccion - abre / 2;
+  const arco = (r: number) => Array.from({ length: pasos + 1 }, (_, i) => destino(centro, r, inicio + (abre * i) / pasos));
+  if (abre >= 360) {
+    const fuera = arco(hasta);
+    const anillos = [[...fuera.slice(0, -1), fuera[0]]];
+    if (desde > 0) {
+      const dentro = arco(desde).reverse();
+      anillos.push([...dentro.slice(0, -1), dentro[0]]);
+    }
+    return anillos;
+  }
+  const fuera = arco(hasta);
+  const dentro = desde > 0 ? arco(desde).reverse() : [centro];
+  const anillo = [...fuera, ...dentro];
+  anillo.push(anillo[0]);
+  return [anillo];
+}
+
 export const ORIENTACIONES = ["norte", "noreste", "oriente", "sureste", "sur", "suroeste", "poniente", "noroeste"] as const;
 export type Orientacion = (typeof ORIENTACIONES)[number];
 

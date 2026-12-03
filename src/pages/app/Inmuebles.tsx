@@ -2,7 +2,8 @@
 // guarda solo en este navegador, con inmuebles ficticios. No escribe en la base de datos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, Loader2, Map as MapaIcono, PencilRuler, Plus, RotateCcw, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
+import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
 import { aLocal, area, distancia, fmtM, fmtM2, lados, ORIENTACION_ETIQUETA, ORIENTACIONES, verticesPorTramos, type LngLat } from "@/lib/plano/geo";
@@ -130,6 +131,7 @@ export default function Inmuebles() {
   const sel = datos.inmuebles.find((i) => i.id === selId) ?? null;
   const gps = useGps(herramienta === "recorrido");
 
+  const [vision, setVision] = useState<ModoVision>("dia");
   const cambiarFondo = (f: Fondo) => {
     setFondo(f);
     setAvisoMapa(null);
@@ -494,6 +496,7 @@ export default function Inmuebles() {
             recorrido={herramienta === "medidas" ? verticesMedidas.map(([lng, lat]) => ({ lng, lat, origen: "manual" as const })) : recorrido}
             verSituacion={verSituacion}
             fondo={fondo}
+            vision={vision}
             onErrorFondo={(m) => {
               setAvisoMapa(m);
               setFondo("osm");
@@ -514,8 +517,20 @@ export default function Inmuebles() {
           />
 
           {/* Fondo: mapa de calles (OpenStreetMap) o satélite (Esri, solo en pantalla) */}
+          <div className="absolute bottom-9 left-2 flex flex-wrap gap-1">
+          {sel?.elementos.some((e) => e.camara) && (
+            <button
+              type="button"
+              onClick={() => setVision((v) => (v === "dia" ? "noche" : "dia"))}
+              aria-pressed={vision === "noche"}
+              title={vision === "dia" ? "Ver las cámaras de noche (alcance del infrarrojo)" : "Ver las cámaras de día"}
+              className={`flex items-center gap-1 rounded-md border border-pn-borde px-2.5 py-1.5 text-[12px] font-medium shadow-sm ${vision === "noche" ? "bg-pn-navy text-white" : "bg-white text-pn-texto"}`}
+            >
+              {vision === "dia" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />} {vision === "dia" ? "Día" : "Noche"}
+            </button>
+          )}
           {fondos.length > 1 && (
-            <div className="absolute bottom-9 left-2 flex flex-wrap rounded-md border border-pn-borde bg-white p-0.5 shadow-sm" role="group" aria-label="Fondo del mapa">
+            <div className="flex flex-wrap rounded-md border border-pn-borde bg-white p-0.5 shadow-sm" role="group" aria-label="Fondo del mapa">
               {fondos.map((f) => (
                 <button
                   key={f.id}
@@ -529,6 +544,7 @@ export default function Inmuebles() {
               ))}
             </div>
           )}
+          </div>
           {avisoMapa && (
             <div role="status" className="absolute bottom-20 left-2 right-2 rounded-md bg-pn-navy px-3 py-2 text-[12.5px] text-white shadow sm:right-auto sm:max-w-sm">
               {avisoMapa}

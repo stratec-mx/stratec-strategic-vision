@@ -1,4 +1,5 @@
 import type { FotoRef } from "./fotos";
+import { PERFILES_CAMARA, RESOLUCIONES, SENSORES } from "./camaraCatalogo";
 
 // Catálogo de símbolos del prototipo, compartido por el mapa exterior y el croquis interior
 // (Documento 04 §5, F-05 y C-06). Los códigos son los de plan_feature_types (Documento 04 §13, D-P5).
@@ -166,13 +167,17 @@ export const FICHAS: Partial<Record<string, Campo[]>> = {
     { clave: "libre", etiqueta: "Libre de obstáculos", tipo: "sino" },
   ],
   camara: [
+    { clave: "perfil", etiqueta: "Perfil (llena los datos técnicos)", tipo: "opcion", opciones: PERFILES_CAMARA.map((p) => p.nombre) },
     { clave: "tipo_camara", etiqueta: "Tipo de cámara", tipo: "opcion", opciones: ["Bullet", "Domo", "Ojo de pez (360°)", "PTZ (motorizada)", "Turret", "Caja (box)"] },
-    { clave: "megapixeles", etiqueta: "Resolución", tipo: "opcion", opciones: ["1 MP", "2 MP (1080p)", "4 MP", "5 MP", "8 MP (4K)", "12 MP"] },
+    { clave: "megapixeles", etiqueta: "Resolución", tipo: "opcion", opciones: RESOLUCIONES.map((r) => r.etiqueta) },
     { clave: "lente", etiqueta: "Lente", tipo: "opcion", opciones: ["Fija", "Varifocal"] },
+    { clave: "lente_mm", etiqueta: "Distancia focal (la ajustada)", tipo: "numero", unidad: "mm" },
+    { clave: "sensor", etiqueta: "Sensor", tipo: "opcion", opciones: Object.keys(SENSORES) },
+    { clave: "apertura_h", etiqueta: "Apertura horizontal (ficha del fabricante)", tipo: "numero", unidad: "°" },
     { clave: "vision_nocturna", etiqueta: "Visión nocturna (IR)", tipo: "sino" },
     { clave: "alcance_ir_m", etiqueta: "Alcance IR", tipo: "numero", unidad: "m" },
-    { clave: "alcance_identificacion_m", etiqueta: "Alcance de identificación", tipo: "numero", unidad: "m" },
-    { clave: "alcance_reconocimiento_m", etiqueta: "Alcance de reconocimiento", tipo: "numero", unidad: "m" },
+    { clave: "alcance_identificacion_m", etiqueta: "Identificación (ficha del fabricante)", tipo: "numero", unidad: "m" },
+    { clave: "alcance_reconocimiento_m", etiqueta: "Reconocimiento (ficha del fabricante)", tipo: "numero", unidad: "m" },
     { clave: "ia", etiqueta: "Analítica con IA", tipo: "sino" },
     { clave: "lpr", etiqueta: "Lector de matrículas (LPR)", tipo: "sino" },
     { clave: "reconocimiento_facial", etiqueta: "Reconocimiento facial", tipo: "sino" },

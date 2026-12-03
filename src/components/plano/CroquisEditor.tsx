@@ -2,7 +2,8 @@
 // Dibujo en SVG con coordenadas en metros; funciona con ratón y con el dedo.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { AppWindow, ChevronDown, DoorOpen, Maximize, MousePointer2, PenLine, Plus, Redo2, Route, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { AppWindow, ChevronDown, DoorOpen, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
 import {
   EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
@@ -76,6 +77,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   const [grosor, setGrosor] = useState(GROSOR_INICIAL);
   const [angulos, setAngulos] = useState(true);
   const [conIman, setConIman] = useState(true);
+  const [vision, setVision] = useState<ModoVision>("dia");
   const [cadena, setCadena] = useState<P | null>(null);
   const [cursor, setCursor] = useState<ResultadoIman | null>(null);
   const [ruta, setRuta] = useState<P[]>([]);
@@ -653,7 +655,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             </defs>
             <rect x={vista.x} y={vista.y} width={vista.w} height={alto} fill={esc < 0.08 ? "url(#rejilla-5m)" : "#FFFFFF"} />
 
-            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar"} />
+            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar"} vision={vision} />
 
             {/* Tramo en curso */}
             {previo && (
@@ -689,6 +691,9 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
               { t: "Acercar", i: <ZoomIn className="h-4 w-4" />, f: () => zoom(0.7), ok: true },
               { t: "Alejar", i: <ZoomOut className="h-4 w-4" />, f: () => zoom(1.4), ok: true },
               { t: "Encuadrar el nivel", i: <Maximize className="h-4 w-4" />, f: encuadrar, ok: true },
+              vision === "dia"
+                ? { t: "Ver las cámaras de noche (alcance del infrarrojo)", i: <Moon className="h-4 w-4" />, f: () => setVision("noche"), ok: true }
+                : { t: "Ver las cámaras de día", i: <Sun className="h-4 w-4" />, f: () => setVision("dia"), ok: true },
             ].map((b) => (
               <button key={b.t} type="button" title={b.t} aria-label={b.t} disabled={!b.ok} onClick={b.f} className="flex h-10 w-10 items-center justify-center rounded-md border border-pn-borde bg-white text-pn-texto shadow-sm disabled:opacity-40">
                 {b.i}

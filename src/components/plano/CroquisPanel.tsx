@@ -8,8 +8,10 @@ import {
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
   TIPOS_ESPACIO, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
 } from "@/lib/plano/croquis";
+import { aplicarFichaCamara, opticaCamara } from "@/lib/plano/camaraOptica";
+import { LeyendaDori } from "./LeyendaDori";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
-import { SIMBOLOS, OJO_DE_PEZ } from "@/lib/plano/simbolos";
+import { SIMBOLOS } from "@/lib/plano/simbolos";
 import type { Seleccion } from "./CroquisDibujo";
 import { FichaElemento } from "./FichaElemento";
 
@@ -480,14 +482,15 @@ function Propiedades(p: Props) {
               <input type="range" min={0} max={359} value={cam.direccion} onChange={(e) => setCam({ direccion: Number(e.target.value) })} className="w-full" />
             </label>
             <label>
-              <span className={etiqueta}>Ángulo de visión: {cam.angulo}°</span>
-              <input type="range" min={10} max={180} value={cam.angulo} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full" />
+              <span className={etiqueta}>Ángulo de visión: {cam.angulo}°{opticaCamara(s.ficha).angulo !== undefined ? " (lo da la ficha)" : ""}</span>
+              <input type="range" min={10} max={180} value={Math.min(180, cam.angulo)} disabled={opticaCamara(s.ficha).angulo !== undefined} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full disabled:opacity-50" />
             </label>
             <label>
               <span className={etiqueta}>Alcance: {cam.alcance} m</span>
-              <input type="range" min={1} max={40} step={0.5} value={cam.alcance} onChange={(e) => setCam({ alcance: Number(e.target.value) })} className="w-full" />
+              <input type="range" min={1} max={60} step={0.5} value={cam.alcance} onChange={(e) => setCam({ alcance: Number(e.target.value) })} className="w-full" />
             </label>
-            <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono.</p>
+            <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un muro o un obstáculo tapa la vista.</p>
+            <LeyendaDori ficha={s.ficha} camara={cam} />
           </div>
         )}
         <div className="mt-2">
@@ -500,13 +503,8 @@ function Propiedades(p: Props) {
                 ...n,
                 simbolos: n.simbolos.map((x) => {
                   if (x.id !== s.id) return x;
-                  const nuevo = { ...x, ...c };
-                  // Ojo de pez: el cono se abre a 360°; al cambiar a otro tipo vuelve a 90°.
-                  const tipoCam = c.ficha?.tipo_camara;
-                  if (nuevo.camara && tipoCam !== undefined && tipoCam !== x.ficha?.tipo_camara) {
-                    nuevo.camara = { ...nuevo.camara, angulo: tipoCam === OJO_DE_PEZ ? 360 : x.camara?.angulo === 360 ? 90 : nuevo.camara.angulo };
-                  }
-                  return nuevo;
+                  // Perfil y óptica: ajustan la apertura y el alcance del cono (ojo de pez = 360°).
+                  return aplicarFichaCamara(x, c);
                 }),
               }))
             }
