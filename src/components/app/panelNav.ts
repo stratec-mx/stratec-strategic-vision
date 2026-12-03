@@ -11,6 +11,8 @@ export type ModuloNav = {
   resource?: Resource;
   /** Contador junto al nombre. */
   contador?: "leadsNuevos" | "cotizacionesSinRespuesta";
+  /** Solo lo ve el Administrador (datos de visitantes: IP, mensajes). */
+  soloAdmin?: boolean;
   /** Módulos de M-DESR cuyas tablas aún están en diseño: abren "En preparación". */
   enPreparacion?: string;
 };
@@ -42,6 +44,7 @@ export const MODULOS: ModuloNav[] = [
   { to: "/app/documents", label: "Documentos", resource: "documents", d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" },
   { to: "/app/agenda", label: "Agenda", resource: "agenda", d: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4" },
   { to: "/app/analytics", label: "Analítica", resource: "analytics", d: "M4 20V11M10 20V5M16 20v-6M2 20h20" },
+  { to: "/app/conversaciones", label: "Conversaciones", soloAdmin: true, d: "M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12zM8.5 10h7M8.5 14h4" },
   { to: "/app/settings", label: "Configuración", d: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4" },
 ];
 

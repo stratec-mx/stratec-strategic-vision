@@ -116,7 +116,30 @@ console.log(`prompt.ts generado: ${prompt.length} caracteres (${ARCHIVOS.length}
 // Versión de una sola pieza para pegar en el editor de Supabase (fuera del repo)
 const DESPLIEGUE = join(repo, "..", "despliegue");
 if (!existsSync(DESPLIEGUE)) (await import("fs")).mkdirSync(DESPLIEGUE, { recursive: true });
-const funcion = readFileSync(join(repo, "supabase", "functions", "chat-agent", "index.ts"), "utf8")
-  .replace('import { SYSTEM_PROMPT } from "./prompt.ts";', "const SYSTEM_PROMPT = " + JSON.stringify(prompt) + ";");
+// riesgo.ts (señales de riesgo) se pega dentro, sin "export", en lugar de su import.
+const riesgo = readFileSync(join(repo, "supabase", "functions", "chat-agent", "riesgo.ts"), "utf8").replace(/^export /gm, "");
+const IMPORT_RIESGO = /^import \{[^}]*\} from "\.\/riesgo\.ts";$/m;
+const IMPORT_PROMPT = 'import { SYSTEM_PROMPT } from "./prompt.ts";';
+const original = readFileSync(join(repo, "supabase", "functions", "chat-agent", "index.ts"), "utf8");
+if (!IMPORT_RIESGO.test(original) || !original.includes(IMPORT_PROMPT)) {
+  console.error("chat-agent/index.ts ya no tiene los imports esperados de prompt.ts y riesgo.ts");
+  process.exit(1);
+}
+const funcion = original
+  .replace(IMPORT_PROMPT, () => "const SYSTEM_PROMPT = " + JSON.stringify(prompt) + ";")
+  .replace(IMPORT_RIESGO, () => "// ── riesgo.ts ──\n" + riesgo);
 writeFileSync(join(DESPLIEGUE, "chat-agent-una-pieza.ts"), funcion);
 console.log("Archivo de una pieza: despliegue/chat-agent-una-pieza.ts");
+
+// whatsapp-conversation (conversaciones de Greky al panel), también con riesgo.ts adentro
+const IMPORT_RIESGO_WA = /^import \{[^}]*\} from "\.\.\/chat-agent\/riesgo\.ts";$/m;
+const wa = readFileSync(join(repo, "supabase", "functions", "whatsapp-conversation", "index.ts"), "utf8");
+if (!IMPORT_RIESGO_WA.test(wa)) {
+  console.error("whatsapp-conversation/index.ts ya no tiene el import esperado de ../chat-agent/riesgo.ts");
+  process.exit(1);
+}
+writeFileSync(
+  join(DESPLIEGUE, "whatsapp-conversation-una-pieza.ts"),
+  wa.replace(IMPORT_RIESGO_WA, () => "// ── riesgo.ts ──\n" + riesgo),
+);
+console.log("Archivo de una pieza: despliegue/whatsapp-conversation-una-pieza.ts");

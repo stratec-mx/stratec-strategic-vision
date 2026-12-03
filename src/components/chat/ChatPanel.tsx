@@ -1,6 +1,8 @@
 // Ventana del chat con el agente en línea (Supabase → chat-agent → Claude).
 // La conversación vive en el navegador (sessionStorage) y se manda completa en
-// cada mensaje; el servidor no guarda nada salvo que el visitante deje sus datos.
+// cada mensaje, con un id de conversación y la página donde está abierta. El
+// servidor guarda cada turno para el panel (/app/conversaciones); ver el aviso
+// de privacidad.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Send, X, ShieldCheck } from "lucide-react";
@@ -12,6 +14,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 const URL_CHAT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-agent`;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const ALMACEN = "stratec_chat";
+const ALMACEN_ID = "stratec_chat_id";
 const MAX_CHARS = 1000;
 
 const BIENVENIDA: Msg = {
@@ -27,6 +30,19 @@ function cargar(): Msg[] {
     return Array.isArray(v) && v.length ? v : [BIENVENIDA];
   } catch {
     return [BIENVENIDA];
+  }
+}
+
+/** Id de esta conversación (nuevo al abrir el sitio o al pulsar "Nueva conversación"). */
+function idConversacion(nueva = false): string {
+  try {
+    const previo = nueva ? null : sessionStorage.getItem(ALMACEN_ID);
+    if (previo) return previo;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(ALMACEN_ID, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
   }
 }
 
@@ -88,7 +104,11 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
         // La bienvenida es local: no se manda al servidor
-        body: JSON.stringify({ messages: nuevos.filter((m) => m !== BIENVENIDA && m.content !== BIENVENIDA.content) }),
+        body: JSON.stringify({
+          messages: nuevos.filter((m) => m !== BIENVENIDA && m.content !== BIENVENIDA.content),
+          session_id: idConversacion(),
+          page: pathname,
+        }),
       });
       const data = await res.json().catch(() => null);
       const respuesta: string =
@@ -110,6 +130,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
   const reiniciar = () => {
     setMsgs([BIENVENIDA]);
     try { sessionStorage.removeItem(ALMACEN); } catch { /* sin almacenamiento */ }
+    idConversacion(true);
   };
 
   const soloBienvenida = msgs.length === 1;
@@ -217,7 +238,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
           </button>
         </div>
         <p className="mt-2 text-[10px] text-steel/80 leading-snug">
-          Asistente con inteligencia artificial; un consultor revisa los casos. No compartas datos bancarios ni contraseñas.{" "}
+          Asistente con inteligencia artificial; las conversaciones se guardan y un consultor revisa los casos. No compartas datos bancarios ni contraseñas.{" "}
           <Link to="/privacidad" className="underline">Aviso de privacidad</Link>
         </p>
       </form>

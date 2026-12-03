@@ -10,11 +10,19 @@
 //   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (los mismos que usa submit-lead)
 // "Verify JWT" desactivado: el chat es público; tiene límite por IP.
 //
+// Registro de conversaciones (script supabase/setup/propuestas/12-conversaciones.sql):
+// cada turno se guarda en chat_conversations/chat_messages con IP, navegador,
+// página de origen y señales de riesgo (riesgo.ts). Si la IP, un teléfono o un
+// correo de la conversación está en chat_blocks, responde un mensaje neutro y no
+// llama a Claude. Si el script 12 aún no se corre, el chat funciona igual y solo
+// deja un aviso en los logs.
+//
 // prompt.ts se genera con: node scripts/build-chat-prompt.mjs (no se sube a GitHub).
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SYSTEM_PROMPT } from "./prompt.ts";
+import { contactosEnTexto, historialAlterado, senalesDeTexto, senalesDeVolumen } from "./riesgo.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -39,6 +47,8 @@ const TOPE_DIARIO = Number(Deno.env.get("CHAT_TOPE_DIARIO") ?? "") || 1500;
 const HIST_MAX = 30;
 const CHARS_MSG = 1500;
 const VUELTAS_HERRAMIENTA = 3;
+/** Lo que ve una persona bloqueada: no dice que está bloqueada ni por qué. */
+const MENSAJE_BLOQUEADO = "Gracias por escribir. En este momento no podemos atender su mensaje por este medio.";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -125,7 +135,9 @@ async function topeDiarioAlcanzado(): Promise<boolean> {
 }
 
 /** Valida los datos, guarda el lead y avisa a Telegram. Devuelve el texto del tool_result. */
-async function registrarContacto(c: Contacto, ip: string, conversacion: string): Promise<{ ok: boolean; texto: string }> {
+type Registro = { ok: boolean; texto: string; leadId?: string; nombre?: string; telefono?: string; correo?: string };
+
+async function registrarContacto(c: Contacto, ip: string, conversacion: string): Promise<Registro> {
   const nombre = (c.nombre || "").trim();
   const tel = (c.telefono || "").trim();
   const correo = (c.correo || "").trim();
@@ -164,9 +176,11 @@ async function registrarContacto(c: Contacto, ip: string, conversacion: string):
     return { ok: false, texto: "No se pudo guardar el contacto por un problema técnico. Pide al visitante que escriba a contacto@stratecsecurity.com o por WhatsApp al +52 220 648 8688." };
   }
 
-  void data;
   await avisarTelegram(c, nombre, telOk ? tel : "", correoOk ? correo : "");
-  return { ok: true, texto: "Contacto registrado. Un consultor lo contactará en horario hábil." };
+  return {
+    ok: true, texto: "Contacto registrado. Un consultor lo contactará en horario hábil.",
+    leadId: (data as { id?: string } | null)?.id, nombre, telefono: telOk ? tel : undefined, correo: correoOk ? correo : undefined,
+  };
 }
 
 async function avisarTelegram(c: Contacto, nombre: string, tel: string, correo: string) {
@@ -204,6 +218,70 @@ async function avisarTelegram(c: Contacto, nombre: string, tel: string, correo: 
   }
 }
 
+// ── Registro de conversaciones y bloqueos ──────────────────────────────────
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let avisoSinTablas = false;
+const faltaScript12 = (e: { code?: string; message?: string } | null) => {
+  if (!e) return false;
+  const falta = e.code === "PGRST202" || e.code === "42883" || e.code === "42P01" || e.code === "PGRST205";
+  if (falta && !avisoSinTablas) {
+    avisoSinTablas = true;
+    console.warn("[chat-agent] sin registro de conversaciones: falta correr 12-conversaciones.sql");
+  }
+  return falta;
+};
+
+async function sha256(texto: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Clave de la conversación: el id de la ventana del chat o, si no viene (versión vieja del sitio), una huella. */
+async function claveDeConversacion(sessionId: unknown, ip: string, primerMensaje: string): Promise<string> {
+  if (typeof sessionId === "string" && UUID.test(sessionId)) return sessionId.toLowerCase();
+  return "h:" + (await sha256(`${ip}|${primerMensaje}`)).substring(0, 40);
+}
+
+/** Tipo de bloqueo que aplica ('ip' | 'phone' | 'email') o null. Si la consulta falla, no bloquea. */
+async function bloqueoQueAplica(ip: string, textosDelVisitante: string[]): Promise<string | null> {
+  const { telefonos, correos } = contactosEnTexto(textosDelVisitante.join("\n"));
+  const { data, error } = await supabase.rpc("chat_block_match", { p_ip: ip, p_phones: telefonos, p_emails: correos });
+  if (error) {
+    if (!faltaScript12(error)) console.error("[chat-agent] chat_block_match:", error.message);
+    return null;
+  }
+  return (data as string | null) ?? null;
+}
+
+type Actividad = { mensajes_hora: number; conversaciones_dia: number; respuestas: string[] | null };
+async function actividad(ip: string, clave: string): Promise<Actividad | null> {
+  const { data, error } = await supabase.rpc("chat_activity", { p_ip: ip, p_key: clave });
+  if (error) {
+    if (!faltaScript12(error)) console.error("[chat-agent] chat_activity:", error.message);
+    return null;
+  }
+  return ((data as Actividad[] | null) ?? [])[0] ?? null;
+}
+
+type Turno = {
+  clave: string; ip: string; userAgent: string; pagina: string;
+  mensaje: string; respuesta: string; senales: string[]; bloqueado?: boolean; registro?: Registro | null;
+};
+async function guardarTurno(t: Turno) {
+  const { error } = await supabase.rpc("chat_log_turn", {
+    p_channel: "web", p_key: t.clave, p_ip: t.ip === "unknown" ? null : t.ip, p_user_agent: t.userAgent || null,
+    p_page: t.pagina || null, p_user: t.mensaje, p_reply: t.respuesta, p_flags: t.senales,
+    p_lead: t.registro?.leadId ?? null, p_phone: t.registro?.telefono ?? null, p_email: t.registro?.correo ?? null,
+    p_name: t.registro?.nombre ?? null, p_blocked: !!t.bloqueado,
+  });
+  if (error && !faltaScript12(error)) console.error("[chat-agent] chat_log_turn:", error.message);
+}
+
+/** Página del sitio donde está abierta la ventana (solo la ruta). */
+function paginaDe(v: unknown): string {
+  return typeof v === "string" && /^\/[\w\-/.%]*$/.test(v) ? v.substring(0, 200) : "";
+}
+
 /** Historial del navegador → mensajes de texto válidos para la API. */
 function limpiarHistorial(raw: unknown): Anthropic.MessageParam[] | null {
   if (!Array.isArray(raw)) return null;
@@ -238,6 +316,29 @@ Deno.serve(async (req: Request) => {
     return json({ reply: "En este momento el asistente no está disponible. Por favor escríbanos por WhatsApp al +52 220 648 8688 o a contacto@stratecsecurity.com, o agende en https://www.stratecsecurity.com/schedule" });
   }
 
+  // Registro de la conversación y señales de riesgo
+  const delVisitante = historial.filter((m) => m.role === "user").map((m) => String(m.content));
+  const ultimo = delVisitante[delVisitante.length - 1];
+  const clave = await claveDeConversacion(body?.session_id, ip, delVisitante[0]);
+  const base = { clave, ip, userAgent: (req.headers.get("user-agent") ?? "").substring(0, 300), pagina: paginaDe(body?.page), mensaje: ultimo };
+  const [bloqueo, act] = await Promise.all([bloqueoQueAplica(ip, delVisitante), actividad(ip, clave)]);
+  const senales = new Set<string>(senalesDeTexto(ultimo));
+  if (act) {
+    for (const s of senalesDeVolumen(act.mensajes_hora, act.conversaciones_dia)) senales.add(s);
+    // Conversación ya guardada: las respuestas que manda el navegador deben ser las que dio el servidor
+    const delAsistente = historial.filter((m) => m.role === "assistant").map((m) => String(m.content));
+    if (act.respuestas && historialAlterado(delAsistente, act.respuestas.map((r) => r.substring(0, CHARS_MSG)))) senales.add("historial_alterado");
+  }
+  if (bloqueo) {
+    await guardarTurno({ ...base, respuesta: MENSAJE_BLOQUEADO, senales: [...senales], bloqueado: true });
+    return json({ reply: MENSAJE_BLOQUEADO });
+  }
+  let registro: Registro | null = null;
+  const responder = async (respuesta: string, extra: Record<string, unknown> = {}) => {
+    await guardarTurno({ ...base, respuesta, senales: [...senales], registro });
+    return json({ reply: respuesta, ...extra });
+  };
+
   // La hora va en un mensaje del sistema al final: el prompt grande queda fijo y en caché.
   // Los mensajes con rol "system" dentro de la conversación solo los aceptan algunos
   // modelos (Opus 5/5.5, Opus 4.8, Fable, Mythos, Sonnet 5.5, Haiku 5.5). Con otro
@@ -266,10 +367,10 @@ Deno.serve(async (req: Request) => {
       const res = (await anthropic.beta.messages.create(params as never)) as unknown as Anthropic.Message;
 
       if (res.stop_reason === "refusal") {
-        return json({ reply: "Prefiero que este tema lo vea directamente un consultor. Puede escribirnos por WhatsApp al +52 220 648 8688 o a contacto@stratecsecurity.com." });
+        return await responder("Prefiero que este tema lo vea directamente un consultor. Puede escribirnos por WhatsApp al +52 220 648 8688 o a contacto@stratecsecurity.com.");
       }
       if (res.stop_reason !== "tool_use") {
-        return json({ reply: textoDe(res.content) || "¿Me lo puede escribir de otra forma?", registrado });
+        return await responder(textoDe(res.content) || "¿Me lo puede escribir de otra forma?", { registrado });
       }
 
       // Ejecutar las herramientas y devolver todos los resultados en un solo mensaje
@@ -283,15 +384,16 @@ Deno.serve(async (req: Request) => {
         }
         const r = await registrarContacto(b.input as Contacto, ip, conversacion);
         registrado = registrado || r.ok;
+        if (r.ok) registro = r;
         resultados.push({ type: "tool_result", tool_use_id: b.id, content: r.texto, is_error: !r.ok });
       }
       messages.push({ role: "user", content: resultados });
     }
-    return json({ reply: "Gracias. ¿Hay algo más en lo que le pueda ayudar?", registrado });
+    return await responder("Gracias. ¿Hay algo más en lo que le pueda ayudar?", { registrado });
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) console.error("[chat-agent] límite de la API de Anthropic");
     else if (err instanceof Anthropic.APIError) console.error(`[chat-agent] API ${err.status}:`, err.message);
     else console.error("[chat-agent] error:", err);
-    return json({ reply: "Tengo un problema técnico en este momento. Por favor escríbanos por WhatsApp al +52 220 648 8688 o a contacto@stratecsecurity.com.", error: true });
+    return await responder("Tengo un problema técnico en este momento. Por favor escríbanos por WhatsApp al +52 220 648 8688 o a contacto@stratecsecurity.com.", { error: true });
   }
 });

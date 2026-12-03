@@ -56,6 +56,7 @@ import {
   Settings,
   EnPreparacion,
   Inmuebles,
+  Conversaciones,
 } from "./panelPages";
 
 export const routeElements = (
@@ -118,6 +119,8 @@ export const routeElements = (
       <Route path="analytics" element={<RequireAccess resource="analytics"><Analytics /></RequireAccess>} />
       <Route path="messaging" element={<Messaging />} />
       <Route path="settings" element={<Settings />} />
+      {/* Conversaciones del asistente: la página y la base (RLS) la limitan al Administrador. */}
+      <Route path="conversaciones" element={<Conversaciones />} />
       {/* Inmuebles y plano: prototipo que guarda solo en el navegador (Documento 04). */}
       <Route path="inmuebles" element={<Inmuebles />} />
       {/* Módulos M-DESR: sus tablas están en diseño (Documento 02). */}

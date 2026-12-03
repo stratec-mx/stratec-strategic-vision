@@ -5,13 +5,16 @@ describe("menú del panel", () => {
   it("tiene los módulos del diseño en su orden", () => {
     expect(MODULOS.map((m) => m.label)).toEqual([
       "Panel general", "Clientes", "Prospectos", "Proyectos", "Inmuebles y sedes", "Inspecciones y diagnósticos",
-      "Análisis de riesgos", "Planes de tratamiento", "Cotizaciones", "Documentos", "Agenda", "Analítica", "Configuración",
+      "Análisis de riesgos", "Planes de tratamiento", "Cotizaciones", "Documentos", "Agenda", "Analítica", "Conversaciones", "Configuración",
     ]);
   });
   it("los módulos M-DESR explican qué harán", () => {
     expect(MODULOS.filter((m) => m.enPreparacion).map((m) => m.to)).toEqual(
       ["/app/proyectos", "/app/inspecciones", "/app/riesgos", "/app/tratamiento"],
     );
+  });
+  it("Conversaciones solo aparece para el Administrador", () => {
+    expect(MODULOS.filter((m) => m.soloAdmin).map((m) => m.to)).toEqual(["/app/conversaciones"]);
   });
   it("arma la ruta de navegación", () => {
     expect(migas("/app")).toEqual([{ label: "Inicio", to: "/app" }, { label: "Panel general" }]);
