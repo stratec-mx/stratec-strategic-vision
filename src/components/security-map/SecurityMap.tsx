@@ -191,13 +191,13 @@ export function SecurityMap({
       const label = kindLabel(kindsRef.current, m.kind);
       const head = document.createElement("div");
       head.style.cssText = "display:flex;align-items:center;gap:6px;margin-bottom:6px";
-      head.innerHTML = `<span style="width:12px;height:12px;border-radius:9999px;background:${color};display:inline-block"></span><strong style="font-size:13px">${label}</strong>`;
+      head.innerHTML = `<span style="width:12px;height:12px;border-radius:9999px;background:${color};display:inline-block"></span><strong style="font-size:15px">${label}</strong>`;
       popup.appendChild(head);
       if (readOnly) {
         if (m.note) {
           const p = document.createElement("p");
           p.textContent = m.note;
-          p.style.cssText = "font-size:12px;color:#555;margin:0";
+          p.style.cssText = "font-size:14.5px;color:#374151;margin:0";
           popup.appendChild(p);
         }
       } else {
@@ -206,7 +206,7 @@ export function SecurityMap({
         ta.placeholder = "Nota (opcional): qué observas aquí…";
         ta.rows = 2;
         ta.style.cssText =
-          "width:100%;font-size:12px;border:1px solid #ccc;padding:4px;margin-bottom:6px;resize:none;outline:none";
+          "width:100%;font-size:14.5px;border:1px solid #ccc;padding:4px;margin-bottom:6px;resize:none;outline:none";
         ta.addEventListener("input", () => updateMarker(m.id, { note: ta.value }));
         ta.addEventListener("click", (ev) => ev.stopPropagation());
         popup.appendChild(ta);
@@ -214,7 +214,7 @@ export function SecurityMap({
         del.type = "button";
         del.textContent = "✕ Eliminar";
         del.style.cssText =
-          "font-size:12px;color:#dc2626;cursor:pointer;background:none;border:none;padding:0";
+          "font-size:14.5px;color:#dc2626;cursor:pointer;background:none;border:none;padding:0";
         del.addEventListener("click", () => {
           map.closePopup();
           removeMarker(m.id);
@@ -326,13 +326,13 @@ export function SecurityMap({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar dirección o colonia…"
-                  className="w-full h-11 pl-9 pr-3 rounded-none border border-steel/25 bg-white text-sm text-navy focus:border-[#C4A04A] focus:outline-none"
+                  className="w-full h-11 pl-9 pr-3 rounded-none border border-steel/25 bg-white text-[1rem] text-navy focus:border-[#C4A04A] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searching}
-                className="h-11 px-4 rounded-none bg-navy text-smoke text-xs uppercase tracking-wider hover:bg-navy-deep transition-colors disabled:opacity-60"
+                className="h-11 px-4 rounded-none bg-navy text-smoke text-[0.9rem] uppercase tracking-wider hover:bg-navy-deep transition-colors disabled:opacity-60"
               >
                 {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buscar"}
               </button>
@@ -341,17 +341,17 @@ export function SecurityMap({
               type="button"
               onClick={geolocate}
               disabled={locating}
-              className="h-11 px-4 rounded-none border border-[#C4A04A]/50 text-[#9a7d2f] text-xs uppercase tracking-wider hover:bg-[#C4A04A]/10 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+              className="h-11 px-4 rounded-none border border-[#C4A04A]/50 text-[#8A6D1F] text-[0.9rem] uppercase tracking-wider hover:bg-[#C4A04A]/10 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
               Mi ubicación
             </button>
           </div>
 
-          {searchError && <p className="text-xs text-red-600">{searchError}</p>}
+          {searchError && <p className="text-[0.92rem] text-red-600">{searchError}</p>}
 
           <div>
-            <div className="text-[0.7rem] uppercase tracking-wider text-steel/70 mb-2">
+            <div className="text-[0.9rem] uppercase tracking-wider text-steel mb-2">
               Toca el mapa para marcar · tipo activo:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -363,7 +363,7 @@ export function SecurityMap({
                     type="button"
                     onClick={() => setActiveKind(k.kind)}
                     title={k.hint}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-none border text-xs transition-all ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded-none border text-[0.95rem] transition-all ${
                       active
                         ? "border-navy bg-navy text-smoke"
                         : "border-steel/25 bg-white text-navy hover:border-steel/50"
@@ -380,7 +380,7 @@ export function SecurityMap({
       )}
 
       {helpText && (
-        <p className="mb-2 text-xs text-steel flex items-start gap-1.5">
+        <p className="mb-2 text-[0.95rem] text-steel flex items-start gap-1.5">
           <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#C4A04A]" />
           {helpText}
         </p>
@@ -389,19 +389,19 @@ export function SecurityMap({
       <div style={{ height }} className="w-full border border-steel/25 overflow-hidden relative bg-navy-deep">
         <div ref={containerRef} className="h-full w-full" />
         {!ready && !loadError && (
-          <div className="absolute inset-0 flex items-center justify-center text-smoke/70 text-sm gap-2 pointer-events-none">
+          <div className="absolute inset-0 flex items-center justify-center text-smoke/85 text-[1rem] gap-2 pointer-events-none">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando mapa…
           </div>
         )}
         {loadError && (
-          <div className="absolute inset-0 flex items-center justify-center text-smoke/80 text-sm text-center px-6">
+          <div className="absolute inset-0 flex items-center justify-center text-smoke/90 text-[1rem] text-center px-6">
             No se pudo cargar el mapa. Revisa tu conexión e intenta de nuevo.
           </div>
         )}
       </div>
 
       {value.length > 0 && (
-        <div className="mt-3 text-xs text-steel">
+        <div className="mt-3 text-[0.95rem] text-steel">
           <strong className="text-navy">{value.length}</strong> marcador{value.length !== 1 ? "es" : ""} en el predio.
         </div>
       )}

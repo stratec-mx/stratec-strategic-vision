@@ -59,13 +59,13 @@ export const Cases = () => {
             >
               <motion.div className="md:col-span-2" whileHover={{ x: 4 }}>
                 <motion.div
-                  className="text-[10px] uppercase tracking-[0.3em] text-olive font-mono-ibm"
+                  className="text-[0.95rem] uppercase tracking-[0.12em] text-[#5F6233] group-hover:text-[#E0BE66] font-mono-ibm break-words"
                   whileHover={{ letterSpacing: "0.4em", color: "#7B7F42" }}
                 >
                   {c.sector}
                 </motion.div>
                 <motion.div
-                  className="mt-2 font-mono-ibm text-xs text-steel group-hover:text-smoke/50 transition-colors"
+                  className="mt-2 font-mono-ibm text-[0.9rem] text-steel group-hover:text-smoke/80 transition-colors"
                   whileHover={{ scale: 1.05 }}
                 >
                   Caso · {String(i + 1).padStart(2, "0")}
@@ -79,7 +79,7 @@ export const Cases = () => {
                   {c.title}
                 </motion.h3>
                 <motion.p
-                  className="mt-3 text-steel group-hover:text-smoke/70 transition-colors leading-relaxed font-light"
+                  className="mt-3 text-[1.05rem] md:text-[1.1rem] text-steel group-hover:text-smoke/90 transition-colors leading-relaxed"
                   whileHover={{ lineHeight: 1.8 }}
                 >
                   {c.desc}
@@ -90,7 +90,7 @@ export const Cases = () => {
                 whileHover={{ scale: 1.1 }}
               >
                 <motion.div
-                  className="text-3xl font-light text-navy group-hover:text-olive transition-colors"
+                  className="text-3xl font-light text-navy group-hover:text-[#E0BE66] transition-colors"
                   whileHover={{ y: -4 }}
                 >
                   {c.metric}
@@ -100,7 +100,7 @@ export const Cases = () => {
           ))}
         </div>
 
-        <p className="mt-10 text-[11px] text-steel/60 tracking-wide max-w-3xl">
+        <p className="mt-10 text-[0.9rem] text-steel tracking-wide max-w-3xl">
           Los escenarios presentados representan aplicaciones típicas de nuestra metodología. Resultados específicos varían según las condiciones de cada proyecto.
         </p>
       </div>

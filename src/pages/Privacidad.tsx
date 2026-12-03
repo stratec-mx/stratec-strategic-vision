@@ -4,7 +4,7 @@ const Privacidad = () => (
   <LegalLayout
     eyebrow="Marco legal"
     title="Aviso de Privacidad"
-    updated="13 de noviembre, 2026"
+    updated="3 de diciembre, 2026"
     intro="STRATEC Security, en su carácter de responsable del tratamiento de datos personales, establece el presente Aviso conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP) y sus mejores prácticas internacionales de manejo de información institucional sensible."
     sections={[
       {
@@ -17,6 +17,7 @@ const Privacidad = () => (
           "Datos de identificación: nombre completo, cargo, organización, correo electrónico institucional y datos de contacto profesional.",
           "Datos de contexto profesional necesarios para la prestación de servicios de consultoría e inteligencia estratégica.",
           "Datos técnicos derivados de la navegación en nuestros canales digitales (dirección IP, tipo de navegador, métricas de uso agregadas).",
+          "Conversaciones con nuestro asistente virtual en el sitio y por WhatsApp: el texto de los mensajes y su fecha, la página desde la que escribes, tu dirección IP y el tipo de navegador (en el sitio) o tu número de teléfono (en WhatsApp).",
         ],
       },
       {
@@ -28,6 +29,7 @@ const Privacidad = () => (
           "Contactarte por teléfono, correo electrónico o WhatsApp cuando lo solicites, para dar seguimiento a tu diagnóstico, cita o cotización.",
           "Cumplir con obligaciones legales, regulatorias y de auditoría aplicables en México.",
           "Mejorar nuestros servicios mediante el análisis estadístico agregado de uso del sitio.",
+          "Revisar las conversaciones con el asistente virtual para mejorar sus respuestas y para prevenir abusos, ataques o usos indebidos de nuestros canales, incluido dejar de atender a quien los cometa.",
         ],
       },
       {
@@ -43,6 +45,10 @@ const Privacidad = () => (
           "Ambos servicios se cargan ÚNICAMENTE después de que hagas clic en 'Aceptar' en el banner de cookies. Si rechazas o ignoras el banner, NO se cargarán.",
           "Puedes revocar tu consentimiento en cualquier momento eliminando las cookies de tu navegador o contactando a contacto@stratecsecurity.com.",
         ],
+      },
+      {
+        title: "Conservación de las conversaciones",
+        body: "Las conversaciones con el asistente virtual solo las consulta personal autorizado de STRATEC Security. La conversación, junto con la dirección IP y el tipo de navegador asociados, se elimina a los 30 días. Si en la conversación solicitaste que te contactemos, tus datos de contacto se conservan con esa solicitud. Puedes pedir antes la eliminación de una conversación mediante tus derechos ARCO.",
       },
       {
         title: "Medidas de seguridad",

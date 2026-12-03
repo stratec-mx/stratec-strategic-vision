@@ -42,7 +42,7 @@ export const Sectors = () => {
                 <s.icon className="h-full w-full text-steel group-hover:text-olive transition-colors duration-500" strokeWidth={1.2} />
               </motion.div>
               <motion.span
-                className="text-sm tracking-widest uppercase text-navy group-hover:text-smoke transition-colors duration-500"
+                className="text-[0.95rem] tracking-widest uppercase text-navy group-hover:text-smoke transition-colors duration-500"
                 whileHover={{ letterSpacing: "0.1em" }}
               >
                 {s.name}

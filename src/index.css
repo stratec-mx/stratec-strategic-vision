@@ -5,7 +5,7 @@
 /* STRATEC Design System
    Palette:
    - Navy #0B1F3A   → 217 68% 14%
-   - Steel #5E646E  → 218 8% 40%
+   - Steel #4B525E  → 218 11% 33% (oscurecido por legibilidad)
    - Olive #7B7F42  → 62 31% 38%
    - Smoke #F7F7F5  → 60 11% 97%
    - Carbon #111111 → 0 0% 7%
@@ -29,7 +29,7 @@
     --secondary-foreground: 217 68% 14%;
 
     --muted: 218 10% 94%;
-    --muted-foreground: 218 8% 40%;
+    --muted-foreground: 218 11% 33%;
 
     --accent: 62 31% 38%;
     --accent-foreground: 60 11% 97%;
@@ -46,7 +46,7 @@
     /* STRATEC tokens */
     --navy: 217 68% 14%;
     --navy-deep: 217 70% 9%;
-    --steel: 218 8% 40%;
+    --steel: 218 11% 33%;
     --olive: 62 31% 38%;
     --smoke: 60 11% 97%;
     --carbon: 0 0% 7%;
@@ -101,7 +101,7 @@
 
 @layer utilities {
   .eyebrow {
-    @apply text-xs uppercase tracking-[0.25em] text-accent font-medium;
+    @apply text-[0.95rem] uppercase tracking-[0.22em] text-[#5F6233] font-semibold;
   }
   .container-tight { @apply max-w-6xl mx-auto px-6 lg:px-8; }
   .container-wide { @apply max-w-7xl mx-auto px-6 lg:px-8; }

@@ -27,7 +27,7 @@ export const About = () => {
           transition={{ duration: 0.7, delay: 0.1 }}
           className="lg:col-span-7 lg:pt-4"
         >
-          <p className="text-lg text-steel font-light leading-relaxed">
+          <p className="text-[1.08rem] md:text-[1.15rem] text-steel leading-relaxed">
             STRATEC integra inteligencia estratégica, gestión de riesgos y tecnología
             institucional para acompañar a organizaciones complejas en la toma de decisiones
             críticas. Operamos con confidencialidad absoluta, rigor analítico y una visión
@@ -78,7 +78,7 @@ export const About = () => {
                 </button>
               )}
             </div>
-            <p className="text-center text-[11px] text-steel/70 mt-3 tracking-[0.15em] uppercase">
+            <p className="text-center text-[0.9rem] text-steel mt-3 tracking-[0.15em] uppercase">
               Video institucional · 39 segundos
             </p>
           </motion.div>

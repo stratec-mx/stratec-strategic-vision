@@ -19,3 +19,8 @@ verify_jwt = false
 # además verifica rol admin. Credenciales en secrets (ver docs/google-insights.md).
 [functions.google-insights]
 verify_jwt = true
+
+# Greky (WhatsApp) manda sus conversaciones al panel y consulta bloqueos.
+# Mismo secret que whatsapp-lead (X-Agente-Secret = WHATSAPP_LEAD_SECRET).
+[functions.whatsapp-conversation]
+verify_jwt = false

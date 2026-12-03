@@ -103,11 +103,11 @@ export const CookieBanner = () => {
         flexWrap: "wrap",
       }}
     >
-      <p style={{ color: "#8A8D9F", margin: 0, fontSize: 13, maxWidth: 620, lineHeight: 1.6 }}>
+      <p style={{ color: "rgba(246,245,242,0.88)", margin: 0, fontSize: "0.95rem", maxWidth: 620, lineHeight: 1.6 }}>
         Este sitio utiliza cookies analíticas para mejorar tu experiencia.{" "}
         <a
           href="/privacidad"
-          style={{ color: "#7B7F42", textDecoration: "underline", textUnderlineOffset: 3 }}
+          style={{ color: "#E0BE66", textDecoration: "underline", textUnderlineOffset: 3 }}
         >
           Aviso de privacidad
         </a>
@@ -120,7 +120,7 @@ export const CookieBanner = () => {
             color: "#F7F7F5",
             border: "none",
             padding: "8px 20px",
-            fontSize: 11,
+            fontSize: "0.9rem",
             letterSpacing: "0.15em",
             textTransform: "uppercase",
             cursor: "pointer",
@@ -133,10 +133,10 @@ export const CookieBanner = () => {
           onClick={reject}
           style={{
             background: "transparent",
-            color: "#8A8D9F",
+            color: "rgba(246,245,242,0.85)",
             border: "1px solid rgba(255,255,255,0.1)",
             padding: "8px 20px",
-            fontSize: 11,
+            fontSize: "0.9rem",
             letterSpacing: "0.15em",
             textTransform: "uppercase",
             cursor: "pointer",

@@ -562,10 +562,6 @@ export const SERVICES_DATA: Record<string, ServiceData> = {
         ],
       },
       {
-        h2: "¿Cuánto tiempo tarda?",
-        p: "Depende del tamaño del inmueble, de sus riesgos y de cuánta documentación ya exista. Como referencia, integrar el programa toma de 4 a 8 semanas; el calendario exacto va en la cotización. Los tiempos de revisión y respuesta de Protección Civil los fija cada autoridad y no dependen de nosotros.",
-      },
-      {
         h2: "¿Por qué elaborarlo con STRATEC?",
         items: [
           "Registro como consultor en Protección Civil en el Estado de Morelos.",

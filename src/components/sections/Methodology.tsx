@@ -16,13 +16,13 @@ export const Methodology = () => {
       <div className="container-wide relative">
         <div className="grid lg:grid-cols-12 gap-12 mb-20">
           <div className="lg:col-span-6">
-            <div className="text-xs uppercase tracking-[0.25em] text-olive font-medium mb-6">— Metodología STRATEC</div>
+            <div className="text-[1rem] uppercase tracking-[0.25em] text-[#E0BE66] font-medium mb-6">— Metodología STRATEC</div>
             <h2 className="font-display text-4xl md:text-5xl font-light leading-tight text-balance">
               Metodología STRATEC de diagnóstico y protección integral.
             </h2>
           </div>
           <div className="lg:col-span-5 lg:col-start-8 lg:pt-4">
-            <p className="text-smoke/60 text-lg font-light leading-relaxed">
+            <p className="text-smoke/90 text-[1.08rem] md:text-[1.15rem] leading-relaxed">
               Cada engagement sigue un protocolo de seis fases que garantiza
               consistencia analítica y trazabilidad ejecutiva.
             </p>
@@ -48,22 +48,20 @@ export const Methodology = () => {
                   transition={{ duration: 0.2 }}
                 />
                 <motion.div
-                  className="font-mono-ibm text-xs text-olive tracking-widest"
+                  className="font-mono-ibm text-[0.95rem] text-[#E0BE66] tracking-widest"
                   whileHover={{ scale: 1.1, letterSpacing: "0.1em" }}
                   transition={{ duration: 0.2 }}
                 >
                   {s.n}
                 </motion.div>
                 <motion.h3
-                  className="mt-8 lg:mt-10 text-base font-medium text-smoke group-hover:text-olive transition-colors duration-300"
+                  className="mt-8 lg:mt-10 text-[1.05rem] font-medium text-smoke group-hover:text-[#E0BE66] transition-colors duration-300"
                   whileHover={{ letterSpacing: "0.02em" }}
                 >
                   {s.title}
                 </motion.h3>
                 <motion.p
-                  className="mt-3 text-xs text-smoke/55 group-hover:text-smoke/80 leading-relaxed transition-colors duration-300"
-                  initial={{ opacity: 0.55 }}
-                  whileHover={{ opacity: 0.9 }}
+                  className="mt-3 text-[1rem] text-smoke/85 group-hover:text-smoke leading-relaxed transition-colors duration-300"
                 >
                   {s.desc}
                 </motion.p>

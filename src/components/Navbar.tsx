@@ -60,7 +60,7 @@ export const Navbar = () => {
   // negra al hacer scroll) → el logo debe ir siempre en variante clara, si no
   // se pierde sobre el fondo negro al bajar.
   const logoVariant = "light";
-  const linkColor = transparent ? "text-smoke/70 hover:text-smoke" : "text-smoke/60 hover:text-smoke";
+  const linkColor = transparent ? "text-smoke/90 hover:text-smoke" : "text-smoke/90 hover:text-smoke";
   const menuColor = transparent ? "text-smoke" : "text-smoke";
 
   return (
@@ -76,14 +76,14 @@ export const Navbar = () => {
         <Logo size="md" variant={logoVariant} />
 
         {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center gap-10">
+        <nav className="hidden xl:flex items-center gap-8 2xl:gap-10">
           {nav.map((item) =>
             item.to ? (
               // Enlace directo de React Router (sin anchor)
               <Link
                 key={item.to}
                 to={item.to}
-                className={`text-[0.85rem] transition-colors duration-200 tracking-[0.15em] uppercase font-light relative group ${linkColor}`}
+                className={`text-[0.85rem] transition-colors duration-200 tracking-[0.15em] uppercase font-normal relative group ${linkColor}`}
               >
                 {item.label}
                 <motion.div
@@ -99,7 +99,7 @@ export const Navbar = () => {
                 key={item.href}
                 href={isHome ? item.href : `/?${item.href}`}
                 onClick={(e) => handleNav(e, item.href!)}
-                className={`text-[0.85rem] transition-colors duration-200 tracking-[0.15em] uppercase font-light relative group ${linkColor}`}
+                className={`text-[0.85rem] transition-colors duration-200 tracking-[0.15em] uppercase font-normal relative group ${linkColor}`}
                 whileHover={{ scale: 1.05 }}
               >
                 {item.label}
@@ -115,13 +115,13 @@ export const Navbar = () => {
         </nav>
 
         {/* Desktop CTA Buttons */}
-        <div className="hidden lg:flex items-center gap-4">
+        <div className="hidden xl:flex items-center gap-4">
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
             <Button
               asChild
               variant="outline"
               size="sm"
-              className="rounded-none text-xs uppercase tracking-wider h-12 px-6 transition-all duration-300 bg-transparent border border-[rgba(196,160,74,0.4)] text-[#C4A04A] hover:bg-[rgba(196,160,74,0.08)] hover:text-[#C4A04A] hover:border-[#C4A04A]"
+              className="rounded-none text-[0.9rem] uppercase tracking-wider h-12 px-6 transition-all duration-300 bg-transparent border border-[rgba(196,160,74,0.4)] text-[#E0BE66] hover:bg-[rgba(196,160,74,0.08)] hover:text-[#E0BE66] hover:border-[#C4A04A]"
             >
               <a href="/auth">Acceso</a>
             </Button>
@@ -130,7 +130,7 @@ export const Navbar = () => {
             <Button
               asChild
               size="sm"
-              className="rounded-none bg-[#C4A04A] hover:bg-[#C4A04A]/90 text-[#0A0A0F] tracking-wider text-xs uppercase px-6 h-12 transition-all duration-300 hover:shadow-lg hover:shadow-[#C4A04A]/30 font-semibold"
+              className="rounded-none bg-[#C4A04A] hover:bg-[#C4A04A]/90 text-[#0A0A0F] tracking-wider text-[0.9rem] uppercase px-6 h-12 transition-all duration-300 hover:shadow-lg hover:shadow-[#C4A04A]/30 font-semibold"
             >
               <a href={isHome ? "#contact" : "/?#contact"} onClick={(e) => handleNav(e, "#contact")}>
                 Diagnóstico
@@ -141,7 +141,7 @@ export const Navbar = () => {
 
         {/* Mobile Menu Button */}
         <button
-          className={`lg:hidden ${menuColor} hover:text-smoke transition-colors`}
+          className={`xl:hidden ${menuColor} hover:text-smoke transition-colors`}
           onClick={() => setOpen(!open)}
           aria-label="Menu"
         >
@@ -156,7 +156,7 @@ export const Navbar = () => {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.2 }}
-          className="lg:hidden bg-[#0A0A0F] border-t border-[rgba(196,160,74,0.15)]"
+          className="xl:hidden bg-[#0A0A0F] border-t border-[rgba(196,160,74,0.15)]"
         >
           <nav className="container-wide py-8 flex flex-col gap-6">
             {nav.map((item) =>
@@ -164,7 +164,7 @@ export const Navbar = () => {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="text-sm text-smoke/70 hover:text-smoke transition-colors py-2 uppercase tracking-wider font-light"
+                  className="text-[1rem] text-smoke/90 hover:text-smoke transition-colors py-2 uppercase tracking-wider"
                 >
                   {item.label}
                 </Link>
@@ -173,7 +173,7 @@ export const Navbar = () => {
                   key={item.href}
                   href={isHome ? item.href : `/?${item.href}`}
                   onClick={(e) => handleNav(e, item.href!)}
-                  className="text-sm text-smoke/70 hover:text-smoke transition-colors py-2 uppercase tracking-wider font-light"
+                  className="text-[1rem] text-smoke/90 hover:text-smoke transition-colors py-2 uppercase tracking-wider"
                 >
                   {item.label}
                 </a>
@@ -182,14 +182,14 @@ export const Navbar = () => {
             <div className="border-t border-[rgba(196,160,74,0.15)] pt-6 mt-2 flex flex-col gap-4">
               <a
                 href="/auth"
-                className="text-sm text-[#C4A04A] py-2 uppercase tracking-wider font-light border border-[rgba(196,160,74,0.4)] text-center hover:bg-[rgba(196,160,74,0.08)] transition-colors"
+                className="text-[1rem] text-[#E0BE66] py-2 uppercase tracking-wider border border-[rgba(196,160,74,0.4)] text-center hover:bg-[rgba(196,160,74,0.08)] transition-colors"
               >
                 Acceso
               </a>
               <a
                 href={isHome ? "#contact" : "/?#contact"}
                 onClick={(e) => handleNav(e, "#contact")}
-                className="text-sm text-[#C4A04A] font-semibold py-2 uppercase tracking-wider"
+                className="text-[1rem] text-[#E0BE66] font-semibold py-2 uppercase tracking-wider"
               >
                 Solicitar diagnóstico →
               </a>

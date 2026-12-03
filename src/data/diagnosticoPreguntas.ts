@@ -28,8 +28,8 @@ export interface ServicioSugerido {
 
 const NAVY = { color: "#0B1F3A", bg: "rgba(11,31,58,0.08)" };
 const CAFE = { color: "#7B4A1E", bg: "rgba(123,74,30,0.08)" };
-const GRIS = { color: "#5E646E", bg: "rgba(94,100,110,0.1)" };
-const ORO = { color: "#9a7d2f", bg: "rgba(196,160,74,0.12)" };
+const GRIS = { color: "#4B5563", bg: "rgba(94,100,110,0.1)" };
+const ORO = { color: "#8A6D1F", bg: "rgba(196,160,74,0.12)" };
 
 // Solo servicios que ya existen en el sitio (SERVICES_DATA).
 export const SERVICIOS: Record<string, ServicioSugerido> = {

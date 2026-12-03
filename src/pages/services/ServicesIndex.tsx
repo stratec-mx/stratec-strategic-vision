@@ -85,7 +85,7 @@ export default function ServicesIndex() {
             <div className="absolute inset-0 grid-bg-light opacity-25" />
           </div>
 
-          <div className="relative container-wide pb-20 pt-44 lg:pt-52">
+          <div className="relative w-full min-w-0 container-wide pb-20 pt-44 lg:pt-52">
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -93,7 +93,7 @@ export default function ServicesIndex() {
               className="flex items-center gap-4 mb-7"
             >
               <div className="h-px w-10 bg-[#C4A04A]/70" />
-              <span className="font-condensed text-[0.72rem] uppercase tracking-[0.35em] text-[#C4A04A]/80">
+              <span className="font-condensed text-[0.95rem] uppercase tracking-[0.35em] text-[#E0BE66]">
                 Capacidades institucionales
               </span>
             </motion.div>
@@ -111,7 +111,7 @@ export default function ServicesIndex() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.18 }}
-              className="font-condensed font-light text-lg md:text-xl text-smoke/60 leading-[1.75] max-w-2xl"
+              className="font-condensed text-lg md:text-xl text-smoke/90 leading-[1.75] max-w-2xl"
             >
               STRATEC desarrolla soluciones de consultoría, capacitación,
               integración tecnológica y gestión de riesgos orientadas a fortalecer
@@ -119,16 +119,6 @@ export default function ServicesIndex() {
             </motion.p>
           </div>
 
-          {/* Scroll indicator */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.2 }}
-            className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-smoke/30"
-          >
-            <span className="font-condensed text-[0.6rem] uppercase tracking-[0.35em]">Scroll</span>
-            <div className="h-10 w-px bg-smoke/25" />
-          </motion.div>
         </section>
 
         {/* ══════════════════════════════════════════════════════
@@ -147,7 +137,7 @@ export default function ServicesIndex() {
             >
               <div className="flex items-center gap-3 mb-4">
                 <div className="h-px w-8 bg-[#C4A04A]/50" />
-                <span className="font-condensed text-[0.7rem] uppercase tracking-[0.3em] text-[#C4A04A]/60">
+                <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                   Áreas de especialización
                 </span>
               </div>
@@ -195,7 +185,7 @@ export default function ServicesIndex() {
                 >
                   <div className="flex items-center gap-3 mb-5">
                     <div className="h-px w-8 bg-[#C4A04A]/50" />
-                    <span className="font-condensed text-[0.7rem] uppercase tracking-[0.3em] text-[#C4A04A]/60">
+                    <span className="font-condensed text-[0.95rem] uppercase tracking-[0.3em] text-[#E0BE66]">
                       Formatos de intervención
                     </span>
                   </div>
@@ -210,7 +200,7 @@ export default function ServicesIndex() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.6, delay: 0.1 }}
-                  className="font-condensed font-light text-smoke/60 text-lg leading-relaxed"
+                  className="font-condensed text-smoke/90 text-lg leading-relaxed"
                 >
                   No publicamos tarifas. Cada propuesta se construye sobre el alcance
                   específico, el perfil de riesgo institucional y la profundidad de
@@ -235,29 +225,29 @@ export default function ServicesIndex() {
                       <h3 className="font-display font-light text-2xl text-smoke mb-2">
                         {format.title}
                       </h3>
-                      <p className="font-condensed text-[0.72rem] uppercase tracking-[0.2em] text-[#C4A04A]/70">
+                      <p className="font-condensed text-[0.95rem] uppercase tracking-[0.2em] text-[#E0BE66]">
                         {format.subtitle}
                       </p>
                     </div>
 
-                    <p className="font-condensed font-light text-sm text-smoke/65 leading-relaxed mb-6">
+                    <p className="font-condensed text-[1.08rem] text-smoke/90 leading-relaxed mb-6">
                       {format.description}
                     </p>
 
                     <div className="bg-[rgba(196,160,74,0.06)] border border-[rgba(196,160,74,0.15)] p-4 mb-6">
-                      <p className="font-condensed text-xs text-[#C4A04A]/75 font-light leading-relaxed">
+                      <p className="font-condensed text-[1rem] text-[#E0BE66] leading-relaxed">
                         <span className="font-medium">Recomendado:</span>{" "}
                         {format.recommended}
                       </p>
                     </div>
 
                     <div className="mb-8 flex-grow">
-                      <div className="font-condensed text-[0.68rem] uppercase tracking-[0.2em] text-smoke/40 mb-4">
+                      <div className="font-condensed text-[0.95rem] uppercase tracking-[0.2em] text-smoke/80 mb-4">
                         Entregables clave
                       </div>
                       <ul className="space-y-2.5">
                         {format.deliverables.map((item) => (
-                          <li key={item} className="flex items-start gap-2.5 text-sm text-smoke/65 font-condensed font-light">
+                          <li key={item} className="flex items-start gap-2.5 text-[1.02rem] text-smoke/90 font-condensed">
                             <CheckCircle2 size={14} className="text-[#C4A04A]/70 mt-0.5 shrink-0" />
                             {item}
                           </li>
@@ -267,7 +257,7 @@ export default function ServicesIndex() {
 
                     <motion.a
                       href="/#contact"
-                      className="inline-flex items-center gap-2 font-condensed text-[0.75rem] uppercase tracking-[0.18em] text-[#C4A04A]/50 hover:text-[#C4A04A] transition-colors"
+                      className="inline-flex items-center gap-2 font-condensed text-[1rem] uppercase tracking-[0.18em] text-[#E0BE66] hover:text-smoke transition-colors"
                       whileHover={{ x: 4 }}
                     >
                       Solicitar propuesta dirigida
@@ -289,7 +279,7 @@ export default function ServicesIndex() {
               <h3 className="font-display font-light text-xl text-smoke mb-4">
                 Metodología transversal en todos los formatos
               </h3>
-              <p className="font-condensed font-light text-smoke/60 leading-relaxed text-[0.95rem]">
+              <p className="font-condensed text-smoke/90 leading-relaxed text-[1.08rem] md:text-[1.15rem]">
                 Independientemente del formato elegido, cada intervención se sustenta
                 en análisis de inteligencia, diagnóstico profundo de vulnerabilidades,
                 cumplimiento normativo mexicano e internacional, y diseño de
@@ -318,13 +308,13 @@ export default function ServicesIndex() {
               viewport={{ once: true }}
               transition={{ duration: 0.6 }}
             >
-              <p className="font-condensed font-light text-smoke/45 text-lg leading-relaxed mb-10 max-w-2xl mx-auto">
+              <p className="font-condensed text-smoke/90 text-lg leading-relaxed mb-10 max-w-2xl mx-auto">
                 Cada propuesta se construye sobre el alcance específico del proyecto
                 y el perfil institucional del cliente.
               </p>
               <motion.a
                 href="/#contact"
-                className="inline-flex items-center gap-3 font-condensed font-medium text-[0.82rem] uppercase tracking-[0.22em] text-[#C4A04A] border border-[rgba(196,160,74,0.4)] px-10 py-4 hover:bg-[rgba(196,160,74,0.08)] hover:border-[#C4A04A] hover:text-smoke transition-all duration-300"
+                className="inline-flex items-center gap-3 font-condensed font-medium text-[1rem] uppercase tracking-[0.22em] text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-10 py-4 hover:bg-[rgba(196,160,74,0.08)] hover:border-[#C4A04A] hover:text-smoke transition-all duration-300"
                 whileHover={{ x: 2 }}
               >
                 Solicitar propuesta dirigida
@@ -379,18 +369,18 @@ function ServiceCard({
 
           <h2
             className={`font-display font-light text-[1.45rem] leading-snug mb-3 transition-colors duration-300
-              ${open ? "text-[#C4A04A]/90" : "text-smoke group-hover:text-[#C4A04A]/80"}`}
+              ${open ? "text-[#E0BE66]" : "text-smoke group-hover:text-[#C4A04A]/80"}`}
           >
             {item.titulo}
           </h2>
 
-          <p className="font-condensed font-light text-[0.95rem] text-smoke/50 leading-relaxed mb-6">
+          <p className="font-condensed text-[1.08rem] text-smoke/90 leading-relaxed mb-6">
             {item.descripcionCorta}
           </p>
 
           <div
-            className={`flex items-center gap-2 font-condensed text-[0.75rem] uppercase tracking-[0.2em] transition-all duration-300
-              ${open ? "text-[#C4A04A]" : "text-smoke/30 group-hover:text-[#C4A04A]/60"}`}
+            className={`flex items-center gap-2 font-condensed text-[1rem] uppercase tracking-[0.2em] transition-all duration-300
+              ${open ? "text-[#E0BE66]" : "text-smoke/80 group-hover:text-[#E0BE66]"}`}
           >
             {open ? "Cerrar" : "Conocer más"}
             <motion.span
@@ -416,13 +406,13 @@ function ServiceCard({
             >
               {/* Texto de gancho + CTA */}
               <div className="px-8 md:px-10 pt-4 pb-10">
-                <p className="font-condensed font-light text-[0.95rem] text-smoke/70 leading-[1.85] mb-7 italic border-l-2 border-[rgba(196,160,74,0.3)] pl-4">
+                <p className="font-condensed text-[1.08rem] md:text-[1.12rem] text-smoke/90 leading-[1.85] mb-7 italic border-l-2 border-[rgba(196,160,74,0.3)] pl-4">
                   {item.gancho}
                 </p>
                 <Link
                   to={item.href}
-                  className="inline-flex items-center gap-2.5 font-condensed text-[0.75rem] uppercase tracking-[0.2em]
-                             text-[#C4A04A] border border-[rgba(196,160,74,0.4)] px-7 py-3
+                  className="inline-flex items-center gap-2.5 font-condensed text-[0.95rem] uppercase tracking-[0.2em]
+                             text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-7 py-3
                              hover:bg-[rgba(196,160,74,0.1)] hover:border-[#C4A04A] transition-all duration-300"
                 >
                   Ver servicio completo

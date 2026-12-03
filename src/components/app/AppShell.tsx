@@ -29,7 +29,7 @@ const Icono = ({ d, size = 18 }: { d: string; size?: number }) => (
 
 /** Menú lateral azul marino. Se usa fijo en escritorio y dentro del menú desplegable en celular. */
 const MenuLateral = ({ contadores, onNavigate }: { contadores: Contadores; onNavigate?: () => void }) => {
-  const { can } = useAuth();
+  const { can, isAdmin } = useAuth();
   return (
     <nav aria-label="Navegación principal" className="flex h-full flex-col gap-[22px] bg-pn-navy px-3.5 pb-[18px] pt-[22px]">
       <Link to="/app" onClick={onNavigate} className="flex flex-col gap-1.5 px-2.5 pt-0.5 hover:no-underline">
@@ -40,7 +40,7 @@ const MenuLateral = ({ contadores, onNavigate }: { contadores: Contadores; onNav
         <span className="text-[10.5px] font-medium text-[#9AA3AF]" style={{ letterSpacing: "0.14em" }}>CONSULTORÍA Y GESTIÓN ESTRATÉGICA</span>
       </Link>
       <div className="panel-nav -mr-1.5 flex flex-1 flex-col gap-0.5 overflow-y-auto pr-1.5">
-        {MODULOS.filter((m) => !m.resource || can(m.resource)).map((m) => {
+        {MODULOS.filter((m) => (!m.resource || can(m.resource)) && (!m.soloAdmin || isAdmin)).map((m) => {
           const n = m.contador ? contadores[m.contador] : 0;
           return (
             <NavLink

@@ -11,6 +11,8 @@ type StartProps = { onStart: () => void };
 type LandingProps = StartProps & { landing?: LandingDiagnostico };
 
 const GOLD = "#C4A04A";
+/** Dorado sólido para texto sobre fondo oscuro (legibilidad). */
+const GOLD_TEXT = "#E0BE66";
 
 /** Vista ilustrativa del PDF: no son datos de un cliente. */
 const PdfMock = ({ items, etiqueta }: { items: string[]; etiqueta: string }) => (
@@ -47,7 +49,7 @@ const PdfMock = ({ items, etiqueta }: { items: string[]; etiqueta: string }) => 
         </div>
       </div>
     </div>
-    <p className="relative text-center text-[11px] text-smoke/50 mt-4">Vista ilustrativa del reporte</p>
+    <p className="relative text-center text-[0.9rem] text-smoke/75 mt-4">Vista ilustrativa del reporte</p>
   </div>
 );
 
@@ -62,21 +64,21 @@ export const DiagnosticoHero = ({ onStart, landing }: LandingProps) => (
       <div className="lg:col-span-7">
         <div className="flex flex-wrap gap-2 mb-6">
           {(landing?.chips ?? ["Básico", "GRATIS", "PDF descargable"]).map((t) => (
-            <span key={t} className="text-[10px] uppercase tracking-[0.25em] px-3 py-1 border border-[#C4A04A]/50 text-[#C4A04A]">{t}</span>
+            <span key={t} className="text-[0.95rem] uppercase tracking-[0.25em] px-3 py-1 border border-[#C4A04A]/50 text-[#E0BE66]">{t}</span>
           ))}
         </div>
         {landing ? (
           <>
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-light leading-[1.08] text-balance">{landing.titulo}</h1>
-            <p className="mt-6 font-display text-2xl md:text-3xl font-light text-balance" style={{ color: GOLD }}>{landing.pregunta}</p>
-            <p className="mt-4 text-lg text-smoke/75 max-w-xl leading-relaxed">{landing.intro}</p>
+            <p className="mt-6 font-display text-2xl md:text-3xl font-light text-balance" style={{ color: GOLD_TEXT }}>{landing.pregunta}</p>
+            <p className="mt-4 text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-xl leading-relaxed">{landing.intro}</p>
           </>
         ) : (
           <>
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-light leading-[1.08] text-balance">
-              Genera y descarga tu diagnóstico de seguridad en PDF, <span style={{ color: GOLD }}>GRATIS</span>
+              Genera y descarga tu diagnóstico de seguridad en PDF, <span style={{ color: GOLD_TEXT }}>GRATIS</span>
             </h1>
-            <p className="mt-6 text-lg text-smoke/75 max-w-xl leading-relaxed">
+            <p className="mt-6 text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-xl leading-relaxed">
               Responde 10 preguntas sobre tu empresa o institución y obtén tu nivel de vulnerabilidad, las áreas a atender y un plan de acción
               priorizado. Basado en la metodología ISO 31000 de gestión de riesgos.
             </p>
@@ -86,15 +88,15 @@ export const DiagnosticoHero = ({ onStart, landing }: LandingProps) => (
           <button
             type="button"
             onClick={onStart}
-            className="inline-flex items-center justify-center gap-3 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-sm px-8 h-14 transition-colors"
+            className="inline-flex items-center justify-center gap-3 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-[0.95rem] px-8 h-14 transition-colors"
           >
             <FileDown className="h-5 w-5" /> Comenzar mi diagnóstico <ArrowRight className="h-4 w-4" />
           </button>
-          <a href="#que-evalua" className="inline-flex items-center justify-center gap-2 border border-smoke/25 hover:border-smoke/60 text-smoke uppercase tracking-wider text-xs px-8 h-14 transition-colors">
+          <a href="#que-evalua" className="inline-flex items-center justify-center gap-2 border border-smoke/25 hover:border-smoke/60 text-smoke uppercase tracking-wider text-[0.9rem] px-8 h-14 transition-colors">
             Qué evalúa <ChevronDown className="h-4 w-4" />
           </a>
         </div>
-        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-smoke/60">
+        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[1rem] text-smoke/85">
           {["Sin costo", "Unos 3 minutos", "Resultado inmediato"].map((t) => (
             <li key={t} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#C4A04A]" /> {t}</li>
           ))}
@@ -138,7 +140,7 @@ export const DiagnosticoInfo = ({ onStart, landing, tipo = "negocio" }: LandingP
             <div key={title} className="bg-white p-7">
               <Icon className="h-6 w-6 text-[#C4A04A] mb-4" />
               <h3 className="font-display text-lg text-navy mb-2">{title}</h3>
-              <p className="text-sm text-steel leading-relaxed">{text}</p>
+              <p className="text-[1.02rem] text-steel leading-relaxed">{text}</p>
             </div>
           ))}
         </div>
@@ -149,7 +151,7 @@ export const DiagnosticoInfo = ({ onStart, landing, tipo = "negocio" }: LandingP
       <div className="absolute inset-0 grid-bg-light opacity-30" />
       <div className="relative container-wide grid lg:grid-cols-2 gap-14">
         <div>
-          <div className="text-xs uppercase tracking-[0.4em] text-[#C4A04A] mb-4">— Cómo funciona</div>
+          <div className="text-[1rem] uppercase tracking-[0.4em] text-[#E0BE66] mb-4">— Cómo funciona</div>
           <h2 className="font-display text-3xl md:text-4xl font-light leading-tight mb-10">Tres pasos, unos 3 minutos</h2>
           <ol className="space-y-8">
             {STEPS.map(({ icon: Icon, title, text }, i) => (
@@ -158,9 +160,9 @@ export const DiagnosticoInfo = ({ onStart, landing, tipo = "negocio" }: LandingP
                   <Icon className="h-5 w-5 text-[#C4A04A]" />
                 </span>
                 <div>
-                  <div className="text-xs text-smoke/40 tracking-widest mb-1">PASO {i + 1}</div>
+                  <div className="text-[0.95rem] text-smoke/75 tracking-widest mb-1">PASO {i + 1}</div>
                   <h3 className="font-display text-xl mb-1">{title}</h3>
-                  <p className="text-sm text-smoke/65">{text}</p>
+                  <p className="text-[1.05rem] text-smoke/90">{text}</p>
                 </div>
               </li>
             ))}
@@ -168,16 +170,16 @@ export const DiagnosticoInfo = ({ onStart, landing, tipo = "negocio" }: LandingP
         </div>
         <div className="border border-smoke/15 bg-smoke/[0.03] p-8 md:p-10 self-start">
           <h3 className="font-display text-2xl font-light mb-6">Qué incluye tu PDF</h3>
-          {landing && <p className="text-smoke/70 text-sm leading-relaxed mb-6">{landing.resultado}</p>}
+          {landing && <p className="text-smoke/90 text-[1.05rem] leading-relaxed mb-6">{landing.resultado}</p>}
           <ul className="space-y-4">
             {INCLUDES.map((t) => (
-              <li key={t} className="flex gap-3 text-smoke/80"><CheckCircle2 className="h-5 w-5 text-[#C4A04A] shrink-0 mt-0.5" /> {t}</li>
+              <li key={t} className="flex gap-3 text-[1.05rem] text-smoke/90"><CheckCircle2 className="h-5 w-5 text-[#C4A04A] shrink-0 mt-0.5" /> {t}</li>
             ))}
           </ul>
-          <button type="button" onClick={onStart} className="mt-8 w-full inline-flex items-center justify-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-sm h-12 transition-colors">
+          <button type="button" onClick={onStart} className="mt-8 w-full inline-flex items-center justify-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-[0.95rem] h-12 transition-colors">
             Comenzar ahora <ArrowRight className="h-4 w-4" />
           </button>
-          {landing && <p className="mt-6 text-xs text-smoke/50 leading-relaxed">{landing.alcance}</p>}
+          {landing && <p className="mt-6 text-[0.95rem] text-smoke/80 leading-relaxed">{landing.alcance}</p>}
         </div>
       </div>
     </section>
@@ -197,11 +199,11 @@ export const DiagnosticoFaq = ({ onStart, tipo = "negocio" }: StartProps & { tip
         <div className="divide-y divide-steel/15 border-y border-steel/15">
           {FAQS[tipo].map(({ q, a }) => (
             <details key={q} className="group py-5">
-              <summary className="flex items-center justify-between gap-4 cursor-pointer list-none text-navy font-medium">
+              <summary className="flex items-center justify-between gap-4 cursor-pointer list-none text-[1.05rem] text-navy font-medium">
                 {q}
                 <ChevronDown className="h-4 w-4 text-steel shrink-0 transition-transform group-open:rotate-180" />
               </summary>
-              <p className="mt-3 text-sm text-steel leading-relaxed">
+              <p className="mt-3 text-[1.05rem] text-steel leading-relaxed">
                 {a}
                 {q.startsWith("¿Por qué") && (
                   <> <Link to="/privacidad" className="underline">Ver aviso de privacidad</Link>.</>
@@ -215,7 +217,7 @@ export const DiagnosticoFaq = ({ onStart, tipo = "negocio" }: StartProps & { tip
     <section className="py-16 bg-navy-deep text-smoke text-center">
       <div className="container-wide">
         <h2 className="font-display text-3xl md:text-4xl font-light mb-6">Tu diagnóstico, en unos 3 minutos</h2>
-        <button type="button" onClick={onStart} className="inline-flex items-center justify-center gap-3 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-sm px-8 h-14 transition-colors">
+        <button type="button" onClick={onStart} className="inline-flex items-center justify-center gap-3 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-[0.95rem] px-8 h-14 transition-colors">
           <FileDown className="h-5 w-5" /> Comenzar mi diagnóstico GRATIS
         </button>
       </div>
