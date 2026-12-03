@@ -153,13 +153,13 @@ const Schedule = () => {
             <h1 className="font-display text-4xl md:text-6xl font-light text-navy leading-[1.05] text-balance">
               Agende un <span className="text-olive">diagnóstico estratégico</span> confidencial.
             </h1>
-            <p className="mt-8 text-lg text-steel max-w-2xl font-light leading-relaxed">
+            <p className="mt-8 text-[1.08rem] md:text-[1.15rem] text-steel max-w-2xl leading-relaxed">
               Una sesión privada de 30 minutos con un consultor de STRATEC. Evaluamos
               el contexto institucional de su organización y proponemos un marco de actuación
               alineado a sus objetivos estratégicos.
             </p>
 
-            <div className="mt-10 flex flex-wrap gap-6 text-sm text-steel">
+            <div className="mt-10 flex flex-wrap gap-6 text-[1rem] text-steel">
               <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-olive" /> Acuerdo de confidencialidad, si lo solicitas</div>
               <div className="flex items-center gap-2"><Lock className="h-4 w-4 text-olive" /> Tu información se maneja con reserva</div>
             </div>
@@ -173,7 +173,7 @@ const Schedule = () => {
             >
               <div className="border border-border bg-card shadow-[var(--shadow-card)]">
                 <div className="border-b border-border px-8 py-6">
-                  <div className="text-xs uppercase tracking-[0.3em] text-olive">01 — Calendario</div>
+                  <div className="text-[0.95rem] uppercase tracking-[0.3em] text-olive">01 — Calendario</div>
                   <div className="mt-2 font-display text-2xl text-navy">Seleccione un horario</div>
                 </div>
                 {/* Google Appointment Schedule no permite ser embebido (X-Frame-Options: DENY).
@@ -186,13 +186,13 @@ const Schedule = () => {
                     <div className="font-display text-2xl text-navy leading-snug">
                       {GOOGLE_BOOKING_URL ? "Reserve directamente en la agenda" : "Elija su horario por WhatsApp"}
                     </div>
-                    <p className="mt-3 text-sm text-steel leading-relaxed">
+                    <p className="mt-3 text-[1.05rem] text-steel leading-relaxed">
                       {GOOGLE_BOOKING_URL
                         ? "Recibirá la confirmación y el enlace de la sesión en su correo."
                         : "Escríbanos y le respondemos con los horarios disponibles para su sesión. También puede dejarnos sus datos en el formulario."}
                     </p>
                   </div>
-                  <Button asChild className="rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-xs uppercase h-12 px-8 group">
+                  <Button asChild className="rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-[0.9rem] uppercase h-12 px-8 group">
                     <a href={GOOGLE_BOOKING_URL || WHATSAPP_AGENDA} target="_blank" rel="noopener noreferrer">
                       {GOOGLE_BOOKING_URL ? "Abrir agenda y reservar" : "Agendar por WhatsApp"}
                       <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -208,7 +208,7 @@ const Schedule = () => {
               className="lg:col-span-5"
             >
               <div className="border border-border bg-card shadow-[var(--shadow-card)] p-8">
-                <div className="text-xs uppercase tracking-[0.3em] text-olive">02 — Contexto institucional</div>
+                <div className="text-[0.95rem] uppercase tracking-[0.3em] text-olive">02 — Contexto institucional</div>
                 <div className="mt-2 font-display text-2xl text-navy mb-8">Cuéntenos sobre su organización</div>
                 <form onSubmit={onSubmit} className="space-y-5">
                 {/* Honeypot field — hidden from humans, visible to bots */}
@@ -224,32 +224,32 @@ const Schedule = () => {
                 />
 
                   <div className="space-y-2">
-                    <Label htmlFor="name" className="text-xs uppercase tracking-wider text-steel">Nombre completo</Label>
+                    <Label htmlFor="name" className="text-[0.9rem] uppercase tracking-wider text-steel">Nombre completo</Label>
                     <Input id="name" name="name" required maxLength={100} className="rounded-none border-border h-11" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="email" className="text-xs uppercase tracking-wider text-steel">Correo institucional</Label>
+                    <Label htmlFor="email" className="text-[0.9rem] uppercase tracking-wider text-steel">Correo institucional</Label>
                     <Input id="email" name="email" type="email" required maxLength={255} className="rounded-none border-border h-11" />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="organization" className="text-xs uppercase tracking-wider text-steel">Organización</Label>
+                      <Label htmlFor="organization" className="text-[0.9rem] uppercase tracking-wider text-steel">Organización</Label>
                       <Input id="organization" name="organization" required maxLength={150} className="rounded-none border-border h-11" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="role" className="text-xs uppercase tracking-wider text-steel">Cargo</Label>
+                      <Label htmlFor="role" className="text-[0.9rem] uppercase tracking-wider text-steel">Cargo</Label>
                       <Input id="role" name="role" maxLength={120} className="rounded-none border-border h-11" />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="message" className="text-xs uppercase tracking-wider text-steel">Contexto del requerimiento</Label>
+                    <Label htmlFor="message" className="text-[0.9rem] uppercase tracking-wider text-steel">Contexto del requerimiento</Label>
                     <Textarea id="message" name="message" required maxLength={1000} rows={5} className="rounded-none border-border resize-none" />
                   </div>
-                  <Button type="submit" disabled={loading} className="w-full rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-xs uppercase h-12 group">
+                  <Button type="submit" disabled={loading} className="w-full rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-[0.9rem] uppercase h-12 group">
                     {loading ? "Enviando..." : "Enviar solicitud confidencial"}
                     <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Button>
-                  <p className="text-[11px] text-steel/70 leading-relaxed">
+                  <p className="text-[0.9rem] text-steel leading-relaxed">
                     Al enviar acepta nuestro <a href="/privacidad" className="text-navy underline underline-offset-2">Aviso de Privacidad</a> y los
                     términos de <a href="/confidentiality" className="text-navy underline underline-offset-2">Confidencialidad Institucional</a>.
                   </p>

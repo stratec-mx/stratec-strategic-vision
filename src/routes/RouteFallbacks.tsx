@@ -12,6 +12,6 @@ export const CargandoPanel = () => (
  */
 export const CargandoPagina = () => (
   <div className="min-h-screen flex items-center justify-center bg-navy-deep" role="status" aria-live="polite">
-    <span className="text-sm text-smoke/60 animate-in fade-in duration-300 delay-700 fill-mode-both">Cargando…</span>
+    <span className="text-[1rem] text-smoke/85 animate-in fade-in duration-300 delay-700 fill-mode-both">Cargando…</span>
   </div>
 );

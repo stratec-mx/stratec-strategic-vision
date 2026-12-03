@@ -106,7 +106,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
           </div>
 
           {/* Contenido del hero */}
-          <div className="relative container-wide pb-16 pt-40 lg:pt-48">
+          <div className="relative container-wide pb-24 lg:pb-16 pt-40 lg:pt-48">
 
             {/* Breadcrumb */}
             <motion.nav
@@ -114,7 +114,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45 }}
-              className="flex items-center gap-2 font-condensed text-[0.7rem] uppercase tracking-[0.18em] text-white/35 mb-8 flex-wrap"
+              className="flex items-center gap-2 font-condensed text-[0.9rem] uppercase tracking-[0.14em] text-white/75 mb-8 flex-wrap"
             >
               <Link to="/" className="hover:text-[#C4A04A] transition-colors">
                 Inicio
@@ -132,7 +132,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                 </>
               )}
               <ChevronRight className="h-3 w-3 opacity-40" />
-              <span className="text-white/50">{breadcrumb}</span>
+              <span className="text-white/90">{breadcrumb}</span>
             </motion.nav>
 
             {/* Eyebrow */}
@@ -336,11 +336,11 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                         <li
                           key={i}
                           className="flex items-start gap-3 font-condensed text-[1.02rem]"
-                          style={{ color: "rgba(230,228,224,0.62)" }}
+                          style={{ color: "rgba(246,245,242,0.88)" }}
                         >
                           <span className="text-[#E0BE66] mt-0.5 shrink-0 select-none">·</span>
                           <span>
-                            <strong className="text-white/85 font-medium">{boldPart}</strong>
+                            <strong className="text-white font-medium">{boldPart}</strong>
                             {rest ? ` ${rest}` : ""}
                           </span>
                         </li>
@@ -457,7 +457,7 @@ export default function ServiceLanding({ data }: ServiceLandingProps) {
                     <span className="font-condensed text-[1rem] font-medium text-[#E0BE66] tracking-[0.12em]">
                       {m.label}
                     </span>
-                    <span className="font-condensed text-[0.68rem] text-white/35 ml-2 tracking-[0.06em]">
+                    <span className="font-condensed text-[0.95rem] text-white/80 ml-2 tracking-[0.04em]">
                       {m.desc}
                     </span>
                   </div>
@@ -684,7 +684,7 @@ function FaqSection({ faqs }: { faqs: ServiceFaq[] }) {
           {faqs.map((f) => (
             <details key={f.q} className="group py-5">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-                <h3 className="font-condensed text-[1.02rem] text-white/85 leading-snug group-open:text-[#C4A04A]/90">
+                <h3 className="font-condensed text-[1.1rem] text-white/90 leading-snug group-open:text-[#E0BE66]">
                   {f.q}
                 </h3>
                 <ChevronDown
@@ -714,7 +714,7 @@ function RelatedLinks({ links }: { links: ServiceLink[] }) {
             <li key={l.href}>
               <Link
                 to={l.href}
-                className="flex items-center justify-between gap-3 border border-[rgba(196,160,74,0.2)] px-5 py-4 font-condensed text-[0.92rem] text-white/80 hover:border-[#C4A04A] hover:text-[#C4A04A] transition-colors duration-300"
+                className="flex items-center justify-between gap-3 border border-[rgba(196,160,74,0.2)] px-5 py-4 font-condensed text-[1.02rem] text-white/90 hover:border-[#C4A04A] hover:text-[#C4A04A] transition-colors duration-300"
               >
                 {l.label}
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -17,7 +17,7 @@ export const CTA = () => {
           className="max-w-4xl"
         >
           <motion.div
-            className="text-xs uppercase tracking-[0.4em] text-olive mb-8"
+            className="text-[1rem] uppercase tracking-[0.3em] text-[#E0BE66] mb-8"
             whileHover={{ letterSpacing: "0.5em", color: "#9CA956" }}
             transition={{ duration: 0.3 }}
           >
@@ -40,7 +40,7 @@ export const CTA = () => {
             </motion.span>
           </motion.h2>
           <motion.p
-            className="mt-10 text-lg text-smoke/60 max-w-2xl font-light leading-relaxed"
+            className="mt-10 text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-2xl leading-relaxed"
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -60,7 +60,7 @@ export const CTA = () => {
             transition={{ duration: 0.7, delay: 0.4 }}
           >
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button asChild size="lg" className="rounded-none bg-olive hover:bg-olive/90 text-smoke tracking-wider text-xs uppercase h-14 px-8 group hover:shadow-lg hover:shadow-olive/30 transition-all duration-300">
+              <Button asChild size="lg" className="rounded-none bg-olive hover:bg-olive/90 text-smoke tracking-normal sm:tracking-wider text-[0.9rem] uppercase h-14 px-4 sm:px-8 max-w-full group hover:shadow-lg hover:shadow-olive/30 transition-all duration-300">
                 <a
                   href="mailto:contacto@stratecsecurity.com"
                   onClick={() => {
@@ -76,7 +76,7 @@ export const CTA = () => {
               </Button>
             </motion.div>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button asChild variant="outline" size="lg" className="rounded-none border-smoke/20 bg-transparent text-smoke hover:bg-smoke/10 hover:text-smoke hover:border-smoke/40 tracking-wider text-xs uppercase h-14 px-8 hover:shadow-lg hover:shadow-smoke/10 transition-all duration-300 group">
+              <Button asChild variant="outline" size="lg" className="rounded-none border-smoke/20 bg-transparent text-smoke hover:bg-smoke/10 hover:text-smoke hover:border-smoke/40 tracking-wider text-[0.9rem] uppercase h-14 px-8 hover:shadow-lg hover:shadow-smoke/10 transition-all duration-300 group">
                 <motion.a href="#contact-form" whileHover={{ letterSpacing: "0.05em" }}>
                   Completar formulario
                   <motion.span

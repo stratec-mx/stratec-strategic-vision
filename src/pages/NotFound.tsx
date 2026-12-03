@@ -36,14 +36,14 @@ const NotFound = () => {
           <div className="eyebrow mb-3">— Página no encontrada</div>
           <div className="font-display text-7xl md:text-8xl font-light text-[#C4A04A] leading-none mb-4" aria-hidden>404</div>
           <h1 className="font-display text-3xl md:text-4xl text-navy font-light leading-tight mb-4">No encontramos esta página</h1>
-          <p className="text-steel text-sm md:text-base leading-relaxed mb-10">
+          <p className="text-steel text-[1.08rem] md:text-[1.15rem] leading-relaxed mb-10">
             Puede que el enlace esté incompleto o que la página haya cambiado de lugar. Desde aquí puedes llegar a lo más buscado.
           </p>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-            <Link to="/diagnostico" className="inline-flex items-center justify-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold px-6 h-12 uppercase tracking-wider text-xs transition-colors">
+            <Link to="/diagnostico" className="inline-flex items-center justify-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors">
               Diagnóstico gratuito <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to="/" className="inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-smoke px-6 h-12 uppercase tracking-wider text-xs transition-colors">
+            <Link to="/" className="inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-smoke px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors">
               Ir al inicio
             </Link>
             <a
@@ -51,12 +51,12 @@ const NotFound = () => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => track.whatsappClick("pagina_404")}
-              className="inline-flex items-center justify-center border border-navy/30 text-navy hover:border-navy px-6 h-12 uppercase tracking-wider text-xs transition-colors"
+              className="inline-flex items-center justify-center border border-navy/30 text-navy hover:border-navy px-6 h-12 uppercase tracking-wider text-[0.9rem] transition-colors"
             >
               Escribir por WhatsApp
             </a>
           </div>
-          <p className="mt-8 text-xs text-steel">
+          <p className="mt-8 text-[0.95rem] text-steel">
             También puedes ver todos los <Link to="/servicios" className="underline hover:text-navy">servicios</Link>.
           </p>
         </div>

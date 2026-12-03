@@ -81,7 +81,7 @@ export const ContactForm = () => {
         <p className="text-xl font-light text-smoke">
           Recibimos tu solicitud.
         </p>
-        <p className="text-smoke/60 max-w-md">
+        <p className="text-[1.08rem] text-smoke/90 max-w-md">
           Un consultor de STRATEC te contactará en menos de 24 horas.
         </p>
       </div>
@@ -89,14 +89,14 @@ export const ContactForm = () => {
   }
 
   const inputClass =
-    "w-full bg-[#0C0D14] border border-[#1A1D30] text-smoke placeholder:text-smoke/30 px-4 py-3 text-sm focus:outline-none focus:border-[#C4A04A] transition-colors";
+    "w-full bg-[#0C0D14] border border-[#1A1D30] text-smoke placeholder:text-smoke/50 px-4 py-3 text-[1rem] focus:outline-none focus:border-[#C4A04A] transition-colors";
   const labelClass =
-    "block text-[10px] uppercase tracking-[0.15em] text-smoke/50 mb-2";
-  const errorClass = "mt-1 text-[11px] text-red-400";
+    "block text-[0.9rem] uppercase tracking-[0.15em] text-smoke/85 mb-2";
+  const errorClass = "mt-1 text-[0.9rem] text-red-400";
 
   return (
     <form id="contact-form" onSubmit={handleSubmit(onSubmit)} noValidate className="mt-16 border border-smoke/10 bg-[#111320] p-8 lg:p-10">
-      <div className="text-xs uppercase tracking-[0.25em] text-olive mb-8">— Formulario de contacto directo</div>
+      <div className="text-[1rem] uppercase tracking-[0.25em] text-[#E0BE66] mb-8">— Formulario de contacto directo</div>
 
       <div className="grid md:grid-cols-2 gap-6">
         <div>
@@ -156,9 +156,9 @@ export const ContactForm = () => {
           id="privacidad"
           className="mt-0.5 h-4 w-4 accent-[#C4A04A] cursor-pointer"
         />
-        <label htmlFor="privacidad" className="text-xs text-smoke/50 leading-relaxed cursor-pointer">
+        <label htmlFor="privacidad" className="text-[0.95rem] text-smoke/85 leading-relaxed cursor-pointer">
           Acepto el{" "}
-          <a href="/privacidad" className="text-olive underline underline-offset-2 hover:text-smoke transition-colors">
+          <a href="/privacidad" className="text-[#E0BE66] underline underline-offset-2 hover:text-smoke transition-colors">
             aviso de privacidad
           </a>{" "}
           y consiento el tratamiento de mis datos personales. *
@@ -167,7 +167,7 @@ export const ContactForm = () => {
       {errors.privacidad && <p className={`${errorClass} mt-1`}>{errors.privacidad.message}</p>}
 
       {error && (
-        <p className="mt-4 text-sm text-red-400 bg-red-400/10 border border-red-400/20 px-4 py-3">{error}</p>
+        <p className="mt-4 text-[0.95rem] text-red-400 bg-red-400/10 border border-red-400/20 px-4 py-3">{error}</p>
       )}
 
       <div className="mt-8">
@@ -175,14 +175,14 @@ export const ContactForm = () => {
           type="submit"
           disabled={submitting}
           size="lg"
-          className="rounded-none bg-[#C4A04A] hover:bg-[#C4A04A]/90 text-[#060608] tracking-wider text-xs uppercase h-14 px-8 group font-semibold disabled:opacity-60"
+          className="rounded-none bg-[#C4A04A] hover:bg-[#C4A04A]/90 text-[#060608] tracking-wider text-[0.9rem] uppercase h-14 px-8 group font-semibold disabled:opacity-60"
         >
           {submitting ? "Enviando..." : "Enviar solicitud"}
           {!submitting && <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />}
         </Button>
       </div>
 
-      <p className="mt-6 text-[11px] text-smoke/30 leading-relaxed">
+      <p className="mt-6 text-[0.9rem] text-smoke/75 leading-relaxed">
         Al enviar este formulario, aceptas nuestro aviso de privacidad. Tus datos serán tratados de forma confidencial y no serán compartidos con terceros sin tu consentimiento.
       </p>
     </form>

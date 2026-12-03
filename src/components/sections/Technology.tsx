@@ -30,7 +30,7 @@ export const Technology = () => {
             </h2>
           </div>
           <div className="lg:col-span-5 lg:col-start-8 lg:pt-4">
-            <p className="text-steel text-lg font-light leading-relaxed">
+            <p className="text-steel text-[1.08rem] md:text-[1.15rem] leading-relaxed">
               Integramos analítica avanzada, monitoreo continuo y visualización
               ejecutiva en una sola interfaz de control estratégico.
             </p>
@@ -48,9 +48,9 @@ export const Technology = () => {
           <div className="flex items-center justify-between px-6 py-4 border-b border-smoke/10 bg-navy">
             <div className="flex items-center gap-3">
               <div className="h-2 w-2 rounded-full bg-olive animate-pulse" />
-              <span className="font-mono-ibm text-xs tracking-widest uppercase text-smoke/70">STRATEC · Strategic Control Center</span>
+              <span className="font-mono-ibm text-[0.9rem] tracking-widest uppercase text-smoke/85">STRATEC · Strategic Control Center</span>
             </div>
-            <div className="hidden md:flex gap-6 text-[10px] uppercase tracking-widest text-smoke/40">
+            <div className="hidden md:flex gap-6 text-[0.9rem] uppercase tracking-widest text-smoke/75">
               <span>Live</span>
               <span>v 4.2.1</span>
               <span>CDMX · 18:42</span>
@@ -58,7 +58,7 @@ export const Technology = () => {
           </div>
 
           {/* KPI row */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-smoke/5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-px bg-smoke/5">
             {kpis.map((k, i) => (
               <motion.div
                 key={k.label}
@@ -70,7 +70,7 @@ export const Technology = () => {
                 whileHover={{ scale: 1.05 }}
               >
                 <motion.div
-                  className="text-[10px] uppercase tracking-widest text-smoke/40"
+                  className="text-[0.9rem] uppercase tracking-[0.08em] md:tracking-widest text-smoke/80 break-words"
                   whileHover={{ letterSpacing: "0.05em" }}
                 >
                   {k.label}
@@ -78,7 +78,7 @@ export const Technology = () => {
                 <motion.div className="mt-3 text-3xl font-light text-smoke" whileHover={{ scale: 1.1, color: "#7B7F42" }}>
                   {k.value}
                 </motion.div>
-                <motion.div className="mt-1 text-xs text-olive font-medium">{k.delta}</motion.div>
+                <motion.div className="mt-1 text-[0.95rem] text-[#E0BE66] font-medium">{k.delta}</motion.div>
               </motion.div>
             ))}
           </div>
@@ -86,14 +86,14 @@ export const Technology = () => {
           {/* Chart + events */}
           <div className="grid lg:grid-cols-3 gap-px bg-smoke/5">
             <div className="lg:col-span-2 bg-navy-deep p-6">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-smoke/60">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-6">
+                <div className="flex items-center gap-2 text-[0.9rem] uppercase tracking-widest text-smoke/85">
                   <Activity className="h-4 w-4 text-olive" /> Índice de riesgo · 30 días
                 </div>
-                <div className="text-xs text-smoke/40 font-mono-ibm">IDX-RISK-2025</div>
+                <div className="text-[0.9rem] text-smoke/75 font-mono-ibm">IDX-RISK-2025</div>
               </div>
               <ChartSvg />
-              <div className="grid grid-cols-4 gap-4 mt-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
                 {[
                   { i: Globe2, l: "Cobertura", v: "8 países" },
                   { i: ShieldCheck, l: "Sistemas", v: "Operativos" },
@@ -102,8 +102,8 @@ export const Technology = () => {
                 ].map((b) => (
                   <div key={b.l} className="border-t border-smoke/10 pt-3">
                     <b.i className="h-4 w-4 text-olive mb-2" />
-                    <div className="text-[10px] uppercase tracking-widest text-smoke/40">{b.l}</div>
-                    <div className="text-sm text-smoke mt-1">{b.v}</div>
+                    <div className="text-[0.9rem] uppercase tracking-[0.08em] md:tracking-widest text-smoke/80 break-words">{b.l}</div>
+                    <div className="text-[0.98rem] text-smoke mt-1">{b.v}</div>
                   </div>
                 ))}
               </div>
@@ -111,7 +111,7 @@ export const Technology = () => {
 
             <div className="bg-navy-deep p-6">
               <motion.div
-                className="text-xs uppercase tracking-widest text-smoke/60 mb-6"
+                className="text-[0.9rem] uppercase tracking-widest text-smoke/85 mb-6"
                 initial={{ opacity: 0 }}
                 whileInView={{ opacity: 1 }}
                 viewport={{ once: true }}
@@ -123,7 +123,7 @@ export const Technology = () => {
                 {events.map((e, i) => (
                   <motion.li
                     key={i}
-                    className="flex items-start gap-3 text-xs text-smoke/70 hover:text-smoke/100 leading-relaxed cursor-pointer group transition-colors duration-300"
+                    className="flex items-start gap-3 text-[0.98rem] text-smoke/90 hover:text-smoke leading-relaxed cursor-pointer group transition-colors duration-300"
                     initial={{ opacity: 0, x: -10 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true }}
@@ -135,7 +135,7 @@ export const Technology = () => {
                       whileHover={{ scale: 1.5 }}
                       transition={{ duration: 0.2 }}
                     />
-                    <span className="group-hover:text-olive transition-colors duration-200">{e.text}</span>
+                    <span className="group-hover:text-[#E0BE66] transition-colors duration-200">{e.text}</span>
                   </motion.li>
                 ))}
               </ul>

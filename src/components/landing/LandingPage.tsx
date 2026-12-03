@@ -127,11 +127,11 @@ export function LandingPage({ data }: { data: LandingData }) {
         {/* 1-2. Problema y solución */}
         <section className="bg-[#0B1F3A] text-smoke">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-14 sm:pt-16 sm:pb-20">
-            <p className="text-xs sm:text-sm uppercase tracking-[0.18em] text-[#C4A04A] font-medium">{data.hero.eyebrow}</p>
+            <p className="text-[0.95rem] sm:text-[1rem] uppercase tracking-[0.18em] text-[#E0BE66] font-medium">{data.hero.eyebrow}</p>
             <h1 className="mt-4 text-[1.85rem] leading-[1.15] sm:text-5xl sm:leading-[1.1] font-semibold tracking-tight max-w-4xl">
               {data.hero.titulo}
             </h1>
-            <p className="mt-5 text-base sm:text-lg text-smoke/75 max-w-2xl leading-relaxed">{data.hero.problema}</p>
+            <p className="mt-5 text-[1.08rem] sm:text-[1.15rem] text-smoke/90 max-w-2xl leading-relaxed">{data.hero.problema}</p>
             <p className="mt-6 border-l-4 border-[#C4A04A] pl-4 text-lg sm:text-xl text-smoke font-medium max-w-2xl leading-snug">
               {data.hero.solucion}
             </p>
@@ -145,7 +145,7 @@ export function LandingPage({ data }: { data: LandingData }) {
                 {data.whatsapp.boton}
               </a>
             </div>
-            <ul className="mt-10 grid gap-3 sm:grid-cols-3 text-sm text-smoke/80">
+            <ul className="mt-10 grid gap-3 sm:grid-cols-3 text-[1rem] text-smoke/90">
               {data.hero.confianza.map((t) => (
                 <li key={t} className="flex items-start gap-2">
                   <CheckCircle2 className="h-5 w-5 text-[#C4A04A] shrink-0" aria-hidden />
@@ -169,7 +169,7 @@ export function LandingPage({ data }: { data: LandingData }) {
                       <Icono className="h-5 w-5" aria-hidden />
                     </div>
                     <h3 className="mt-4 text-lg font-semibold">{b.titulo}</h3>
-                    <p className="mt-2 text-[15px] text-steel leading-relaxed">{b.texto}</p>
+                    <p className="mt-2 text-[1.05rem] text-steel leading-relaxed">{b.texto}</p>
                   </div>
                 );
               })}
@@ -189,7 +189,7 @@ export function LandingPage({ data }: { data: LandingData }) {
                   </span>
                   <div>
                     <h3 className="text-lg font-semibold">{p.titulo}</h3>
-                    <p className="mt-1.5 text-[15px] text-steel leading-relaxed">{p.texto}</p>
+                    <p className="mt-1.5 text-[1.05rem] text-steel leading-relaxed">{p.texto}</p>
                   </div>
                 </li>
               ))}
@@ -205,7 +205,7 @@ export function LandingPage({ data }: { data: LandingData }) {
               {data.entregables.items.map((t) => (
                 <li key={t} className="flex items-start gap-3 bg-white border border-steel/15 px-4 py-3.5">
                   <FileCheck2 className="h-5 w-5 text-[#C4A04A] shrink-0 mt-0.5" aria-hidden />
-                  <span className="text-[15px] leading-relaxed">{t}</span>
+                  <span className="text-[1.05rem] leading-relaxed">{t}</span>
                 </li>
               ))}
             </ul>
@@ -219,7 +219,7 @@ export function LandingPage({ data }: { data: LandingData }) {
               <div ref={graciasRef} tabIndex={-1} className="bg-white p-6 sm:p-8 text-center focus:outline-none" role="status">
                 <CheckCircle2 className="h-12 w-12 text-[#C4A04A] mx-auto" aria-hidden />
                 <h2 id="formulario-titulo" className="mt-4 text-2xl font-semibold">{data.formulario.gracias.titulo}</h2>
-                <p className="mt-3 text-steel leading-relaxed">{data.formulario.gracias.texto}</p>
+                <p className="mt-3 text-[1.05rem] text-steel leading-relaxed">{data.formulario.gracias.texto}</p>
                 <a
                   href={waLink(mensajeGracias)}
                   target="_blank"
@@ -234,7 +234,7 @@ export function LandingPage({ data }: { data: LandingData }) {
             ) : (
               <>
                 <h2 id="formulario-titulo" className="text-2xl sm:text-3xl font-semibold tracking-tight text-smoke">{data.formulario.titulo}</h2>
-                <p className="mt-3 text-smoke/75 leading-relaxed">{data.formulario.texto}</p>
+                <p className="mt-3 text-[1.05rem] text-smoke/90 leading-relaxed">{data.formulario.texto}</p>
                 <form onSubmit={enviar} noValidate className="mt-6 bg-white p-5 sm:p-7 space-y-4" aria-label="Formulario de contacto">
                   <Campo id="landing-nombre" label="Nombre" error={errores.nombre}>
                     <input
@@ -285,21 +285,21 @@ export function LandingPage({ data }: { data: LandingData }) {
                   </div>
 
                   {errorEnvio && (
-                    <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 px-3 py-2">{errorEnvio}</p>
+                    <p role="alert" className="text-[0.95rem] text-red-700 bg-red-50 border border-red-200 px-3 py-2">{errorEnvio}</p>
                   )}
 
                   <button type="submit" disabled={enviando} className={`${GOLD_BTN} w-full disabled:opacity-60`}>
                     {enviando ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : null}
                     {enviando ? "Enviando…" : data.formulario.boton}
                   </button>
-                  <p className="text-xs text-steel leading-relaxed">
+                  <p className="text-[0.9rem] text-steel leading-relaxed">
                     Al enviar aceptas nuestro{" "}
                     <a href="/privacidad" target="_blank" rel="noopener" className="underline hover:text-[#0B1F3A]">aviso de privacidad</a>.
                     Usamos tus datos solo para contactarte.
                   </p>
                 </form>
                 <div className="mt-6 text-center">
-                  <p className="text-sm text-smoke/70">¿Prefieres escribirnos?</p>
+                  <p className="text-[0.95rem] text-smoke/85">¿Prefieres escribirnos?</p>
                   <a
                     href={waLink(data.whatsapp.mensaje)}
                     target="_blank"
@@ -327,7 +327,7 @@ export function LandingPage({ data }: { data: LandingData }) {
                     {f.q}
                     <ChevronDown className="h-5 w-5 shrink-0 text-[#C4A04A] transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
-                  <p className="pb-5 -mt-1 text-[15px] text-steel leading-relaxed">{f.a}</p>
+                  <p className="pb-5 -mt-1 text-[1.05rem] text-steel leading-relaxed">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -338,7 +338,7 @@ export function LandingPage({ data }: { data: LandingData }) {
         <section className="bg-[#0B1F3A] text-smoke py-14 sm:py-20">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">{data.cierre.titulo}</h2>
-            <p className="mt-4 text-smoke/75 text-lg">{data.cierre.texto}</p>
+            <p className="mt-4 text-smoke/90 text-lg">{data.cierre.texto}</p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
               {!enviado && (
                 <button type="button" onClick={irAlFormulario("cierre")} className={GOLD_BTN}>
@@ -362,8 +362,8 @@ export function LandingPage({ data }: { data: LandingData }) {
 
 const Campo = ({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) => (
   <div>
-    <label htmlFor={id} className="block text-sm font-medium text-[#0B1F3A] mb-1.5">{label}</label>
+    <label htmlFor={id} className="block text-[0.95rem] font-medium text-[#0B1F3A] mb-1.5">{label}</label>
     {children}
-    {error && <p id={`${id}-error`} className="mt-1 text-sm text-red-700">{error}</p>}
+    {error && <p id={`${id}-error`} className="mt-1 text-[0.9rem] text-red-700">{error}</p>}
   </div>
 );

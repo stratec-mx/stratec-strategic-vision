@@ -66,11 +66,11 @@ export class RouteErrorBoundary extends Component<Props, State> {
       <div className="min-h-screen flex items-center justify-center bg-navy-deep px-6" role="alert">
         <div className="max-w-md text-center">
           <h1 className="text-2xl font-semibold text-smoke">{this.state.chunk ? "No pudimos cargar esta página" : "Ocurrió un error en esta página"}</h1>
-          <p className="mt-3 text-sm text-smoke/70">{this.state.chunk ? "Revisa tu conexión a internet y vuelve a intentarlo." : "Vuelve a cargarla. Si el error sigue, avísanos."}</p>
+          <p className="mt-3 text-[1.08rem] text-smoke/90">{this.state.chunk ? "Revisa tu conexión a internet y vuelve a intentarlo." : "Vuelve a cargarla. Si el error sigue, avísanos."}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 inline-flex items-center justify-center rounded-none border border-olive px-6 py-3 text-xs uppercase tracking-widest text-smoke hover:bg-olive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            className="mt-6 inline-flex items-center justify-center rounded-none border border-olive px-6 py-3 text-[0.9rem] uppercase tracking-widest text-smoke hover:bg-olive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
           >
             Volver a cargar
           </button>

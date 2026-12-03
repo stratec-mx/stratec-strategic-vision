@@ -59,9 +59,9 @@ function Texto({ texto }: { texto: string }) {
         return (
           <Fragment key={i}>
             {interno ? (
-              <Link to={interno[2] || "/"} className="underline underline-offset-2 text-[#9a7d2f] break-words">{limpio}</Link>
+              <Link to={interno[2] || "/"} className="underline underline-offset-2 text-[#8A6D1F] break-words">{limpio}</Link>
             ) : (
-              <a href={limpio} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-[#9a7d2f] break-words">{limpio}</a>
+              <a href={limpio} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-[#8A6D1F] break-words">{limpio}</a>
             )}
             {resto}
           </Fragment>
@@ -148,11 +148,11 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
           <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-navy-deep" aria-hidden />
         </span>
         <div className="flex-1 min-w-0 leading-tight">
-          <div className="text-sm font-semibold">Asistente virtual STRATEC</div>
-          <div className="text-[11px] text-[#C4A04A]">En línea · Disponible las 24 h</div>
+          <div className="text-[1rem] font-semibold">Asistente virtual STRATEC</div>
+          <div className="text-[0.9rem] text-[#E0BE66]">En línea · Disponible las 24 h</div>
         </div>
         {!soloBienvenida && (
-          <button type="button" onClick={reiniciar} className="text-[11px] text-smoke/60 hover:text-smoke underline underline-offset-2">
+          <button type="button" onClick={reiniciar} className="text-[0.9rem] text-smoke/80 hover:text-smoke underline underline-offset-2">
             Nueva conversación
           </button>
         )}
@@ -167,7 +167,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
           <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
             <div
               className={
-                "max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap " +
+                "max-w-[85%] px-3.5 py-2.5 text-[1rem] leading-relaxed whitespace-pre-wrap " +
                 (m.role === "user" ? "bg-navy text-smoke" : "bg-white border border-navy/10 text-navy")
               }
             >
@@ -183,7 +183,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
                 key={s}
                 type="button"
                 onClick={() => enviar(s)}
-                className="text-xs text-navy border border-[#C4A04A]/60 bg-white hover:bg-[#C4A04A]/10 px-3 py-1.5 text-left"
+                className="text-[0.95rem] text-navy border border-[#C4A04A]/60 bg-white hover:bg-[#C4A04A]/10 px-3 py-1.5 text-left"
               >
                 {s}
               </button>
@@ -226,7 +226,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
             }}
             placeholder="Escribe tu pregunta…"
             aria-label="Escribe tu mensaje"
-            className="flex-1 resize-none max-h-28 min-h-[44px] px-3 py-2.5 text-sm border border-steel/25 focus:border-[#C4A04A] focus:outline-none bg-smoke/40"
+            className="flex-1 resize-none max-h-28 min-h-[44px] px-3 py-2.5 text-[1rem] border border-steel/25 focus:border-[#C4A04A] focus:outline-none bg-smoke/40"
           />
           <button
             type="submit"
@@ -237,7 +237,7 @@ export default function ChatPanel({ onClose, pathname }: { onClose: () => void; 
             <Send className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-2 text-[10px] text-steel/80 leading-snug">
+        <p className="mt-2 text-[0.9rem] text-steel leading-snug">
           Asistente con inteligencia artificial; las conversaciones se guardan y un consultor revisa los casos. No compartas datos bancarios ni contraseñas.{" "}
           <Link to="/privacidad" className="underline">Aviso de privacidad</Link>
         </p>

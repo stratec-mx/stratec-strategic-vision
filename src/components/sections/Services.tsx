@@ -35,20 +35,19 @@ function HomeServiceCard({
           className="w-full text-left flex items-start gap-5 p-6 group"
         >
           <span
-            className="font-display font-light text-3xl leading-none text-[#C4A04A] shrink-0 mt-0.5 select-none"
-            style={{ opacity: 0.25 }}
+            className="font-display font-light text-3xl leading-none text-[#E0BE66] shrink-0 mt-0.5 select-none"
           >
             {s.numero}
           </span>
 
           <div className="min-w-0 flex-1">
             <p
-              className={`font-display font-light text-[1.1rem] leading-snug mb-1.5 transition-colors duration-300
-                ${open ? "text-[#C4A04A]/85" : "text-smoke group-hover:text-[#C4A04A]/75"}`}
+              className={`font-display font-normal text-[1.15rem] leading-snug mb-1.5 transition-colors duration-300
+                ${open ? "text-[#E0BE66]" : "text-smoke group-hover:text-[#E0BE66]"}`}
             >
               {s.titulo}
             </p>
-            <p className="font-condensed font-light text-[0.85rem] text-smoke/45 leading-relaxed">
+            <p className="font-condensed text-[1rem] text-smoke/85 leading-relaxed">
               {s.descripcionCorta}
             </p>
           </div>
@@ -76,13 +75,13 @@ function HomeServiceCard({
             >
               {/* Gancho + CTA */}
               <div className="px-6 pt-4 pb-7">
-                <p className="font-condensed font-light text-[0.88rem] text-smoke/65 leading-[1.85] mb-5 italic border-l-2 border-[rgba(196,160,74,0.3)] pl-3.5">
+                <p className="font-condensed text-[1.02rem] text-smoke/90 leading-[1.85] mb-5 italic border-l-2 border-[rgba(196,160,74,0.3)] pl-3.5">
                   {s.gancho}
                 </p>
                 <Link
                   to={s.href}
-                  className="inline-flex items-center gap-2 font-condensed text-[0.72rem] uppercase tracking-[0.2em]
-                             text-[#C4A04A] border border-[rgba(196,160,74,0.4)] px-6 py-2.5
+                  className="inline-flex items-center gap-2 font-condensed text-[0.95rem] uppercase tracking-[0.2em]
+                             text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-6 py-2.5
                              hover:bg-[rgba(196,160,74,0.1)] hover:border-[#C4A04A] transition-all duration-300"
                 >
                   Ver servicio completo
@@ -121,7 +120,7 @@ export const Services = () => {
             >
               <div className="flex items-center gap-3 mb-6">
                 <div className="h-px w-10 bg-[#C4A04A]/60" />
-                <span className="font-condensed text-[0.72rem] uppercase tracking-[0.35em] text-[#C4A04A]/70">
+                <span className="font-condensed text-[0.95rem] uppercase tracking-[0.35em] text-[#E0BE66]">
                   Capacidades institucionales
                 </span>
               </div>
@@ -136,7 +135,7 @@ export const Services = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="font-condensed font-light text-smoke/60 text-lg leading-relaxed"
+              className="font-condensed text-smoke/90 text-[1.08rem] md:text-[1.15rem] leading-relaxed"
             >
               Consultoría, capacitación, integración tecnológica y gestión de riesgos
               para organizaciones públicas y privadas que operan en entornos de alta
@@ -165,7 +164,7 @@ export const Services = () => {
             <p className="font-display font-light text-xl text-smoke mb-1">
               Cada propuesta se diseña a medida
             </p>
-            <p className="font-condensed font-light text-sm text-smoke/50">
+            <p className="font-condensed text-[1.02rem] text-smoke/85">
               No publicamos tarifas. El alcance, la profundidad y los entregables
               se definen con base en el perfil institucional de cada cliente.
             </p>
@@ -173,8 +172,8 @@ export const Services = () => {
           <div className="flex flex-col sm:flex-row gap-3 shrink-0">
             <Link
               to="/servicios"
-              className="inline-flex items-center gap-2 font-condensed text-[0.78rem] uppercase tracking-[0.2em]
-                         text-[#C4A04A] border border-[rgba(196,160,74,0.4)] px-7 py-3
+              className="inline-flex items-center gap-2 font-condensed text-[0.95rem] uppercase tracking-[0.2em]
+                         text-[#E0BE66] border border-[rgba(196,160,74,0.4)] px-7 py-3
                          hover:bg-[rgba(196,160,74,0.08)] hover:border-[#C4A04A] transition-all duration-300 whitespace-nowrap"
             >
               Ver todos los servicios
@@ -182,7 +181,7 @@ export const Services = () => {
             </Link>
             <a
               href="#contact"
-              className="inline-flex items-center gap-2 font-condensed text-[0.78rem] uppercase tracking-[0.2em]
+              className="inline-flex items-center gap-2 font-condensed text-[0.95rem] uppercase tracking-[0.2em]
                          text-[#0A0A0F] bg-[#C4A04A] px-7 py-3
                          hover:bg-[#C4A04A]/90 transition-all duration-300 font-medium whitespace-nowrap"
             >

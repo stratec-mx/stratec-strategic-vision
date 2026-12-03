@@ -68,13 +68,13 @@ export const ChatLauncher = () => {
       {!abierto && (
         <div className="fixed right-[28px] bottom-[96px] z-[810] flex flex-col items-end gap-2">
           {aviso && !SIN_AVISO_EN.some((r) => r.test(pathname)) && (
-            <div className="relative max-w-[240px] bg-white border border-navy/15 shadow-lg px-4 py-3 pr-8 text-sm text-navy animate-in fade-in slide-in-from-bottom-2">
+            <div className="relative max-w-[240px] bg-white border border-navy/15 shadow-lg px-4 py-3 pr-8 text-[0.98rem] text-navy animate-in fade-in slide-in-from-bottom-2">
               <button type="button" onClick={cerrarAviso} aria-label="Cerrar aviso" className="absolute top-1.5 right-1.5 p-1 text-steel hover:text-navy">
                 <X className="h-3.5 w-3.5" />
               </button>
               <button type="button" onClick={() => abrir("aviso")} className="text-left">
                 <span className="font-semibold block">Resuelve tus dudas ahora mismo</span>
-                <span className="text-xs text-steel">Pregúntale a nuestro asistente virtual.</span>
+                <span className="text-[0.92rem] text-steel">Pregúntale a nuestro asistente virtual.</span>
               </button>
             </div>
           )}

@@ -34,7 +34,7 @@ type Answer = "si" | "no" | "ns";
 
 const ICONO_TIPO = { negocio: Building2, casa: Home, evento: Users } as const;
 
-const inputCls = "h-11 px-3 border border-steel/25 bg-white text-sm text-navy focus:border-[#C4A04A] focus:outline-none w-full";
+const inputCls = "h-11 px-3 border border-steel/25 bg-white text-[1rem] text-navy focus:border-[#C4A04A] focus:outline-none w-full";
 
 /** /diagnostico: empresas e instituciones. Los enlaces viejos con ?tipo= van a su página. */
 export default function Diagnostico() {
@@ -52,7 +52,7 @@ export default function Diagnostico() {
 
 /** Enlaces a los otros dos diagnósticos (cada uno tiene su página). */
 const OtrosDiagnosticos = ({ actual }: { actual: TipoDiagnostico }) => (
-  <p className="text-xs text-steel">
+  <p className="text-[0.95rem] text-steel">
     ¿Buscas otro diagnóstico?{" "}
     {TIPOS.filter((t) => t !== actual).map((t, i) => (
       <span key={t}>
@@ -309,6 +309,8 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
       (waPerfil ? ` ${waPerfil}` : ""),
   );
   const IconoPerfil = ICONO_TIPO[tipo];
+  // En pantalla (fondo claro) el dorado del nivel medio se oscurece para leerse; el PDF conserva level.color.
+  const levelText = level.key === "medio" ? "#8A6D1F" : level.color;
 
   return (
     <div className="min-h-screen bg-smoke">
@@ -326,7 +328,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
               <h2 className="font-display text-3xl md:text-4xl text-navy font-light leading-tight mb-3">
                 Empieza: 10 preguntas sobre {cfg.sujeto}
               </h2>
-              <p className="text-steel text-sm md:text-base leading-relaxed mb-3">
+              <p className="text-steel text-[1.08rem] md:text-[1.15rem] leading-relaxed mb-3">
                 Contesta con lo que sabes hoy. Si no estás seguro, elige "No estoy seguro": también cuenta para tu resultado.
               </p>
               <div className="mb-10"><OtrosDiagnosticos actual={tipo} /></div>
@@ -336,7 +338,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                   <h3 className="font-display text-xl md:text-2xl text-navy leading-snug mb-1 flex items-center gap-2">
                     <Lock className="h-5 w-5 text-[#C4A04A]" /> Regístrate para comenzar
                   </h3>
-                  <p className="text-sm text-steel mb-5">
+                  <p className="text-[1.05rem] text-steel mb-5">
                     Déjanos un correo y un teléfono de contacto: con ellos te entregamos tu resultado y tu diagnóstico {esNegocio ? "básico" : "inicial"} en PDF. Es GRATIS.
                   </p>
                   <form onSubmit={registrar} className="space-y-4">
@@ -349,15 +351,15 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                     </div>
                     <label className="flex items-start gap-3 border border-steel/20 bg-smoke/60 px-4 py-3 cursor-pointer">
                       <input type="checkbox" checked={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.checked })} className="mt-1 h-4 w-4 accent-[#0B1F3A]" />
-                      <span className="text-sm text-navy">
+                      <span className="text-[1rem] text-navy">
                         Deseo que un asesor de STRATEC me contacte por teléfono o WhatsApp
-                        <span className="block text-xs text-steel">Opcional. Si no la marcas, solo recibirás tu diagnóstico.</span>
+                        <span className="block text-[0.92rem] text-steel">Opcional. Si no la marcas, solo recibirás tu diagnóstico.</span>
                       </span>
                     </label>
-                    <button type="submit" className="w-full h-14 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-sm transition-colors flex items-center justify-center gap-2">
+                    <button type="submit" className="w-full h-14 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold uppercase tracking-wider text-[0.95rem] transition-colors flex items-center justify-center gap-2">
                       Comenzar mi diagnóstico <ArrowRight className="h-4 w-4" />
                     </button>
-                    <p className="text-[0.7rem] text-steel/80 text-center flex items-center justify-center gap-1.5">
+                    <p className="text-[0.9rem] text-steel text-center flex items-center justify-center gap-1.5">
                       <Lock className="h-3 w-3 shrink-0" />
                       <span>
                         Al continuar, aceptas que tus datos se traten de forma confidencial conforme a nuestro{" "}
@@ -369,7 +371,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
               ) : (
               <>
               {/* Avance: un segmento por pregunta y uno para los datos del negocio */}
-              <div className="flex items-center justify-between text-xs text-steel mb-2">
+              <div className="flex items-center justify-between text-[0.95rem] text-steel mb-2">
                 <span>{enSegmento ? `Antes de empezar: sobre ${cfg.sujeto}` : onData ? `Último paso: sobre ${cfg.sujeto}` : `Pregunta ${step - PRE + 1} de ${QUESTIONS.length}`}</span>
                 <span>{answeredCount} de {QUESTIONS.length} respondidas</span>
               </div>
@@ -395,11 +397,11 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                   <h3 className="font-display text-xl md:text-2xl text-navy leading-snug mb-1 flex items-center gap-2">
                     <IconoPerfil className="h-5 w-5 text-[#C4A04A]" /> Antes de empezar
                   </h3>
-                  <p className="text-sm text-steel mb-5">Dos datos para dimensionar tu evento. Después siguen las 10 preguntas.</p>
+                  <p className="text-[1.05rem] text-steel mb-5">Dos datos para dimensionar tu evento. Después siguen las 10 preguntas.</p>
                   <div className="space-y-4">
                     {camposAntes.map((c) => (
                       <label key={c.id} className="block space-y-1">
-                        <span className="text-sm text-navy">{c.label}{c.required ? " *" : ""}</span>
+                        <span className="text-[1rem] text-navy">{c.label}{c.required ? " *" : ""}</span>
                         <select value={perfil[c.id] ?? ""} onChange={(e) => setPerfil({ ...perfil, [c.id]: e.target.value })} className={inputCls}>
                           {c.required && <option value="">Selecciona</option>}
                           {c.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -411,7 +413,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                     type="button"
                     onClick={() => goTo(1)}
                     disabled={!segmentoListo}
-                    className="mt-6 w-full h-12 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="mt-6 w-full h-12 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-[0.9rem] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     Comenzar las preguntas <ArrowRight className="h-4 w-4" />
                   </button>
@@ -427,7 +429,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                   transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeOut" }}
                   className="border border-steel/20 bg-white p-6 md:p-8"
                 >
-                  <div className="flex items-center gap-2 text-[#C4A04A] mb-4">
+                  <div className="flex items-center gap-2 text-[#8A6D1F] mb-4">
                     <ShieldCheck className="h-5 w-5" />
                     <span className="font-display text-2xl leading-none">{String(current.id).padStart(2, "0")}</span>
                   </div>
@@ -436,11 +438,11 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                     {([["si", "Sí"], ["no", "No"], ["ns", "No estoy seguro"]] as [Answer, string][]).map(([val, lbl]) => {
                       const sel = answers[current.id] === val;
                       // min-h 52px: objetivo táctil cómodo para el pulgar en móvil.
-                      const base = "min-h-[52px] text-sm md:text-base px-3 py-2 border rounded-none transition-all ";
+                      const base = "min-h-[52px] text-[1rem] md:text-[1.05rem] px-3 py-2 border rounded-none transition-all ";
                       const styles = sel
                         ? val === "si" ? "border-green-600 bg-green-50 text-green-800"
                         : val === "no" ? "border-red-500 bg-red-50 text-red-700"
-                        : "border-[#C4A04A] bg-[#C4A04A]/10 text-[#9a7d2f]"
+                        : "border-[#C4A04A] bg-[#C4A04A]/10 text-[#8A6D1F]"
                         : "border-steel/25 bg-white text-navy hover:border-navy/50";
                       return (
                         <button key={val} type="button" onClick={() => answerAndNext(val)} className={base + styles} aria-pressed={sel}>
@@ -454,12 +456,12 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                       type="button"
                       onClick={() => goTo(step - 1)}
                       disabled={step === 0}
-                      className="inline-flex items-center gap-1 text-sm text-steel hover:text-navy disabled:invisible"
+                      className="inline-flex items-center gap-1 text-[0.95rem] text-steel hover:text-navy disabled:invisible"
                     >
                       <ArrowLeft className="h-4 w-4" /> Anterior
                     </button>
                     {answers[current.id] && (
-                      <button type="button" onClick={() => goTo(step + 1)} className="inline-flex items-center gap-1 text-sm text-navy hover:underline">
+                      <button type="button" onClick={() => goTo(step + 1)} className="inline-flex items-center gap-1 text-[0.95rem] text-navy hover:underline">
                         Siguiente <ArrowRight className="h-4 w-4" />
                       </button>
                     )}
@@ -480,11 +482,11 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                 <h3 className="font-display text-xl text-navy mb-1 flex items-center gap-2">
                   <IconoPerfil className="h-5 w-5 text-[#C4A04A]" /> {cfg.perfil.titulo}
                 </h3>
-                <p className="text-sm text-steel mb-4">{cfg.perfil.ayuda}</p>
+                <p className="text-[1.05rem] text-steel mb-4">{cfg.perfil.ayuda}</p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {camposFinal.map((c) => (
                     <label key={c.id} className="space-y-1">
-                      <span className="text-xs text-steel">{c.label}{c.required ? " *" : ""}</span>
+                      <span className="text-[0.95rem] text-steel">{c.label}{c.required ? " *" : ""}</span>
                       <select value={perfil[c.id] ?? ""} onChange={(e) => setPerfil({ ...perfil, [c.id]: e.target.value })} className={inputCls}>
                         {c.required && <option value="">Selecciona</option>}
                         {c.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -506,7 +508,7 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                     <MapPin className="h-5 w-5 text-[#C4A04A] shrink-0" />
                     <span>
                       <span className="font-display text-lg text-navy">{cfg.mapa.titulo}</span>
-                      <span className="block text-xs text-steel">
+                      <span className="block text-[0.92rem] text-steel">
                         Opcional · {markers.length > 0
                           ? `${markers.length} marcador${markers.length !== 1 ? "es" : ""} colocado${markers.length !== 1 ? "s" : ""}`
                           : cfg.mapa.ayuda}
@@ -531,11 +533,11 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
               <button
                 onClick={goGate}
                 disabled={!ready || submitting}
-                className="w-full h-14 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-14 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-[0.95rem] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Generando…</> : <>Ver mi resultado <ArrowRight className="h-4 w-4" /></>}
               </button>
-              <button type="button" onClick={() => goTo(ULTIMO - 1)} className="mt-4 inline-flex items-center gap-1 text-sm text-steel hover:text-navy">
+              <button type="button" onClick={() => goTo(ULTIMO - 1)} className="mt-4 inline-flex items-center gap-1 text-[0.95rem] text-steel hover:text-navy">
                 <ArrowLeft className="h-4 w-4" /> Volver a las preguntas
               </button>
               </motion.div>
@@ -556,19 +558,19 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
           {phase === "result" && (
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
               <div className="text-center mb-8">
-                <div className="inline-flex items-center gap-2 px-3 py-1 text-xs uppercase tracking-wider mb-4" style={{ color: level.color, backgroundColor: `${level.color}14` }}>
+                <div className="inline-flex items-center gap-2 px-3 py-1 text-[0.95rem] uppercase tracking-wider mb-4" style={{ color: levelText, backgroundColor: `${level.color}14` }}>
                   <AlertTriangle className="h-3.5 w-3.5" /> {level.badge}
                 </div>
-                <div className="font-display text-6xl font-light mb-1" style={{ color: level.color }}>{fmt(score)}<span className="text-2xl text-steel">/10</span></div>
+                <div className="font-display text-6xl font-light mb-1" style={{ color: levelText }}>{fmt(score)}<span className="text-2xl text-steel">/10</span></div>
                 <h1 className="font-display text-2xl text-navy font-light mb-3">{level.label}</h1>
-                <p className="text-sm text-steel leading-relaxed max-w-xl mx-auto">{level.body}</p>
+                <p className="text-[1.08rem] md:text-[1.12rem] text-steel leading-relaxed max-w-xl mx-auto">{level.body}</p>
               </div>
 
               <button
                 type="button"
                 onClick={downloadPdf}
                 disabled={pdfBusy}
-                className="w-full h-14 mb-10 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                className="w-full h-14 mb-10 bg-navy hover:bg-navy-deep text-smoke uppercase tracking-wider text-[0.95rem] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Descargar mi diagnóstico en PDF
               </button>
@@ -584,10 +586,10 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                       return (
                         <div key={q.id} className="border border-steel/20 bg-white p-4 flex flex-col sm:flex-row sm:items-start gap-3">
                           <div className="flex-1">
-                            <div className="text-sm font-medium text-navy mb-1">{q.short}</div>
-                            <div className="text-xs text-steel leading-relaxed">{q.riesgo}</div>
+                            <div className="text-[1.02rem] font-medium text-navy mb-1">{q.short}</div>
+                            <div className="text-[0.98rem] text-steel leading-relaxed">{q.riesgo}</div>
                           </div>
-                          <Link to={svc.url} className="text-[0.7rem] px-2 py-1 self-start whitespace-nowrap hover:underline" style={{ color: svc.color, backgroundColor: svc.bg }}>{svc.short}</Link>
+                          <Link to={svc.url} className="text-[0.9rem] px-2 py-1 self-start whitespace-nowrap hover:underline" style={{ color: svc.color, backgroundColor: svc.bg }}>{svc.short}</Link>
                         </div>
                       );
                     })}
@@ -599,11 +601,11 @@ export function DiagnosticoPagina({ tipo }: { tipo: TipoDiagnostico }) {
                 <h2 className="font-display text-xl text-navy mb-2">
                   {form.contact ? "Un asesor te contactará pronto" : "¿Quieres una evaluación completa?"}
                 </h2>
-                <p className="text-sm text-steel mb-6 max-w-lg mx-auto">
+                <p className="text-[1.05rem] text-steel mb-6 max-w-lg mx-auto">
                   {esNegocio ? "Este es un diagnóstico básico a partir de tus respuestas." : cfg.landing.alcance} Una evaluación con STRATEC revisa tu caso a fondo y te entrega un plan a la medida.
                 </p>
                 <a href={`https://wa.me/522206488688?text=${waText}`} target="_blank" rel="noopener noreferrer" onClick={() => track.whatsappClick("diagnostico")}
-                   className="inline-flex items-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold px-8 py-4 uppercase tracking-wider text-sm transition-colors">
+                   className="inline-flex items-center gap-2 bg-[#C4A04A] hover:bg-[#b3923f] text-navy font-semibold px-8 py-4 uppercase tracking-wider text-[0.95rem] transition-colors">
                   Hablar por WhatsApp <ArrowRight className="h-4 w-4" />
                 </a>
               </section>

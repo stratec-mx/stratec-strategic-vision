@@ -47,7 +47,7 @@ export default function CoverageLocality() {
             transition={{ duration: 0.4 }}
             className="mb-8"
           >
-            <Link to="/cobertura" className="text-xs uppercase tracking-widest text-olive/60 hover:text-olive">
+            <Link to="/cobertura" className="text-[0.95rem] uppercase tracking-widest text-[#E0BE66] hover:text-[#C4A04A]">
               ← Volver a cobertura
             </Link>
           </motion.div>
@@ -62,7 +62,7 @@ export default function CoverageLocality() {
             <h1 className="text-5xl md:text-6xl font-light leading-tight text-smoke mb-6">
               {pageTitle}
             </h1>
-            <p className="text-lg text-smoke/70 max-w-2xl font-light">
+            <p className="text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-2xl leading-relaxed">
               {isMorelos
                 ? `STRATEC atiende en ${place} a empresas, instituciones y gobierno, de forma presencial y a distancia: programas internos de protección civil, análisis de riesgos, protocolos de seguridad y capacitación.`
                 : `STRATEC atiende a distancia a empresas e instituciones de ${place}: programas internos de protección civil, protocolos de seguridad, capacitación y acompañamiento continuo.`}
@@ -80,7 +80,7 @@ export default function CoverageLocality() {
               <h2 className="text-2xl font-light text-smoke mb-6">
                 Perfil de riesgo institucional en la región
               </h2>
-              <p className="text-smoke/70 leading-relaxed font-light">{contextText}</p>
+              <p className="text-[1.08rem] md:text-[1.15rem] text-smoke/90 leading-relaxed">{contextText}</p>
             </motion.section>
           )}
 
@@ -96,7 +96,7 @@ export default function CoverageLocality() {
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {sectors.map((sector) => (
                   <div key={sector} className="border border-olive/20 bg-navy/40 p-6">
-                    <p className="text-smoke font-light">{sector}</p>
+                    <p className="text-[1.05rem] text-smoke/95">{sector}</p>
                   </div>
                 ))}
               </div>
@@ -114,7 +114,7 @@ export default function CoverageLocality() {
                   <li key={l.href}>
                     <Link
                       to={l.href}
-                      className="flex items-center justify-between gap-3 border border-olive/30 bg-navy/40 px-5 py-4 text-smoke/85 font-light hover:border-olive hover:text-smoke transition-colors"
+                      className="flex items-center justify-between gap-3 border border-olive/30 bg-navy/40 px-5 py-4 text-[1.05rem] text-smoke/90 hover:border-olive hover:text-smoke transition-colors"
                     >
                       {l.label}
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

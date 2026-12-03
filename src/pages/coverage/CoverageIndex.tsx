@@ -64,7 +64,7 @@ export default function CoverageIndex() {
             <h1 className="text-5xl md:text-6xl font-light leading-tight text-smoke mb-6">
               Cobertura geográfica
             </h1>
-            <p className="text-lg text-smoke/70 max-w-2xl font-light">
+            <p className="text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-2xl leading-relaxed">
               STRATEC opera en seis estados de México con operaciones directas y cobertura de desplazamiento.
               Consultoría de seguridad institucional adaptada al perfil de riesgo regional.
             </p>
@@ -88,26 +88,26 @@ export default function CoverageIndex() {
                   <div className="flex items-baseline justify-between mb-4">
                     <h2 className="text-2xl font-light text-smoke">{region.state}</h2>
                     {region.priority === "secondary" && (
-                      <span className="text-[10px] uppercase tracking-widest text-olive/60">
+                      <span className="text-[0.95rem] uppercase tracking-widest text-[#E0BE66]">
                         Desplazamiento
                       </span>
                     )}
                   </div>
 
-                  <p className="text-sm text-smoke/70 mb-6 font-light leading-relaxed">
+                  <p className="text-[1.05rem] text-smoke/90 mb-6 leading-relaxed">
                     {region.description}
                   </p>
 
                   {region.cities && (
                     <div className="mb-6">
-                      <div className="text-xs uppercase tracking-widest text-smoke/50 mb-3">
+                      <div className="text-[0.95rem] uppercase tracking-widest text-smoke/80 mb-3">
                         Ciudades
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {region.cities.map((city) => (
                           <span
                             key={city}
-                            className="px-3 py-1 bg-navy border border-olive/20 text-xs text-smoke/80 rounded"
+                            className="px-3 py-1 bg-navy border border-olive/20 text-[0.95rem] text-smoke/90 rounded"
                           >
                             {city}
                           </span>
@@ -118,7 +118,7 @@ export default function CoverageIndex() {
 
                   <Link
                     to={`/cobertura/${region.slug}`}
-                    className="inline-flex items-center gap-2 text-sm text-olive hover:text-olive/80 transition-colors group-hover:translate-x-1 transition-transform"
+                    className="inline-flex items-center gap-2 text-[1rem] text-[#E0BE66] hover:text-[#C4A04A] transition-colors group-hover:translate-x-1 transition-transform"
                   >
                     Explorar cobertura
                     <ArrowRight size={16} />
@@ -136,12 +136,12 @@ export default function CoverageIndex() {
             className="mt-20 border border-olive/30 bg-navy/40 p-12 text-center"
           >
             <h3 className="text-2xl font-light text-smoke mb-4">¿Consultoría en otra región?</h3>
-            <p className="text-smoke/70 mb-8 max-w-2xl mx-auto font-light">
+            <p className="text-[1.08rem] md:text-[1.15rem] text-smoke/90 mb-8 max-w-2xl mx-auto leading-relaxed">
               Evaluamos cobertura estratégica en otras regiones. Contacta con nuestro equipo para analizar alcance y desplazamiento.
             </p>
             <a
               href="/#contact"
-              className="inline-flex items-center gap-2 px-8 py-3 bg-olive text-navy-deep hover:bg-olive/90 transition-colors uppercase text-xs tracking-wider font-semibold"
+              className="inline-flex items-center gap-2 px-8 py-3 bg-olive text-navy-deep hover:bg-olive/90 transition-colors uppercase text-[0.9rem] tracking-wider font-semibold"
             >
               Solicitar propuesta
               <ArrowRight size={16} />

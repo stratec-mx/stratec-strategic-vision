@@ -21,10 +21,10 @@ export const InstitutionalSupport = () => {
     <section className="py-20 bg-navy-deep">
       <div className="container-wide">
         <div className="text-center mb-12">
-          <div className="text-xs uppercase tracking-[0.4em] text-olive/70 mb-4">
+          <div className="text-[1rem] uppercase tracking-[0.3em] text-[#E0BE66] mb-4">
             Experiencia institucional
           </div>
-          <p className="text-sm text-smoke/30 max-w-md mx-auto font-light">
+          <p className="text-[1.05rem] text-smoke/85 max-w-md mx-auto">
             Un equipo con experiencia de trabajo en instituciones públicas y privadas.
           </p>
         </div>
@@ -50,7 +50,7 @@ export const InstitutionalSupport = () => {
                 />
               </motion.div>
               <motion.p
-                className="text-xs text-smoke/40 group-hover:text-smoke/70 text-center tracking-wide leading-relaxed transition-colors duration-500"
+                className="text-[1rem] text-smoke/90 group-hover:text-smoke text-center tracking-wide leading-relaxed transition-colors duration-500"
                 whileHover={{ letterSpacing: "0.02em" }}
               >
                 {item.label}

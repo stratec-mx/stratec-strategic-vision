@@ -79,16 +79,16 @@ const Auth = () => {
         <div className="grid-bg-light absolute inset-0 opacity-30" />
         <Logo size="md" variant="light" />
         <div className="relative">
-          <div className="eyebrow text-smoke/60">— Portal institucional</div>
+          <div className="eyebrow text-smoke/80">— Portal institucional</div>
           <h1 className="font-display text-4xl font-light mt-4 leading-tight">
-            Plataforma operativa <span className="text-olive">STRATEC</span>.
+            Plataforma operativa <span className="text-[#9DA352]">STRATEC</span>.
           </h1>
-          <p className="mt-6 text-smoke/70 max-w-md font-light leading-relaxed">
+          <p className="mt-6 text-[1.08rem] md:text-[1.15rem] text-smoke/90 max-w-md leading-relaxed">
             Entorno privado de inteligencia estratégica y seguimiento institucional.
             Acceso exclusivo para personal autorizado.
           </p>
         </div>
-        <div className="relative flex flex-col gap-2 text-xs text-smoke/50">
+        <div className="relative flex flex-col gap-2 text-[0.92rem] text-smoke/80">
           <div className="flex items-center gap-2"><Lock className="h-3 w-3" /> Sesión protegida en tránsito</div>
           <div className="flex items-center gap-2"><ShieldCheck className="h-3 w-3" /> Acceso restringido por credenciales</div>
         </div>
@@ -102,29 +102,29 @@ const Auth = () => {
           <div className="lg:hidden mb-8"><Logo size="md" variant="dark" /></div>
           <div className="eyebrow mb-3">— Acceso autorizado</div>
           <h2 className="font-display text-3xl text-navy font-light">Iniciar sesión institucional</h2>
-          <p className="mt-3 text-sm text-steel font-light">
+          <p className="mt-3 text-[1.05rem] text-steel">
             Ingrese sus credenciales corporativas para acceder al panel operativo.
           </p>
           <form onSubmit={onSubmit} className="mt-8 space-y-5">
             <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wider text-steel">Correo institucional</Label>
+              <Label className="text-[0.9rem] uppercase tracking-wider text-steel">Correo institucional</Label>
               <Input name="email" type="email" required maxLength={255} autoComplete="email" className="rounded-none h-11" />
             </div>
             <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wider text-steel">Contraseña</Label>
+              <Label className="text-[0.9rem] uppercase tracking-wider text-steel">Contraseña</Label>
               <Input name="password" type={showPassword ? "text" : "password"} required maxLength={72} autoComplete="current-password" className="rounded-none h-11" />
-              <label className="flex items-center gap-2 text-xs text-steel cursor-pointer">
+              <label className="flex items-center gap-2 text-[0.92rem] text-steel cursor-pointer">
                 <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} className="rounded border-border" />
                 Mostrar contraseña
               </label>
             </div>
-            <Button type="submit" disabled={busy} className="w-full rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-xs uppercase h-12 group">
+            <Button type="submit" disabled={busy} className="w-full rounded-none bg-navy hover:bg-navy-deep text-smoke tracking-wider text-[0.9rem] uppercase h-12 group">
               {busy ? "Verificando…" : "ACCEDER AL DASHBOARD"}
               <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Button>
           </form>
           <div className="mt-8 pt-6 border-t border-border">
-            <p className="text-[11px] text-steel/80 leading-relaxed">
+            <p className="text-[0.9rem] text-steel leading-relaxed">
               El acceso a este sistema está restringido a personal autorizado de STRATEC.
               Para solicitar credenciales, escriba a{" "}
               <a href="mailto:contacto@stratecsecurity.com" className="text-navy underline underline-offset-2">
