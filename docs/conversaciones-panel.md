@@ -51,6 +51,10 @@ Al entrar la rama a `main`, Vercel publica la página del panel, el menú "Conve
 3. Bloquea esa IP y escribe otra vez. Debe salir: «Gracias por escribir. En este momento no podemos atender su mensaje por este medio.»
 4. Desbloquéala y bórrala. Las dos cosas deben quedar en la Bitácora.
 
+### 7. Conversaciones en vivo (opcional, recomendado)
+
+El panel se actualiza solo cada minuto y al volver a la pestaña, sin recargar. Para que cada mensaje aparezca **al instante**, pega `supabase/setup/propuestas/12b-conversaciones-en-vivo.sql` en el SQL Editor: agrega las tablas del chat a Supabase Realtime (respeta RLS: solo el admin recibe los avisos). La comprobación final debe listar 3 tablas. En el panel, junto a «Actualizar», el punto verde con «En vivo» indica que funciona; el punto ámbar con «Cada minuto» indica que falta el 12b. La casilla apaga o enciende la actualización automática.
+
 ## WhatsApp (Greky): propuesta, sin publicar
 
 Hoy Greky (`whatsapp-agentkit`, Railway) resume cada conversación con Claude cuando lleva 15 minutos quieta (`agent/reportes.py`, `revisar_y_reportar`). Manda el resumen a Telegram, solo con los últimos 4 dígitos del número. El historial se borra a las 24 horas (`HISTORIAL_HORAS`).

@@ -39,7 +39,21 @@ const consulta = (tabla: string) => {
   q.then = (ok: (v: unknown) => unknown) => Promise.resolve(resultado).then(ok);
   return q;
 };
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => consulta(t), rpc: (...a: unknown[]) => rpc(...a) } }));
+const leidas = vi.fn();
+/** Canal de Realtime simulado: guarda los avisos para dispararlos en la prueba. */
+const avisos: ((p: unknown) => void)[] = [];
+const canal = {
+  on: (_e: string, _f: unknown, cb: (p: unknown) => void) => { avisos.push(cb); return canal; },
+  subscribe: (cb: (estado: string) => void) => { cb("SUBSCRIBED"); return canal; },
+};
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (t: string) => { leidas(t); return consulta(t); },
+    rpc: (...a: unknown[]) => rpc(...a),
+    channel: () => canal,
+    removeChannel: () => Promise.resolve("ok"),
+  },
+}));
 
 import Conversaciones from "./Conversaciones";
 
@@ -51,6 +65,27 @@ describe("Conversaciones", () => {
     errorTablas = null;
     rpc.mockClear();
     toast.mockClear();
+    leidas.mockClear();
+    avisos.length = 0;
+    localStorage.removeItem("stratec_conversaciones_en_vivo");
+  });
+
+  it("en vivo: un mensaje nuevo recarga la lista sin recargar la página", async () => {
+    pintar();
+    await screen.findByText("189.203.10.77");
+    expect(screen.getByText("En vivo")).toBeInTheDocument();
+    const antes = leidas.mock.calls.filter(([t]) => t === "chat_conversations").length;
+    avisos.forEach((cb) => cb({ new: { conversation_id: "c1" } }));
+    await waitFor(() => expect(leidas.mock.calls.filter(([t]) => t === "chat_conversations").length).toBe(antes + 1), { timeout: 3000 });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("la actualización automática se puede apagar", async () => {
+    pintar();
+    await screen.findByText("189.203.10.77");
+    fireEvent.click(screen.getByLabelText("Actualizar automáticamente"));
+    expect(await screen.findByText("Automático apagado")).toBeInTheDocument();
+    expect(localStorage.getItem("stratec_conversaciones_en_vivo")).toBe("0");
   });
 
   it("un usuario que no es admin no ve nada", () => {

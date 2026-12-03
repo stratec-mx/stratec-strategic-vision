@@ -2,7 +2,7 @@
 // Solo el Administrador: ve los mensajes, las señales de riesgo, bloquea y borra.
 // Tablas y funciones: supabase/setup/propuestas/12-conversaciones.sql. Bloquear,
 // desbloquear y borrar pasan por funciones de la base que dejan registro.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Loader2, RefreshCw, ShieldBan, ShieldCheck, Trash2 } from "lucide-react";
@@ -32,6 +32,11 @@ import {
 // Tablas y funciones del script 12; aún no están en los tipos generados.
 const sb = supabase as unknown as SupabaseClient;
 const LIMITE = 500;
+// Respaldo si el tiempo real no está activo (script 12b) o se corta la conexión.
+const CADA_MS = 60_000;
+const EN_VIVO = "stratec_conversaciones_en_vivo";
+
+const hora = (d: Date) => d.toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -90,8 +95,20 @@ export default function Conversaciones() {
   const [nuevo, setNuevo] = useState<{ kind: TipoBloqueo; value: string }>({ kind: "ip", value: "" });
   const [rango, setRango] = useState({ desde: "", hasta: "", canal: "todos" as "todos" | Canal, soloSinProspecto: true });
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
+  const [enVivo, setEnVivo] = useState(() => {
+    try { return localStorage.getItem(EN_VIVO) !== "0"; } catch { return true; }
+  });
+  const [tiempoReal, setTiempoReal] = useState(false);
+  const [actualizado, setActualizado] = useState<Date | null>(null);
+  const [versionMensajes, setVersionMensajes] = useState(0);
+  const enCurso = useRef(false);
+
+  // silencioso: actualización automática (sin indicador de carga, sin avisos
+  // repetidos de error y sin perder lo seleccionado).
+  const cargar = useCallback(async (silencioso = false) => {
+    if (silencioso && enCurso.current) return;
+    enCurso.current = true;
+    if (!silencioso) setCargando(true);
     const [c, b, l, p] = await Promise.all([
       sb.from("chat_conversations").select(COLUMNAS_CONVERSACION).order("last_message_at", { ascending: false }).limit(LIMITE),
       sb.from("chat_blocks").select("*").order("active", { ascending: false }).order("created_at", { ascending: false }).limit(300),
@@ -100,27 +117,80 @@ export default function Conversaciones() {
     ]);
     const err = c.error ?? b.error ?? l.error;
     setFalta12(faltaScript12(err));
-    if (err && !faltaScript12(err)) toast({ title: "No se pudieron leer las conversaciones", description: err.message, variant: "destructive" });
-    setConversaciones((c.data as Conversacion[] | null) ?? []);
+    if (err && !faltaScript12(err) && !silencioso) toast({ title: "No se pudieron leer las conversaciones", description: err.message, variant: "destructive" });
+    if (silencioso && err) { enCurso.current = false; return; }
+    const lista = (c.data as Conversacion[] | null) ?? [];
+    setConversaciones(lista);
+    // El detalle abierto se queda con la versión nueva (si siguió escribiendo).
+    setAbierta((a) => (a ? lista.find((x) => x.id === a.id) ?? a : a));
     setBloqueos((b.data as Bloqueo[] | null) ?? []);
     setBitacora((l.data as RegistroBitacora[] | null) ?? []);
     setNombres(Object.fromEntries(((p.data as { id: string; full_name: string | null; email: string | null }[] | null) ?? [])
       .map((u) => [u.id, u.full_name || u.email || "Usuario"])));
-    setSeleccion(new Set());
+    if (silencioso) {
+      const ids = new Set(lista.map((x) => x.id));
+      setSeleccion((sel) => new Set([...sel].filter((id) => ids.has(id))));
+    } else {
+      setSeleccion(new Set());
+    }
+    setActualizado(new Date());
     setCargando(false);
+    enCurso.current = false;
   }, [toast]);
 
   useEffect(() => { if (isAdmin) void cargar(); }, [isAdmin, cargar]);
 
+  // Cada minuto y al volver a la pestaña.
   useEffect(() => {
-    if (!abierta) return;
-    setMensajes(null);
-    sb.from("chat_messages").select("id, role, content, flags, created_at").eq("conversation_id", abierta.id)
+    if (!isAdmin || !enVivo) return;
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void cargar(true); }, CADA_MS);
+    const alVolver = () => { if (document.visibilityState === "visible") void cargar(true); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", alVolver); };
+  }, [isAdmin, enVivo, cargar]);
+
+  // Al instante: Supabase Realtime avisa de cada mensaje o conversación nueva
+  // (requiere el script 12b). Se agrupan los avisos de un mismo turno.
+  const abiertaId = abierta?.id ?? null;
+  const abiertaRef = useRef<string | null>(null);
+  abiertaRef.current = abiertaId;
+  useEffect(() => {
+    if (!isAdmin || !enVivo || typeof sb.channel !== "function") return;
+    let espera: number | undefined;
+    const avisar = (conversacion?: string) => {
+      if (conversacion && conversacion === abiertaRef.current) setVersionMensajes((v) => v + 1);
+      window.clearTimeout(espera);
+      espera = window.setTimeout(() => void cargar(true), 1200);
+    };
+    const canal = sb.channel("panel-conversaciones")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" },
+        (p: { new?: { conversation_id?: string } }) => avisar(p.new?.conversation_id))
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_conversations" }, () => avisar())
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_blocks" }, () => avisar())
+      .subscribe((estado: string) => setTiempoReal(estado === "SUBSCRIBED"));
+    return () => { window.clearTimeout(espera); setTiempoReal(false); void sb.removeChannel(canal); };
+  }, [isAdmin, enVivo, cargar]);
+
+  const ultimoMensaje = abierta?.last_message_at ?? null;
+  const mensajesDe = useRef<string | null>(null);
+  useEffect(() => {
+    if (!abiertaId) { mensajesDe.current = null; return; }
+    // Solo se muestra "cargando" al abrir otra conversación, no al refrescar la misma.
+    if (mensajesDe.current !== abiertaId) setMensajes(null);
+    mensajesDe.current = abiertaId;
+    sb.from("chat_messages").select("id, role, content, flags, created_at").eq("conversation_id", abiertaId)
       .order("created_at").order("id").then(({ data, error }) => {
         if (error) toast({ title: "No se pudieron leer los mensajes", description: error.message, variant: "destructive" });
+        if (mensajesDe.current !== abiertaId) return;
         setMensajes((data as Mensaje[] | null) ?? []);
       });
-  }, [abierta, toast]);
+  }, [abiertaId, ultimoMensaje, versionMensajes, toast]);
+
+  const cambiarEnVivo = (v: boolean) => {
+    setEnVivo(v);
+    try { localStorage.setItem(EN_VIVO, v ? "1" : "0"); } catch { /* sin almacenamiento */ }
+    if (v) void cargar(true);
+  };
 
   const visibles = useMemo(() => filtrar(conversaciones, filtros), [conversaciones, filtros]);
   const totales = useMemo(() => resumen(conversaciones), [conversaciones]);
@@ -206,10 +276,27 @@ export default function Conversaciones() {
         title="Conversaciones del asistente"
         description="Lo que preguntan los visitantes del sitio y los clientes de WhatsApp, con señales automáticas de posible ataque o búsqueda de información interna. Las señales son para revisar: no son un veredicto."
         actions={
+          <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 text-[12px] text-pn-sub" title={enVivo
+            ? (tiempoReal ? "Los mensajes nuevos aparecen al instante." : "Se actualiza cada minuto. Para verlos al instante corre el script 12b.")
+            : "Actualización automática apagada."}>
+            <Checkbox checked={enVivo} onCheckedChange={(v) => cambiarEnVivo(v === true)} aria-label="Actualizar automáticamente" />
+            <span className="inline-flex items-center gap-1.5">
+              {enVivo && (
+                <span className="relative flex h-2 w-2" aria-hidden>
+                  {tiempoReal && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />}
+                  <span className={`relative inline-flex h-2 w-2 rounded-full ${tiempoReal ? "bg-green-500" : "bg-amber-400"}`} />
+                </span>
+              )}
+              {enVivo ? (tiempoReal ? "En vivo" : "Cada minuto") : "Automático apagado"}
+              {actualizado && <span className="tnum">· {hora(actualizado)}</span>}
+            </span>
+          </label>
           <button type="button" onClick={() => void cargar()} disabled={cargando}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-pn-borde bg-white px-3.5 text-[13px] font-medium text-pn-texto hover:bg-pn-calido disabled:opacity-50">
             <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} /> Actualizar
           </button>
+          </div>
         }
       />
 
