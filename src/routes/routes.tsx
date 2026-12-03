@@ -57,6 +57,8 @@ import {
   EnPreparacion,
   Inmuebles,
   Conversaciones,
+  Proyectos,
+  ProyectoDetalle,
 } from "./panelPages";
 
 export const routeElements = (
@@ -123,8 +125,11 @@ export const routeElements = (
       <Route path="conversaciones" element={<Conversaciones />} />
       {/* Inmuebles y plano: prototipo que guarda solo en el navegador (Documento 04). */}
       <Route path="inmuebles" element={<Inmuebles />} />
+      {/* Proyectos M-DESR: tablas del script 10; la RLS limita a los asignados. */}
+      <Route path="proyectos" element={<Proyectos />} />
+      <Route path="proyectos/:id" element={<ProyectoDetalle />} />
       {/* Módulos M-DESR: sus tablas están en diseño (Documento 02). */}
-      {["proyectos", "inspecciones", "riesgos", "tratamiento"].map((p) => (
+      {["inspecciones", "riesgos", "tratamiento"].map((p) => (
         <Route key={p} path={p} element={<EnPreparacion />} />
       ))}
     </Route>

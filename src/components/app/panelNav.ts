@@ -23,7 +23,6 @@ export const MODULOS: ModuloNav[] = [
   { to: "/app/leads", label: "Prospectos", resource: "leads", contador: "leadsNuevos", d: "M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6" },
   {
     to: "/app/proyectos", label: "Proyectos", d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-    enPreparacion: "Dará seguimiento a cada servicio contratado: etapa, responsable, avance y fecha de entrega.",
   },
   {
     to: "/app/inmuebles", label: "Inmuebles y sedes", d: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",

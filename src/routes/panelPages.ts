@@ -16,6 +16,8 @@ export const Analytics = lazy(() => import("../pages/app/Analytics.tsx"));
 export const Messaging = lazy(() => import("../pages/app/Placeholders.tsx").then((m) => ({ default: m.Messaging })));
 export const Settings = lazy(() => import("../pages/app/Placeholders.tsx").then((m) => ({ default: m.Settings })));
 export const Conversaciones = lazy(() => import("../pages/app/Conversaciones.tsx"));
+export const Proyectos = lazy(() => import("../pages/app/Proyectos.tsx"));
+export const ProyectoDetalle = lazy(() => import("../pages/app/Proyectos.tsx").then((m) => ({ default: m.ProyectoDetalle })));
 export const Inmuebles = lazy(() => import("../pages/app/Inmuebles.tsx"));
 export const EnPreparacion = lazy(() => import("../pages/app/EnPreparacion.tsx"));
 export const MapaDemo = lazy(() => import("../pages/MapaDemo.tsx"));

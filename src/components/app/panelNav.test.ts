@@ -10,7 +10,7 @@ describe("menú del panel", () => {
   });
   it("los módulos M-DESR explican qué harán", () => {
     expect(MODULOS.filter((m) => m.enPreparacion).map((m) => m.to)).toEqual(
-      ["/app/proyectos", "/app/inspecciones", "/app/riesgos", "/app/tratamiento"],
+      ["/app/inspecciones", "/app/riesgos", "/app/tratamiento"],
     );
   });
   it("Conversaciones solo aparece para el Administrador", () => {
@@ -20,6 +20,7 @@ describe("menú del panel", () => {
     expect(migas("/app")).toEqual([{ label: "Inicio", to: "/app" }, { label: "Panel general" }]);
     expect(migas("/app/leads").map((m) => m.label)).toEqual(["Inicio", "Prospectos"]);
     expect(migas("/app/documents/abc").map((m) => m.label)).toEqual(["Inicio", "Documentos", "Detalle"]);
+    expect(migas("/app/proyectos/abc").map((m) => m.label)).toEqual(["Inicio", "Proyectos", "Detalle"]);
   });
   it("distingue producción del proyecto de prueba", () => {
     expect(esProduccion("https://xtfsqdwkbsghkzszpisz.supabase.co")).toBe(true);
