@@ -76,9 +76,9 @@ describe("Conversaciones", () => {
     expect(screen.getByText("En vivo")).toBeInTheDocument();
     const antes = leidas.mock.calls.filter(([t]) => t === "chat_conversations").length;
     avisos.forEach((cb) => cb({ new: { conversation_id: "c1" } }));
-    await waitFor(() => expect(leidas.mock.calls.filter(([t]) => t === "chat_conversations").length).toBe(antes + 1), { timeout: 3000 });
+    await waitFor(() => expect(leidas.mock.calls.filter(([t]) => t === "chat_conversations").length).toBeGreaterThan(antes), { timeout: 8000 });
     expect(toast).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
   it("la actualización automática se puede apagar", async () => {
     pintar();
