@@ -48,7 +48,7 @@ const Privacidad = () => (
       },
       {
         title: "Conservación de las conversaciones",
-        body: "Las conversaciones con el asistente virtual solo las consulta personal autorizado de STRATEC Security. La dirección IP y el tipo de navegador asociados a una conversación se eliminan a los 30 días; la conversación se elimina a más tardar a los 180 días. Si en la conversación solicitaste que te contactemos, tus datos de contacto se conservan con esa solicitud. Puedes pedir antes la eliminación de una conversación mediante tus derechos ARCO.",
+        body: "Las conversaciones con el asistente virtual solo las consulta personal autorizado de STRATEC Security. La conversación, junto con la dirección IP y el tipo de navegador asociados, se elimina a los 30 días. Si en la conversación solicitaste que te contactemos, tus datos de contacto se conservan con esa solicitud. Puedes pedir antes la eliminación de una conversación mediante tus derechos ARCO.",
       },
       {
         title: "Medidas de seguridad",

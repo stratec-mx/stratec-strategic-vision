@@ -12,7 +12,7 @@ Sección **Conversaciones** en `/app/conversaciones` (solo Administrador):
 
 Se guarda la **IP completa**, no un hash:
 - Para bloquear hace falta la IP real. Un hash sin llave secreta no protege nada: hay solo unos 4 mil millones de IPv4 y se revierte en minutos. Con llave secreta, el titular tendría que manejar otro secreto, y el panel no podría bloquear una IP escrita a mano.
-- Lo que sí protege: solo el Administrador la ve (RLS en la base), nadie la escribe desde el navegador, y **a los 30 días la IP y el navegador se borran**. Queda solo la red (`189.203.10.0/24`) para estadística. **A los 180 días se borra la conversación.** Los datos de quien pidió que lo contacten siguen en Prospectos.
+- Lo que sí protege: solo el Administrador la ve (RLS en la base), nadie la escribe desde el navegador, y **a los 30 días se borra la conversación completa**, con su IP y su navegador. Los datos de quien pidió que lo contacten siguen en Prospectos.
 - El aviso de privacidad (`/privacidad`) ya dice esto: datos que se recaban, la finalidad de prevenir abusos y los plazos. La ventana del chat avisa que las conversaciones se guardan.
 
 Esos plazos solo se cumplen si se programa la retención (paso 3). Sin ese paso, el aviso promete algo que no pasa.
@@ -32,7 +32,7 @@ Esos plazos solo se cumplen si se programa la retención (paso 3). Sin ese paso,
 1. Database → Extensions → activa **pg_cron**.
 2. En una consulta nueva:
    ```sql
-   select cron.schedule('chat-retencion', '15 9 * * *', $$select public.chat_retention(30, 180)$$);
+   select cron.schedule('chat-retencion', '15 9 * * *', $$select public.chat_retention(30, 30)$$);
    ```
    Corre a las 03:15 en Cuernavaca. Cada corrida queda en la Bitácora.
 

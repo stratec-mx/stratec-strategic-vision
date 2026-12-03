@@ -19,7 +19,7 @@
 --   · Funciones para el panel (solo admin): chat_block, chat_unblock,
 --     chat_delete_conversations, chat_delete_range.
 --   · chat_retention(): recorta IP y navegador a los 30 días y borra
---     conversaciones de más de 180 días. Opcional: programarla (al final).
+--     conversaciones de más de 30 días (ajustado el 3-dic-2026; antes 180). Opcional: programarla (al final).
 --
 -- Acceso: solo el rol admin ve las conversaciones (contienen IP y datos de
 -- contacto). Nadie las escribe desde el navegador: las guarda la función
@@ -431,7 +431,7 @@ create trigger chat_blocks_audit after insert or update on public.chat_blocks
 -- Recorta IP y navegador de conversaciones de más de p_dias_ip días, borra
 -- las de más de p_dias_conversacion días y limpia rate_limits de más de 7 días.
 -- No se expone al panel: la corre pg_cron (abajo) o el titular en el SQL Editor.
-create or replace function public.chat_retention(p_dias_ip integer default 30, p_dias_conversacion integer default 180)
+create or replace function public.chat_retention(p_dias_ip integer default 30, p_dias_conversacion integer default 30)
 returns table (ips_recortadas integer, conversaciones_borradas integer, rate_limits_borrados integer)
 language plpgsql security definer set search_path = public
 as $$
@@ -479,7 +479,7 @@ select 'puntaje', public.chat_risk_score(array['inyeccion', 'clientes', 'inyecci
 
 -- ═══ OPCIONAL · Retención automática diaria con pg_cron ═══════════════════
 -- Database → Extensions → activa pg_cron. Luego, en una consulta aparte:
---   select cron.schedule('chat-retencion', '15 9 * * *', $$select public.chat_retention(30, 180)$$);
+--   select cron.schedule('chat-retencion', '15 9 * * *', $$select public.chat_retention(30, 30)$$);
 -- (09:15 UTC = 03:15 en Cuernavaca). Para quitarla:
 --   select cron.unschedule('chat-retencion');
 
