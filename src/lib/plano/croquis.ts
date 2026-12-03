@@ -1145,8 +1145,8 @@ export const polar = (c: P, grados: number, r: number): P => {
 
 /** Trazo SVG de una banda del cono entre dos distancias (usar con fill-rule evenodd). */
 export function sectorLocal(c: P, direccion: number, angulo: number, desde: number, hasta: number): string {
-  const pasos = 18;
   const abre = Math.min(360, angulo);
+  const pasos = Math.max(12, Math.ceil(abre / 4));
   const ini = direccion - abre / 2;
   const arco = (r: number) => Array.from({ length: pasos + 1 }, (_, i) => polar(c, ini + (abre * i) / pasos, r));
   const linea = (pts: P[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
@@ -1157,7 +1157,9 @@ export function sectorLocal(c: P, direccion: number, angulo: number, desde: numb
 
 /** Trazo SVG del cono de visión de una cámara en el croquis. */
 export function conoLocal(c: P, direccion: number, angulo: number, alcance: number): string {
-  const pasos = 18;
+  // A 360° (ojo de pez) es un círculo: sin la línea del centro al borde.
+  if (angulo >= 360) return sectorLocal(c, direccion, 360, 0, alcance);
+  const pasos = Math.max(12, Math.ceil(angulo / 4));
   const ini = direccion - angulo / 2;
   const pts = Array.from({ length: pasos + 1 }, (_, i) => polar(c, ini + (angulo * i) / pasos, alcance));
   return `M${c.x} ${c.y} ${pts.map((p) => `L${p.x} ${p.y}`).join(" ")} Z`;

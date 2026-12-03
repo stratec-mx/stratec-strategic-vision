@@ -4,8 +4,8 @@
 import * as maplibregl from "maplibre-gl";
 import urlWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { cono, lados, sectorAnular, type LngLat } from "./geo";
-import { alcanceVisible, bandasCamara, opticaCamara, type ModoVision } from "./camaraOptica";
-import { claseAbertura, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, superficie, type Nivel, type P } from "./croquis";
+import { alcanceVisible, bandasCamara, NIVELES_DORI, opticaCamara, type ModoVision } from "./camaraOptica";
+import { claseAbertura, conoLocal, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, sectorLocal, superficie, type Nivel, type P } from "./croquis";
 import type { ElementoMapa, Inmueble } from "./inmuebles";
 import { COLOR_RUTA, defSimbolo } from "./simbolos";
 
@@ -140,6 +140,19 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
     partes.push(`<text x="${X(c.x)}" y="${Y(c.y)}" font-family="Arial" font-size="${fs}" font-weight="bold" fill="#172333" text-anchor="middle">${esc(e.nombre)}</text>`);
     partes.push(`<text x="${X(c.x)}" y="${(Number(Y(c.y)) + fs * 1.2).toFixed(1)}" font-family="Arial" font-size="${fs * 0.85}" fill="#5E646E" text-anchor="middle">≈ ${superficie(pts).toFixed(1)} m²</text>`);
   }
+  // Conos de las cámaras (solo si la versión del documento incluye lo sensible): bandas DORI de día.
+  // Van debajo de muros y símbolos; lo que sale del cuadro se recorta solo.
+  let conBandas = false;
+  const conos: string[] = [];
+  for (const s of simbolos) {
+    if (!s.camara) continue;
+    const cam = s.camara;
+    const bandas = bandasCamara(cam, opticaCamara(s.ficha), "dia");
+    if (bandas.length) conBandas = true;
+    for (const b of bandas) conos.push(`<path d="${sectorLocal(s, cam.direccion, cam.angulo, b.desde, b.hasta)}" fill="${b.color}" fill-opacity="0.3" fill-rule="evenodd"/>`);
+    conos.push(`<path d="${conoLocal(s, cam.direccion, cam.angulo, cam.alcance)}" fill="${bandas.length ? "none" : "#1D4ED8"}" fill-opacity="0.16" stroke="#1D4ED8" stroke-opacity="0.7" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+  }
+  if (conos.length) partes.push(`<g transform="translate(${(-x0 * k).toFixed(1)} ${(-y0 * k).toFixed(1)}) scale(${k.toFixed(4)})">${conos.join("")}</g>`);
   for (const r of n.rutas) {
     partes.push(`<polyline points="${r.puntos.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")}" fill="none" stroke="${COLOR_RUTA}" stroke-width="${Math.max(5, k * 0.12)}" stroke-linejoin="round" opacity="0.9"/>`);
   }
@@ -188,6 +201,18 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
     partes.push(`<text x="${X(s.x)}" y="${(Number(Y(s.y)) + r * 0.38).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${r}" fill="#FFFFFF" text-anchor="middle">${esc(d.glifo)}</text>`);
     partes.push(`<text x="${(Number(X(s.x)) + r * 1.2).toFixed(1)}" y="${(Number(Y(s.y)) - r * 0.8).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${r * 0.9}" fill="#0B1F3A" stroke="#FFFFFF" stroke-width="4" paint-order="stroke">C${i + 1}</text>`);
   });
+  // Leyenda de las zonas de las cámaras, en la esquina inferior izquierda.
+  if (conBandas) {
+    const fl = 24;
+    const alto2 = NIVELES_DORI.length * fl * 1.4 + fl;
+    const y1 = alto - alto2 - 12;
+    partes.push(`<rect x="12" y="${y1.toFixed(1)}" width="${fl * 12}" height="${alto2.toFixed(1)}" fill="#FFFFFF" fill-opacity="0.92" stroke="#DCE1E6"/>`);
+    NIVELES_DORI.forEach((nv, i) => {
+      const y = y1 + fl * 0.7 + i * fl * 1.4;
+      partes.push(`<rect x="${12 + fl * 0.6}" y="${y.toFixed(1)}" width="${fl}" height="${fl}" fill="${nv.color}" fill-opacity="0.6"/>`);
+      partes.push(`<text x="${12 + fl * 2}" y="${(y + fl * 0.8).toFixed(1)}" font-family="Arial" font-size="${fl}" fill="#172333">${nv.etiqueta}</text>`);
+    });
+  }
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${partes.join("")}</svg>`, ancho, alto };
 }
 
