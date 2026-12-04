@@ -13,7 +13,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { cono, destino, distancia, lados, rumbo, ORIENTACION_CORTA, type LngLat } from "@/lib/plano/geo";
 import { featuresConos } from "@/lib/plano/laminas";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
-import { ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
+import { gruposColindancias, ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS, type DatosCamara, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { agregarSatelite, llaveEsri, mostrarSatelite } from "@/lib/plano/satelite";
 import { agregarGoogle, derechosGoogle, llaveGoogle, mostrarGoogle } from "@/lib/plano/google";
@@ -495,9 +495,13 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     // Etiqueta de cada lado del predio con su colindancia.
     if (sel && sel.perimetro.length >= 3 && herramienta !== "editar") {
       const ls = lados(sel.perimetro.map((v) => [v.lng, v.lat]));
+      // Los lados unidos muestran la orientación y el tipo de su grupo.
+      const grupoDe = new Map<number, ReturnType<typeof gruposColindancias>[number]>();
+      for (const g of gruposColindancias(ls, sel.colindancias)) for (const i of g.indices) grupoDe.set(i, g);
       for (const l of ls) {
-        const col = sel.colindancias[l.indice] ?? {};
-        const ori = col.orientacion ?? l.orientacion;
+        const g = grupoDe.get(l.indice);
+        const col = g?.colindancia ?? sel.colindancias[l.indice] ?? {};
+        const ori = g?.orientacion ?? col.orientacion ?? l.orientacion;
         poner(
           `lado:${l.indice}`,
           l.medio,
@@ -516,7 +520,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
             m.setOffset([Math.sin(r) * 26, -Math.cos(r) * 26]);
             el.dataset.i = String(l.indice);
             el.textContent = `${ORIENTACION_CORTA[ori]}${col.tipo ? ` · ${TIPO_COLINDANCIA_ETIQUETA[col.tipo]}` : ""} · ${Math.round(l.largo * 10) / 10} m`;
-            el.classList.toggle("plano-lado-sel", ladoSel === l.indice);
+            el.classList.toggle("plano-lado-sel", ladoSel !== null && (g?.indices.includes(ladoSel) ?? ladoSel === l.indice));
           },
         );
       }

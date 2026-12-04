@@ -15,7 +15,7 @@ import {
 import type { DocumentPdfInput } from "@/lib/documentPdf";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "@/lib/plano/geo";
 import { poligonoEspacio, superficie, TIPO_ESPACIO_ETIQUETA, type Nivel } from "@/lib/plano/croquis";
-import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, textoColindancia, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
+import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, etiquetaLadosCorta, gruposColindancias, textoColindancia, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
 import { leerFoto, type FotoRef } from "@/lib/plano/fotos";
 import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen, type LaminaExterior } from "@/lib/plano/laminas";
@@ -572,10 +572,7 @@ export async function buildPipcPdf(input: DocumentPdfInput, fileName: string): P
     const anillo: LngLat[] = inm.perimetro.map((v) => [v.lng, v.lat]);
     tablaTexto(
       ["Lado", "Hacia", "Colinda con (lo que está enseguida)"],
-      lados(anillo).map((l) => {
-        const c = inm.colindancias[l.indice] ?? {};
-        return [`L${l.indice + 1}`, ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion], textoColindancia(c)];
-      }),
+      gruposColindancias(lados(anillo), inm.colindancias).map((g) => [etiquetaLadosCorta(g.indices), ORIENTACION_ETIQUETA[g.orientacion], textoColindancia(g.colindancia)]),
       [0.8, 1.6, 7],
     );
     return true;

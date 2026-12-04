@@ -2,12 +2,15 @@
 // guarda solo en este navegador, con inmuebles ficticios. No escribe en la base de datos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, Info, Loader2, Map as MapaIcono, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Info, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
 import { toast } from "sonner";
 import { usePreferencia } from "@/hooks/usePreferencia";
+import { HistorialCambios } from "@/lib/plano/historial";
+import { BotonBorrar, BotonPanel } from "@/components/plano/BotonesPanel";
+import { AyudaUbicacionDialog } from "@/components/plano/AyudaUbicacionDialog";
 import { aLocal, area, distancia, fmtM, fmtM2, lados, ORIENTACION_ETIQUETA, ORIENTACIONES, verticesPorTramos, type LngLat } from "@/lib/plano/geo";
 import { borrarTodo, cargar, ESTADO_INFO, ESTADOS, guardar, nuevoInmueble, type Datos, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { CAMARA_INICIAL, registrarPersonalizados, SIMBOLOS, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
@@ -136,6 +139,11 @@ export default function Inmuebles() {
 
   const sel = datos.inmuebles.find((i) => i.id === selId) ?? null;
   const gps = useGps(herramienta === "recorrido");
+  // Ubicación bloqueada: se abre la ayuda con el botón a la configuración del equipo.
+  const [ayudaGps, setAyudaGps] = useState(false);
+  useEffect(() => {
+    if (gps.denegado) setAyudaGps(true);
+  }, [gps.denegado]);
 
   const [vision, setVision] = useState<ModoVision>("dia");
   const cambiarFondo = (f: Fondo) => {
@@ -175,46 +183,47 @@ export default function Inmuebles() {
     };
   }, []);
 
+  // Historial del mapa para Ctrl+Z / Ctrl+Y (el croquis lleva el suyo).
+  const historial = useRef(new HistorialCambios<Inmueble>());
+  const datosRef = useRef(datos);
+  datosRef.current = datos;
   const cambiar = useCallback(
-    (f: (i: Inmueble) => Inmueble) => {
+    (f: (i: Inmueble) => Inmueble, registrar = true) => {
       if (!selId) return;
-      setDatos((d) => ({ ...d, inmuebles: d.inmuebles.map((i) => (i.id === selId ? { ...f(i), actualizado: new Date().toISOString() } : i)) }));
+      setDatos((d) => {
+        const previo = d.inmuebles.find((i) => i.id === selId);
+        if (registrar && previo) historial.current.registrar(selId, previo);
+        return { ...d, inmuebles: d.inmuebles.map((i) => (i.id === selId ? { ...f(i), actualizado: new Date().toISOString() } : i)) };
+      });
     },
     [selId],
   );
+  const restaurarVersion = useCallback((paso: "deshacer" | "rehacer") => {
+    const actual = (id: string) => datosRef.current.inmuebles.find((i) => i.id === id);
+    const v = paso === "deshacer" ? historial.current.deshacer(actual) : historial.current.rehacer(actual);
+    if (!v) {
+      toast(paso === "deshacer" ? "No hay cambios para deshacer." : "No hay cambios para rehacer.", { duration: 2000 });
+      return;
+    }
+    setDatos((d) => ({ ...d, inmuebles: d.inmuebles.map((i) => (i.id === v.id ? v.valor : i)) }));
+    setSelId(v.id);
+  }, []);
 
   // Borrar el elemento seleccionado del mapa (papelera, Supr o Retroceso), con "Deshacer" unos segundos o Ctrl+Z.
-  const ultimoBorrado = useRef<{ inmuebleId: string; elemento: Inmueble["elementos"][number]; indice: number } | null>(null);
-  const restaurarBorrado = useCallback(() => {
-    const b = ultimoBorrado.current;
-    if (!b) return;
-    ultimoBorrado.current = null;
-    setDatos((d) => ({
-      ...d,
-      inmuebles: d.inmuebles.map((i) => {
-        if (i.id !== b.inmuebleId || i.elementos.some((e) => e.id === b.elemento.id)) return i;
-        const elementos = [...i.elementos];
-        elementos.splice(Math.min(b.indice, elementos.length), 0, b.elemento);
-        return { ...i, elementos };
-      }),
-    }));
-    setElementoSel(b.elemento.id);
-  }, []);
   const borrarElemento = useCallback(
     (id: string) => {
       if (!sel) return;
       const indice = sel.elementos.findIndex((e) => e.id === id);
       if (indice < 0) return;
       const elemento = sel.elementos[indice];
-      ultimoBorrado.current = { inmuebleId: sel.id, elemento, indice };
       cambiar((x) => ({ ...x, elementos: x.elementos.filter((e) => e.id !== id) }));
       setElementoSel(null);
       toast(`Se borró: ${SIMBOLOS[elemento.tipo]?.etiqueta ?? "elemento"}`, {
-        action: { label: "Deshacer", onClick: restaurarBorrado },
+        action: { label: "Deshacer", onClick: () => restaurarVersion("deshacer") },
         duration: 6000,
       });
     },
-    [sel, cambiar, restaurarBorrado],
+    [sel, cambiar, restaurarVersion],
   );
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -224,14 +233,17 @@ export default function Inmuebles() {
       if ((e.key === "Delete" || e.key === "Backspace") && elementoSel) {
         e.preventDefault();
         borrarElemento(elementoSel);
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && ultimoBorrado.current) {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        restaurarBorrado();
+        restaurarVersion(e.shiftKey ? "rehacer" : "deshacer");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        restaurarVersion("rehacer");
       }
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [vista, elementoSel, borrarElemento, restaurarBorrado]);
+  }, [vista, elementoSel, borrarElemento, restaurarVersion]);
 
   const elegirInmueble = useCallback(
     (id: string) => {
@@ -330,6 +342,12 @@ export default function Inmuebles() {
   // ── GPS ──
   const ubicarConGps = async () => {
     try {
+      // Si ya se sabe que está bloqueada, ir directo a la ayuda.
+      const estado = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
+      if (estado?.state === "denied") {
+        setAyudaGps(true);
+        return;
+      }
       const p = await gps.pedirUna();
       cambiar((i) => ({ ...i, ubicacion: { lng: p.lng, lat: p.lat, precision: p.precision, fecha: p.fecha } }));
       mapa.current?.volarA([p.lng, p.lat], 18.5);
@@ -337,6 +355,20 @@ export default function Inmuebles() {
       /* el error se muestra en el panel */
     }
   };
+
+  // Supr o Retroceso borran el vértice elegido del predio.
+  useEffect(() => {
+    if (herramienta !== "editar" || verticeSel === null) return;
+    const tecla = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      e.preventDefault();
+      if ((sel?.perimetro.length ?? 0) > 3) borrarVertice(verticeSel);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  });
 
   const marcarVertice = () => {
     if (!gps.pos) return;
@@ -394,7 +426,7 @@ export default function Inmuebles() {
     irACartera();
   };
 
-  const cambiarCroquis = useCallback((c: Croquis) => cambiar((i) => ({ ...i, croquis: c })), [cambiar]);
+  const cambiarCroquis = useCallback((c: Croquis) => cambiar((i) => ({ ...i, croquis: c }), false), [cambiar]);
   const predio = useMemo(() => (sel ? predioLocal(sel) : undefined), [sel]);
   const elSel = sel?.elementos.find((e) => e.id === elementoSel);
 
@@ -456,14 +488,7 @@ export default function Inmuebles() {
             title={vista === "mapa" ? (verLista ? "Ocultar la lista de inmuebles" : "Mostrar la lista de inmuebles") : undefined}
             className={`flex items-center gap-1.5 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${vista === "mapa" && verLista ? "lg:border-pn-navy lg:bg-pn-calido" : ""} border-pn-borde bg-white text-pn-texto hover:bg-pn-calido`}
           >
-            {vista === "mapa" ? (
-              <>
-                <Building2 className="h-4 w-4 lg:hidden" />
-                {verLista ? <PanelLeftClose className="hidden h-4 w-4 lg:block" /> : <PanelLeftOpen className="hidden h-4 w-4 lg:block" />}
-              </>
-            ) : (
-              <Building2 className="h-4 w-4" />
-            )}{" "}
+            <Building2 className="h-4 w-4" />
             Inmuebles ({datos.inmuebles.length})
           </button>
           {migas}
@@ -479,16 +504,6 @@ export default function Inmuebles() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setVerLateral((v) => !v)}
-            aria-pressed={!verLateral}
-            aria-label={verLateral ? "Ocultar el panel derecho" : "Mostrar el panel derecho"}
-            title={verLateral ? "Ocultar el panel derecho (más espacio para el plano)" : "Mostrar el panel derecho"}
-            className="hidden h-[38px] w-[38px] items-center justify-center rounded-md border border-pn-borde bg-white text-pn-texto hover:bg-pn-calido lg:flex"
-          >
-            {verLateral ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
-          </button>
           {sel && (<>
           <button type="button" onClick={() => setDocAbierto(true)} className="flex items-center gap-1.5 rounded-md border border-pn-borde bg-white px-3 py-2 text-[13px] font-medium text-pn-texto hover:bg-pn-calido">
             <FileText className="h-4 w-4" /> Documento
@@ -553,6 +568,11 @@ export default function Inmuebles() {
           </div>
         </DialogContent>
       </Dialog>
+      <AyudaUbicacionDialog
+        abierto={ayudaGps}
+        cerrar={() => setAyudaGps(false)}
+        reintentar={() => (herramienta === "recorrido" ? cambiarHerramienta("navegar") : void ubicarConGps())}
+      />
       <PdfPreviewDialog preview={vistaPdf} onClose={() => { if (vistaPdf) URL.revokeObjectURL(vistaPdf.url); setVistaPdf(null); }} />
 
       <Sheet open={listaAbierta} onOpenChange={setListaAbierta}>
@@ -584,11 +604,20 @@ export default function Inmuebles() {
           }`}
         >
           <div className="w-56 p-2">
-            <h3 className="px-1.5 pb-1.5 pt-1 text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Inmuebles registrados</h3>
+            <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-1">
+              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Inmuebles registrados</h3>
+              <BotonPanel direccion="izquierda" etiqueta="Ocultar la lista de inmuebles" onClick={() => setVerLista(false)} />
+            </div>
             <ListaInmuebles datos={datos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
           </div>
         </aside>
         <div className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
+          {!verLista && (
+            <BotonPanel direccion="derecha" etiqueta="Mostrar la lista de inmuebles" onClick={() => setVerLista(true)} className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
+          )}
+          {!verLateral && (
+            <BotonPanel direccion="izquierda" etiqueta="Mostrar el panel derecho" onClick={() => setVerLateral(true)} className="absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
+          )}
           <MapaInmuebles
             ref={mapa}
             inmuebles={datos.inmuebles}
@@ -747,16 +776,15 @@ export default function Inmuebles() {
           {/* Edición: borrar el vértice elegido */}
           {herramienta === "editar" && verticeSel !== null && sel && (
             <div className="absolute inset-x-2 bottom-8 flex items-center justify-between gap-2 rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[340px]">
-              <span className="text-[13px] font-semibold text-pn-texto">Vértice {verticeSel + 1}</span>
-              <button
-                type="button"
+              <span className="text-[13px] font-semibold text-pn-texto">
+                Vértice {verticeSel + 1} <span className="font-normal text-pn-sub">· Supr para borrarlo</span>
+              </span>
+              <BotonBorrar
+                etiqueta={`Borrar vértice ${verticeSel + 1}`}
+                title={sel.perimetro.length <= 3 ? "Un predio necesita al menos 3 vértices" : "Borrar vértice (Supr)"}
                 onClick={() => borrarVertice(verticeSel)}
                 disabled={sel.perimetro.length <= 3}
-                title={sel.perimetro.length <= 3 ? "Un predio necesita al menos 3 vértices" : undefined}
-                className="rounded-md border border-[#F1C5C0] px-3 py-2 text-[13px] text-pn-alerta disabled:opacity-50"
-              >
-                Borrar vértice
-              </button>
+              />
             </div>
           )}
 
@@ -799,6 +827,10 @@ export default function Inmuebles() {
           }`}
         >
           <div className="lg:w-[360px]">
+          <div className="mb-2 hidden items-center justify-end gap-2 lg:flex">
+            <span className="text-[12px] text-pn-sub">Ocultar panel</span>
+            <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
+          </div>
           {sel ? (
             <PanelExterior
               inm={sel}

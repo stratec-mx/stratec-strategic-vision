@@ -9,7 +9,7 @@ import {
 } from "@/lib/quotePdf";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
 import { poligonoEspacio, superficie, TIPO_ESPACIO_ETIQUETA, type Nivel } from "./croquis";
-import { METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
+import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
 import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
 import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen } from "./laminas";
@@ -366,10 +366,7 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     sectionTitle("Cuadro de colindancias");
     tabla(
       [{ t: "Lado", w: 1 }, { t: "Hacia", w: 1.8 }, { t: "Colinda con (lo que está enseguida)", w: 7.8 }],
-      lados(anillo).map((l) => {
-        const c = inm.colindancias[l.indice] ?? {};
-        return [`L${l.indice + 1}`, ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion], textoColindancia(c)];
-      }),
+      gruposColindancias(lados(anillo), inm.colindancias).map((g) => [etiquetaLadosCorta(g.indices), ORIENTACION_ETIQUETA[g.orientacion], textoColindancia(g.colindancia)]),
     );
   }
 

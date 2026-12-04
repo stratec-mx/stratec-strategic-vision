@@ -2,12 +2,12 @@
 // y elementos (F-05 a F-07).
 
 import { useState } from "react";
-import { Ruler, Crosshair, Loader2, LocateFixed, MapPin, Pencil, Route, Search, Trash2, Footprints, ZoomIn } from "lucide-react";
+import { Link2, Unlink, Ruler, Crosshair, Loader2, LocateFixed, MapPin, Pencil, Route, Search, Trash2, Footprints, ZoomIn } from "lucide-react";
 import {
   area, fmtM, fmtM2, lados, largoLinea, leerCoordenadas, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, ORIENTACIONES,
   type LngLat, type Orientacion,
 } from "@/lib/plano/geo";
-import {
+import { etiquetaLados, gruposColindancias, unirMismaOrientacion,
   ESTADO_INFO, ESTADOS, METODO_ETIQUETA, TIPO_COLINDANCIA_ETIQUETA, TIPOS_COLINDANCIA,
   type EstadoProyecto, type Inmueble, type MetodoMedicion, type TipoColindancia,
 } from "@/lib/plano/inmuebles";
@@ -15,6 +15,7 @@ import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type Dato
 import { SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
 import { SeccionPlegable } from "./SeccionPlegable";
+import { BotonBorrar } from "./BotonesPanel";
 import { nuevoId } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
@@ -114,6 +115,15 @@ export function PanelExterior(p: Props) {
     }
   };
 
+  const grupos = gruposColindancias(ls, inm.colindancias);
+  const conTodos = (cols: Inmueble["colindancias"], n: number) => {
+    const r = [...cols];
+    while (r.length < n) r.push({});
+    return r;
+  };
+  const unirIguales = () => cambiar((x) => ({ ...x, colindancias: unirMismaOrientacion(ls, conTodos(x.colindancias, ls.length)) }));
+  const separar = (indices: number[]) =>
+    cambiar((x) => ({ ...x, colindancias: conTodos(x.colindancias, ls.length).map((c, i) => (indices.includes(i) ? { ...c, unidaAnterior: undefined } : c)) }));
   const setCol = (i: number, c: Partial<Inmueble["colindancias"][number]>) =>
     cambiar((x) => {
       const cols = [...x.colindancias];
@@ -285,32 +295,42 @@ export function PanelExterior(p: Props) {
       {/* Colindancias */}
       {tienePredio && (
         <SeccionPlegable id="ext-colindancias" titulo="3 · Colindancias">
-          <p className="mb-2 text-[12px] text-pn-sub">Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. En los documentos sale solo eso, sin medidas.</p>
+          <p className="mb-2 text-[12px] text-pn-sub">
+            Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. Si varios lados seguidos dan a lo mismo (una calle con quiebres), únelos y descríbelos una vez. En los documentos sale solo eso, sin medidas.
+          </p>
+          {ls.some((l, k) => k > 0 && (inm.colindancias[l.indice]?.orientacion ?? l.orientacion) === (inm.colindancias[ls[k - 1].indice]?.orientacion ?? ls[k - 1].orientacion) && !inm.colindancias[l.indice]?.unidaAnterior) ? (
+            <button type="button" onClick={unirIguales} className={`${botonSec} mb-2 w-full`}>
+              <Link2 className="h-4 w-4" /> Unir lados seguidos con la misma orientación
+            </button>
+          ) : null}
           <div className="flex flex-col gap-2">
-            {ls.map((l) => {
-              const c = inm.colindancias[l.indice] ?? {};
-              const abierto = p.ladoSel === l.indice;
+            {grupos.map((g, k) => {
+              const c = g.colindancia;
+              const abierto = p.ladoSel !== null && g.indices.includes(p.ladoSel);
+              const ultimo = g.indices[g.indices.length - 1];
+              const siguiente = grupos[k + 1];
               return (
-                <div key={l.indice} className={`rounded-md border ${abierto ? "border-[#F59E0B]" : "border-pn-borde"}`}>
+                <div key={g.cabeza} className={`rounded-md border ${abierto ? "border-[#F59E0B]" : "border-pn-borde"}`}>
                   <button
                     type="button"
-                    onClick={() => p.setLadoSel(abierto ? null : l.indice)}
-                    className="flex w-full items-center justify-between px-2.5 py-2 text-left text-[13px]"
+                    onClick={() => p.setLadoSel(abierto ? null : g.cabeza)}
+                    className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-[13px]"
                     aria-expanded={abierto}
                   >
-                    <span className="font-medium text-pn-texto">
-                      Lado {l.indice + 1} · {ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion]}
+                    <span className="shrink-0 font-medium text-pn-texto">
+                      {etiquetaLados(g.indices)} · {ORIENTACION_ETIQUETA[g.orientacion]}
+                      {g.indices.length > 1 && <Link2 className="ml-1 inline h-3.5 w-3.5 text-pn-sub" aria-label="unidos" />}
                     </span>
                     <span className="text-pn-sub">
-                      <span className="line-clamp-1 max-w-[11rem] text-right">{c.descripcion?.trim() || (c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "por precisar")}</span>
+                      <span className="line-clamp-1 max-w-[10rem] text-right">{c.descripcion?.trim() || (c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "por precisar")}</span>
                     </span>
                   </button>
                   {abierto && (
                     <div className="grid grid-cols-2 gap-2 border-t border-pn-borde p-2.5">
                       <label>
                         <span className={etiqueta}>Orientación</span>
-                        <select value={c.orientacion ?? ""} onChange={(e) => setCol(l.indice, { orientacion: (e.target.value || undefined) as Orientacion | undefined })} className={campo}>
-                          <option value="">{ORIENTACION_ETIQUETA[l.orientacion]} (calculada)</option>
+                        <select value={c.orientacion ?? ""} onChange={(e) => setCol(g.cabeza, { orientacion: (e.target.value || undefined) as Orientacion | undefined })} className={campo}>
+                          <option value="">{ORIENTACION_ETIQUETA[ls[g.cabeza].orientacion]} (calculada)</option>
                           {ORIENTACIONES.map((o) => (
                             <option key={o} value={o}>{ORIENTACION_ETIQUETA[o]}</option>
                           ))}
@@ -318,7 +338,7 @@ export function PanelExterior(p: Props) {
                       </label>
                       <label>
                         <span className={etiqueta}>Tipo</span>
-                        <select value={c.tipo ?? ""} onChange={(e) => setCol(l.indice, { tipo: (e.target.value || undefined) as TipoColindancia | undefined })} className={campo}>
+                        <select value={c.tipo ?? ""} onChange={(e) => setCol(g.cabeza, { tipo: (e.target.value || undefined) as TipoColindancia | undefined })} className={campo}>
                           <option value="">Elegir…</option>
                           {TIPOS_COLINDANCIA.map((t) => (
                             <option key={t} value={t}>{TIPO_COLINDANCIA_ETIQUETA[t]}</option>
@@ -327,8 +347,21 @@ export function PanelExterior(p: Props) {
                       </label>
                       <label className="col-span-2">
                         <span className={etiqueta}>Colinda con (lo que está enseguida)</span>
-                        <textarea rows={2} value={c.descripcion ?? ""} onChange={(e) => setCol(l.indice, { descripcion: e.target.value })} placeholder="Ej. Calle Morelos; enseguida, tienda de abarrotes y parada de transporte público" className={campo} />
+                        <textarea rows={2} value={c.descripcion ?? ""} onChange={(e) => setCol(g.cabeza, { descripcion: e.target.value })} placeholder="Ej. Calle Morelos; enseguida, tienda de abarrotes y parada de transporte público" className={campo} />
                       </label>
+                      <div className="col-span-2 flex flex-wrap gap-2">
+                        {siguiente && (
+                          <button type="button" onClick={() => setCol(siguiente.cabeza, { unidaAnterior: true })} className={`${botonSec} flex-1`}>
+                            <Link2 className="h-4 w-4" /> Unir con el lado {siguiente.cabeza + 1}
+                          </button>
+                        )}
+                        {g.indices.length > 1 && (
+                          <button type="button" onClick={() => separar(g.indices)} className={`${botonSec} flex-1`}>
+                            <Unlink className="h-4 w-4" /> Separar los lados
+                          </button>
+                        )}
+                      </div>
+                      {g.indices.length > 1 && <p className="col-span-2 text-[11.5px] text-pn-sub">Lo que captures aquí vale para los lados {g.indices[0] + 1} a {ultimo + 1}.</p>}
                     </div>
                   )}
                 </div>
@@ -371,15 +404,7 @@ export function PanelExterior(p: Props) {
                 <button type="button" onClick={() => p.volarA([elSel.lng, elSel.lat], 20.5)} className="flex items-center gap-1 rounded px-1.5 py-1 text-[12px] text-pn-navy hover:bg-pn-calido" aria-label="Acercar al elemento">
                   <ZoomIn className="h-3.5 w-3.5" /> Acercar
                 </button>
-                <button
-                  type="button"
-                  onClick={() => p.borrarElemento(elSel.id)}
-                  aria-label="Borrar elemento (Supr)"
-                  title="Borrar (Supr)"
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-[#F1C5C0] text-pn-alerta hover:bg-[#FDECEA]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <BotonBorrar etiqueta="Borrar elemento" title="Borrar (Supr) · Deshacer con Ctrl+Z" onClick={() => p.borrarElemento(elSel.id)} tamano="chico" />
               </span>
             </div>
             {elSel.camara && (
@@ -432,9 +457,6 @@ export function PanelExterior(p: Props) {
                 }
               />
             </div>
-            <button type="button" onClick={() => p.borrarElemento(elSel.id)} className="mt-2 flex items-center gap-1.5 text-[13px] text-pn-alerta">
-              <Trash2 className="h-4 w-4" /> Borrar
-            </button>
           </div>
         )}
 

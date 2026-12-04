@@ -42,7 +42,12 @@ const MenuLateral = ({ contadores, onNavigate, compacto = false, alternar }: { c
           <img src={mark} alt="" className="h-9 w-9 shrink-0 object-contain" style={{ filter: "brightness(0) invert(1)" }} />
           <span className={`whitespace-nowrap text-[19px] font-light text-white ${oculto}`} style={{ letterSpacing: "0.2em" }}>STRATEC</span>
         </span>
-        <span className={`whitespace-nowrap text-[10.5px] font-medium text-[#9AA3AF] ${oculto}`} style={{ letterSpacing: "0.14em" }}>CONSULTORÍA Y GESTIÓN ESTRATÉGICA</span>
+        <span
+          className={`grid text-[10.5px] font-medium text-[#9AA3AF] transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none ${compacto ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
+          style={{ letterSpacing: "0.14em" }}
+        >
+          <span className="min-h-0 w-[190px] overflow-hidden">CONSULTORÍA Y GESTIÓN ESTRATÉGICA</span>
+        </span>
       </Link>
       <div className={`panel-nav flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden ${compacto ? "" : "-mr-1.5 pr-1.5"}`}>
         {MODULOS.filter((m) => (!m.resource || can(m.resource)) && (!m.soloAdmin || isAdmin)).map((m) => {

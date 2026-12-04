@@ -54,7 +54,71 @@ export interface Colindancia {
   orientacion?: Orientacion; // vacío = la calculada por el sistema
   tipo?: TipoColindancia;
   descripcion?: string;
+  /** Este lado va junto con el anterior: comparten orientación y "colinda con" (se captura una sola vez). */
+  unidaAnterior?: boolean;
 }
+
+/** Varios lados seguidos que dan al mismo lugar (p. ej. una calle con quiebres) y se describen una vez. */
+export interface GrupoColindancia {
+  /** Lados del grupo, en orden (base 0). */
+  indices: number[];
+  /** Lado que guarda los datos del grupo (el primero). */
+  cabeza: number;
+  orientacion: Orientacion;
+  colindancia: Colindancia;
+}
+
+type LadoBasico = { indice: number; orientacion: Orientacion };
+
+/** Agrupa los lados: cada lado marcado "unido al anterior" se suma al grupo del lado previo. */
+export function gruposColindancias(ls: LadoBasico[], cols: Colindancia[]): GrupoColindancia[] {
+  const grupos: GrupoColindancia[] = [];
+  for (const l of ls) {
+    const c = cols[l.indice] ?? {};
+    const g = grupos[grupos.length - 1];
+    if (c.unidaAnterior && g) {
+      g.indices.push(l.indice);
+      continue;
+    }
+    grupos.push({ indices: [l.indice], cabeza: l.indice, orientacion: c.orientacion ?? l.orientacion, colindancia: c });
+  }
+  return grupos;
+}
+
+/** "Lado 3" o "Lados 1 a 6". */
+export const etiquetaLados = (indices: number[]) =>
+  indices.length === 1
+    ? `Lado ${indices[0] + 1}`
+    : `Lados ${indices[0] + 1} ${indices.length === 2 ? "y" : "a"} ${indices[indices.length - 1] + 1}`;
+/** "L3" o "L1–L6" (tablas). */
+export const etiquetaLadosCorta = (indices: number[]) =>
+  indices.length === 1 ? `L${indices[0] + 1}` : `L${indices[0] + 1}–L${indices[indices.length - 1] + 1}`;
+
+const tieneDatos = (c: Colindancia | undefined) => !!(c?.tipo || c?.descripcion?.trim());
+
+/**
+ * Une los lados seguidos que dan hacia la misma orientación. Si el primero del grupo no tiene datos,
+ * toma los del primer lado del grupo que sí tenga.
+ */
+export function unirMismaOrientacion(ls: LadoBasico[], cols: Colindancia[]): Colindancia[] {
+  const res: Colindancia[] = ls.map((l) => ({ ...(cols[l.indice] ?? {}) }));
+  let cabeza = -1;
+  let oriCabeza: Orientacion | undefined;
+  for (const l of ls) {
+    const c = res[l.indice];
+    const ori = c.orientacion ?? l.orientacion;
+    if (cabeza >= 0 && ori === oriCabeza) {
+      c.unidaAnterior = true;
+      if (!tieneDatos(res[cabeza]) && tieneDatos(c)) res[cabeza] = { ...res[cabeza], tipo: c.tipo, descripcion: c.descripcion };
+    } else {
+      delete c.unidaAnterior;
+      cabeza = l.indice;
+      oriCabeza = ori;
+    }
+  }
+  return res;
+}
+
 
 export interface ElementoMapa extends DatosElemento {
   id: string;

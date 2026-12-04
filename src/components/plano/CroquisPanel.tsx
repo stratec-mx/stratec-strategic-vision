@@ -11,6 +11,7 @@ import {
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
 import { SeccionPlegable } from "./SeccionPlegable";
+import { BotonBorrar } from "./BotonesPanel";
 import { ModeloParaCono } from "./ModeloParaCono";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
 import { SIMBOLOS } from "@/lib/plano/simbolos";
@@ -239,26 +240,16 @@ export function CroquisPanel(p: Props) {
 function Propiedades(p: Props) {
   const { nivel, seleccion, aplicarNivel, aplicarCroquis, croquis } = p;
   if (!seleccion) return null;
+  // Borrar: un solo botón rojo con papelera en el encabezado de lo seleccionado (también Supr o Retroceso).
+  const etiquetaBorrar =
+    seleccion.k === "vertice" ? "Borrar los muros de esta esquina" : seleccion.k === "muro" ? "Borrar" : seleccion.k === "ruta" ? "Borrar ruta" : "Borrar";
   const titulo = (t: string) => (
     <div className="mb-2 flex items-center justify-between gap-2">
       <h3 className="text-[13px] font-semibold text-pn-texto">{t}</h3>
       {seleccion.k !== "espacio" && (
-        <button
-          type="button"
-          onClick={p.borrarSeleccion}
-          aria-label="Borrar lo seleccionado (Supr)"
-          title="Borrar (Supr) · Deshacer con Ctrl+Z"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#F1C5C0] text-pn-alerta hover:bg-[#FDECEA]"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        <BotonBorrar etiqueta={etiquetaBorrar} title={`${etiquetaBorrar} (Supr) · Deshacer con Ctrl+Z`} onClick={p.borrarSeleccion} tamano="chico" />
       )}
     </div>
-  );
-  const borrar = (texto: string) => (
-    <button type="button" onClick={p.borrarSeleccion} className="mt-3 flex items-center gap-1.5 rounded-md border border-[#F1C5C0] px-3 py-2 text-[13px] text-pn-alerta">
-      <Trash2 className="h-4 w-4" /> {texto}
-    </button>
   );
   const caja = (hijos: React.ReactNode) => <section className="rounded-md border-2 border-[#1D4ED8]/40 bg-white p-3" aria-label="Lo seleccionado">{hijos}</section>;
 
@@ -304,7 +295,6 @@ function Propiedades(p: Props) {
             {conAberturas > 0 && ` Si lo cambias a línea divisoria se quitan sus ${conAberturas === 1 ? "puerta o ventana" : `${conAberturas} puertas o ventanas`}.`}
           </p>
         )}
-        {borrar(virtual ? "Borrar línea" : "Borrar muro")}
       </>,
     );
   }
@@ -314,7 +304,6 @@ function Propiedades(p: Props) {
       <>
         {titulo("Esquina")}
         <p className="text-[13px] text-pn-sub">Arrástrala para mover los muros que llegan a ella.</p>
-        {borrar("Borrar los muros de esta esquina")}
       </>,
     );
   }
@@ -384,7 +373,6 @@ function Propiedades(p: Props) {
           <p className="mt-2 text-[12px] text-pn-sub">Portón vehicular: el ancho típico va de 3 a 6 m.</p>
         )}
         <p className="mt-2 text-[12px] text-pn-sub">Arrástrala a lo largo del muro o a otro muro, con cualquier herramienta.</p>
-        {borrar(clase === "ventana" ? "Borrar ventana" : clase === "cortina" ? "Borrar cortina" : clase.startsWith("porton") ? "Borrar portón" : "Borrar puerta")}
       </>,
     );
   }
@@ -477,7 +465,6 @@ function Propiedades(p: Props) {
         )}
         <p className="mt-1 text-[12px] text-pn-sub">Arrastra el círculo azul para girarla: va de 15° en 15°; con Mayús o la casilla, libre.</p>
         {s.nivelDestino && <p className="mt-2 text-[12px] text-pn-sub">También aparece en el nivel al que llega; si la mueves o la giras aquí, cambia allá.</p>}
-        {borrar(elevador ? "Borrar elevador" : tipo === "rampa" ? "Borrar rampa" : "Borrar escalera")}
       </>,
     );
   }
@@ -534,7 +521,6 @@ function Propiedades(p: Props) {
             }
           />
         </div>
-        {borrar("Borrar")}
       </>,
     );
   }
@@ -544,7 +530,6 @@ function Propiedades(p: Props) {
       <>
         {titulo("Ruta de evacuación")}
         <p className="text-[13px] text-pn-sub">La flecha indica el sentido hacia la salida.</p>
-        {borrar("Borrar ruta")}
       </>,
     );
   }

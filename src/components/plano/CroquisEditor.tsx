@@ -16,6 +16,7 @@ import { Glifo, SelectorSimbolos } from "./SelectorSimbolos";
 import { CroquisDibujo, type Seleccion } from "./CroquisDibujo";
 import { CroquisPanel } from "./CroquisPanel";
 import { usePreferencia } from "@/hooks/usePreferencia";
+import { BotonPanel } from "./BotonesPanel";
 
 export type HerramientaCroquis = "seleccionar" | "muro" | "divisoria" | "puerta" | "ventana" | "escalera" | "ruta" | `simbolo:${TipoSimbolo}`;
 
@@ -65,7 +66,7 @@ interface PropsEditor {
 }
 
 export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHallazgo }: PropsEditor) {
-  const [verLateral] = usePreferencia("inmuebles.lateral", true);
+  const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
   const hist = useHistorial(croquis, onChange);
   const c = hist.valor;
@@ -628,6 +629,9 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         )}
 
         <div ref={cajaRef} className="relative h-[62vh] min-h-[360px] overflow-hidden rounded-md border border-pn-borde bg-white lg:h-[calc(100dvh-300px)]">
+          {!verLateral && (
+            <BotonPanel direccion="izquierda" etiqueta="Mostrar el panel derecho" onClick={() => setVerLateral(true)} className="absolute bottom-3 right-3 z-10 hidden lg:flex" />
+          )}
           <svg
             ref={svgRef}
             className="absolute inset-0 h-full w-full touch-none select-none"
@@ -748,6 +752,10 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:overflow-hidden ${verLateral ? "lg:w-[330px] lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:opacity-0"}`}
       >
         <div className="lg:w-[330px]">
+        <div className="mb-2 hidden items-center justify-end gap-2 lg:flex">
+          <span className="text-[12px] text-pn-sub">Ocultar panel</span>
+          <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
+        </div>
         <CroquisPanel
           onHallazgo={onHallazgo}
           croquis={c}

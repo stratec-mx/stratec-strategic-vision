@@ -10,7 +10,7 @@ export interface PosicionGps {
 
 const mensaje = (e: GeolocationPositionError) =>
   e.code === e.PERMISSION_DENIED
-    ? "El navegador no tiene permiso para usar la ubicación. Actívalo en la configuración del sitio."
+    ? "La ubicación está bloqueada. Actívala en la configuración del equipo y del navegador."
     : e.code === e.TIMEOUT
       ? "El GPS tardó demasiado. Intenta al aire libre."
       : "No se pudo obtener la ubicación.";
@@ -27,6 +27,8 @@ export function useGps(seguir: boolean) {
   const [pos, setPos] = useState<PosicionGps | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
+  /** El permiso de ubicación está negado: hay que activarlo en la configuración. */
+  const [denegado, setDenegado] = useState(false);
 
   useEffect(() => {
     if (!seguir) return;
@@ -39,10 +41,12 @@ export function useGps(seguir: boolean) {
       (p) => {
         setPos(aPosicion(p));
         setError(null);
+        setDenegado(false);
         setBuscando(false);
       },
       (e) => {
         setError(mensaje(e));
+        setDenegado(e.code === e.PERMISSION_DENIED);
         setBuscando(false);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
@@ -62,12 +66,15 @@ export function useGps(seguir: boolean) {
           (p) => {
             const r = aPosicion(p);
             setPos(r);
+            setDenegado(false);
+            setError(null);
             setBuscando(false);
             resolver(r);
           },
           (e) => {
             setBuscando(false);
             setError(mensaje(e));
+            setDenegado(e.code === e.PERMISSION_DENIED);
             rechazar(new Error(mensaje(e)));
           },
           { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
@@ -76,5 +83,5 @@ export function useGps(seguir: boolean) {
     [],
   );
 
-  return { pos, error, buscando, pedirUna };
+  return { pos, error, buscando, denegado, pedirUna };
 }

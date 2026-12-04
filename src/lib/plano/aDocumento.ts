@@ -4,7 +4,7 @@
 import type { Finding, Severity } from "@/lib/documentTemplates";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
 import { poligonoEspacio, superficie } from "./croquis";
-import { METODO_ETIQUETA, textoColindancia, type Inmueble } from "./inmuebles";
+import { etiquetaLados, gruposColindancias, METODO_ETIQUETA, textoColindancia, type Inmueble } from "./inmuebles";
 import { defSimbolo } from "./simbolos";
 import { contenidoDocumento, type TipoDocumentoPlano } from "./planoPdf";
 
@@ -37,9 +37,9 @@ export function descripcionDesdePlano(inm: Inmueble, plantillaId: string): strin
     p.push(
       `El predio tiene una superficie aproximada de ${num(area(anillo))} m² y un perímetro aproximado de ${num(perimetro(anillo))} m (${METODO_ETIQUETA[inm.metodo].toLowerCase()}).`,
     );
-    const cols = lados(anillo).map((l) => {
-      const c = inm.colindancias[l.indice] ?? {};
-      return `- Al ${ORIENTACION_ETIQUETA[c.orientacion ?? l.orientacion].toLowerCase()}: ${textoColindancia(c).replace(/\.$/, "")}.`;
+    const cols = gruposColindancias(lados(anillo), inm.colindancias).map((g) => {
+      const cuales = g.indices.length > 1 ? ` (${etiquetaLados(g.indices).toLowerCase()})` : "";
+      return `- Al ${ORIENTACION_ETIQUETA[g.orientacion].toLowerCase()}${cuales}: ${textoColindancia(g.colindancia).replace(/\.$/, "")}.`;
     });
     p.push(`Colindancias:\n${cols.join("\n")}`);
   }
