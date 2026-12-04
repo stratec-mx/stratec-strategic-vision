@@ -184,7 +184,11 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
     const p2 = { x: c.x + (ux * ab.ancho) / 2, y: c.y + (uy * ab.ancho) / 2 };
     partes.push(`<line x1="${X(p1.x)}" y1="${Y(p1.y)}" x2="${X(p2.x)}" y2="${Y(p2.y)}" stroke="#FFFFFF" stroke-width="${Math.max(5, mu.grosor * k + 3)}"/>`);
     const ventana = ab.tipo === "ventana";
-    partes.push(`<line x1="${X(p1.x)}" y1="${Y(p1.y)}" x2="${X(p2.x)}" y2="${Y(p2.y)}" stroke="${ventana ? "#2563EB" : "#B45309"}" stroke-width="3" ${claseAbertura(ab) === "cortina" ? 'stroke-dasharray="8 6"' : ""}/>`);
+    const barandal = ab.tipo === "barandal";
+    const clase = claseAbertura(ab);
+    partes.push(
+      `<line x1="${X(p1.x)}" y1="${Y(p1.y)}" x2="${X(p2.x)}" y2="${Y(p2.y)}" stroke="${ventana ? "#2563EB" : barandal ? "#475467" : "#B45309"}" stroke-width="3" ${clase === "cortina" ? 'stroke-dasharray="8 6"' : barandal ? 'stroke-dasharray="2 5"' : ""}/>`,
+    );
   }
   for (const s of n.escaleras) {
     const ancho2 = (s.ancho ?? 1.2) * k;

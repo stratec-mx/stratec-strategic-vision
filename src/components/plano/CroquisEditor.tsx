@@ -2,7 +2,7 @@
 // Dibujo en SVG con coordenadas en metros; funciona con ratón y con el dedo.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { AppWindow, ChevronDown, DoorOpen, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { AppWindow, ChevronDown, DoorOpen, Fence, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
 import {
@@ -16,9 +16,10 @@ import { Glifo, SelectorSimbolos } from "./SelectorSimbolos";
 import { CroquisDibujo, type Seleccion } from "./CroquisDibujo";
 import { CroquisPanel } from "./CroquisPanel";
 import { usePreferencia } from "@/hooks/usePreferencia";
+import { useBarraDesplazable } from "@/hooks/useBarraDesplazable";
 import { BotonPanel } from "./BotonesPanel";
 
-export type HerramientaCroquis = "seleccionar" | "muro" | "divisoria" | "puerta" | "ventana" | "escalera" | "ruta" | `simbolo:${TipoSimbolo}`;
+export type HerramientaCroquis = "seleccionar" | "muro" | "divisoria" | "puerta" | "ventana" | "barandal" | "escalera" | "ruta" | `simbolo:${TipoSimbolo}`;
 
 interface Vista {
   x: number;
@@ -39,14 +40,20 @@ type Arrastre =
   | { k: "escalera" | "simbolo"; id: string; dx: number; dy: number; cx: number; cy: number; movio: boolean; coloca: boolean }
   | { k: "giro"; id: string; movio: boolean }
   | { k: "camara-punta"; id: string; movio: boolean }
-  | { k: "colocar"; cx: number; cy: number; movio: boolean; vista: Vista };
+  | { k: "colocar"; cx: number; cy: number; movio: boolean; vista: Vista }
+  /**
+   * Muro o esquina tocados con otra herramienta: si se arrastra, se mueve (y queda elegido); si
+   * se mantiene presionado, solo se elige; si solo se toca, la herramienta hace lo suyo.
+   */
+  | { k: "tocado"; obj: "vertice" | "muro"; id: string; cx: number; cy: number; inicio: P; movio: boolean; mantenido: boolean };
 
 const AYUDA: Record<string, string> = {
-  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastra las esquinas o los muros para moverlos. Las puertas, ventanas, escaleras y símbolos se arrastran con cualquier herramienta. Arrastra el fondo para desplazarte.",
+  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastra las esquinas o los muros para moverlos. Arrastra el fondo para desplazarte.",
   muro: "Toca para empezar y otra vez en cada esquina. Puedes escribir el largo y pulsar Enter. Al tocar una esquina existente el tramo termina. Doble toque o Esc para terminar.",
   divisoria: "Delimita pasillos, zonas o cajones de estacionamiento donde no hay muro. Se traza igual que un muro: toca en cada esquina. Divide los espacios, pero no lleva puertas ni ventanas.",
   puerta: "Elige el tipo de puerta junto al botón y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
   ventana: "Toca un muro para poner una ventana. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
+  barandal: "Toca un muro para poner un barandal (balcón, mezanine, cubo de escalera). Después ajusta su largo o haz que cubra todo el muro.",
   escalera: "Elige el tipo junto al botón y toca dónde va. Después gírala con el círculo azul y elige a qué nivel llega.",
   ruta: "Toca cada punto de la ruta de evacuación, en orden hacia la salida. Doble toque o “Terminar ruta” para cerrar.",
 };
@@ -54,6 +61,9 @@ const AYUDA: Record<string, string> = {
 const dibujaTramos = (h: HerramientaCroquis) => h === "muro" || h === "divisoria";
 
 const ESPERA_ARRASTRE = 6; // píxeles
+const ESPERA_MANTENER = 450; // ms: mantener presionado un muro o esquina lo elige sin cambiar de herramienta
+/** Con cualquier herramienta, arrastrar un muro o una esquina lo mueve y mantenerlo presionado lo elige. */
+const AYUDA_COMUN = " Con cualquier herramienta: arrastra un muro, esquina, puerta o símbolo para moverlo; mantenlo presionado para elegirlo y Supr lo borra.";
 
 interface PropsEditor {
   croquis: Croquis;
@@ -68,6 +78,7 @@ interface PropsEditor {
 export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHallazgo }: PropsEditor) {
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
+  const barra = useBarraDesplazable<HTMLDivElement>();
   const hist = useHistorial(croquis, onChange);
   const c = hist.valor;
   const [nivelId, setNivelId] = useState(c.niveles[0]?.id ?? "");
@@ -261,19 +272,19 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       if (!nivel) return;
       if (dibujaTramos(herramienta)) {
         colocarMuro(ajustar(raw, cadena).p);
-      } else if (herramienta === "puerta" || herramienta === "ventana") {
+      } else if (herramienta === "puerta" || herramienta === "ventana" || herramienta === "barandal") {
         const m = muroCercano(nivel, raw, 16 * esc, { soloFisicos: true });
         if (!m) {
           setAviso(
             muroCercano(nivel, raw, 16 * esc)
-              ? "Las líneas divisorias no llevan puertas ni ventanas. Cámbiala a muro físico si hace falta."
-              : "Toca sobre un muro: las puertas y ventanas van pegadas a un muro.",
+              ? "Las líneas divisorias no llevan puertas, ventanas ni barandales. Cámbiala a muro físico si hace falta."
+              : "Toca sobre un muro: las puertas, ventanas y barandales van sobre un muro.",
           );
           return;
         }
         // La abertura nueva queda seleccionada en el siguiente render.
         pendienteAbertura.current = new Set(nivel.aberturas.map((a) => a.id));
-        const clase = herramienta === "ventana" ? "ventana" : clasePuerta;
+        const clase = herramienta === "ventana" || herramienta === "barandal" ? herramienta : clasePuerta;
         aplicarNivel((n) => agregarAbertura(n, m.muro.id, m.t, clase));
       } else if (herramienta === "escalera") {
         const p = ajustar(raw).p;
@@ -364,6 +375,27 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   }, [hist, terminarCadena, borrarSeleccion, cadena, herramienta, terminarRuta]);
 
   // ── Puntero ──
+  const mantener = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const soltarMantener = () => {
+    if (mantener.current) clearTimeout(mantener.current);
+    mantener.current = null;
+  };
+  /** Empieza a mover una esquina o un muro (y lo deja elegido). */
+  const arrastreDe = (obj: "vertice" | "muro", id: string, raw: P): Arrastre | null => {
+    if (!nivel) return null;
+    if (obj === "vertice") {
+      setSeleccion({ k: "vertice", id });
+      return { k: "vertice", id, movio: false };
+    }
+    const m = nivel.muros.find((w) => w.id === id);
+    if (!m) return null;
+    setSeleccion({ k: "muro", id });
+    const a = nivel.vertices.find((v) => v.id === m.a)!;
+    const b = nivel.vertices.find((v) => v.id === m.b)!;
+    const L = dist(a, b) || 1;
+    return { k: "muro", id, inicio: raw, orig: { [a.id]: { x: a.x, y: a.y }, [b.id]: { x: b.x, y: b.y } }, normal: { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, movio: false };
+  };
+
   const alBajar = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (!nivel) return;
     try {
@@ -410,20 +442,24 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       }
     }
     if (herramienta !== "seleccionar") {
+      // Sin un trazo a medias, un muro o una esquina se pueden mover o elegir sin cambiar de herramienta.
+      if ((k === "vertice" || k === "muro") && !cadena && ruta.length === 0) {
+        const t: Arrastre = { k: "tocado", obj: k, id, cx: e.clientX, cy: e.clientY, inicio: raw, movio: false, mantenido: false };
+        arrastre.current = t;
+        soltarMantener();
+        mantener.current = setTimeout(() => {
+          if (arrastre.current !== t || t.movio) return;
+          t.mantenido = true;
+          setSeleccion({ k: k, id });
+          navigator.vibrate?.(15);
+        }, ESPERA_MANTENER);
+        return;
+      }
       arrastre.current = { k: "colocar", cx: e.clientX, cy: e.clientY, movio: false, vista: vistaRef.current };
       return;
     }
-    if (k === "vertice") {
-      setSeleccion({ k: "vertice", id });
-      arrastre.current = { k: "vertice", id, movio: false };
-    } else if (k === "muro") {
-      const m = nivel.muros.find((w) => w.id === id);
-      if (!m) return;
-      setSeleccion({ k: "muro", id });
-      const a = nivel.vertices.find((v) => v.id === m.a)!;
-      const b = nivel.vertices.find((v) => v.id === m.b)!;
-      const L = dist(a, b) || 1;
-      arrastre.current = { k: "muro", id, inicio: raw, orig: { [a.id]: { x: a.x, y: a.y }, [b.id]: { x: b.x, y: b.y } }, normal: { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, movio: false };
+    if (k === "vertice" || k === "muro") {
+      arrastre.current = arrastreDe(k, id, raw);
     } else if (k === "espacio" || k === "ruta") {
       setSeleccion({ k, id });
       arrastre.current = { k: "pan", cx: e.clientX, cy: e.clientY, vista: vistaRef.current, movio: false };
@@ -451,7 +487,14 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       return;
     }
     const raw = aMundo(e.clientX, e.clientY);
-    const ar = arrastre.current;
+    let ar = arrastre.current;
+    if (ar?.k === "tocado") {
+      if (Math.hypot(e.clientX - ar.cx, e.clientY - ar.cy) < ESPERA_ARRASTRE) return;
+      soltarMantener();
+      const nuevo = arrastreDe(ar.obj, ar.id, ar.inicio);
+      arrastre.current = nuevo;
+      ar = nuevo;
+    }
     if (!ar) {
       if (dibujaTramos(herramienta)) setCursor(ajustar(raw, cadena));
       else if (herramienta === "ruta") setCursor(ajustar(raw, ruta[ruta.length - 1]));
@@ -529,9 +572,17 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       arrastre.current = null;
       return;
     }
+    soltarMantener();
     const ar = arrastre.current;
     arrastre.current = null;
     if (!ar) return;
+    if (ar.k === "tocado") {
+      // Toque corto: con muro, puerta, ventana, barandal o ruta la herramienta actúa; con las demás se elige.
+      if (ar.mantenido) return;
+      if (dibujaTramos(herramienta) || herramienta === "ruta" || herramienta === "puerta" || herramienta === "ventana" || herramienta === "barandal") colocar(aMundo(e.clientX, e.clientY));
+      else setSeleccion({ k: ar.obj, id: ar.id });
+      return;
+    }
     if (ar.k === "colocar" && !ar.movio) colocar(aMundo(e.clientX, e.clientY));
     if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio && ar.coloca) colocar(aMundo(e.clientX, e.clientY));
     if ((ar.k === "vertice" || ar.k === "muro") && ar.movio) aplicarNivel(asentar, { fusionar: true });
@@ -594,12 +645,13 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   return (
     <div className="flex flex-col gap-3 lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div ref={barra} className="barra-herramientas flex cursor-grab gap-1.5 overflow-x-auto pb-1">
           {boton("seleccionar", "Seleccionar", <MousePointer2 className="h-4 w-4" />)}
           {boton("muro", "Muro", <PenLine className="h-4 w-4" />)}
           {boton("divisoria", "Línea divisoria", <span aria-hidden className="block w-4 border-t-2 border-dashed border-current" />)}
           {botonConTipo<SubtipoPuerta>("puerta", "Puerta", <DoorOpen className="h-4 w-4" />, clasePuerta, SUBTIPOS_PUERTA, ETIQUETA_ABERTURA, setClasePuerta, "Tipo de puerta")}
           {boton("ventana", "Ventana", <AppWindow className="h-4 w-4" />)}
+          {boton("barandal", "Barandal", <Fence className="h-4 w-4" />)}
           {botonConTipo("escalera", "Escalera", <span className="text-[15px] leading-none">⌸</span>, tipoEscalera, TIPOS_ESCALERA, ETIQUETA_ESCALERA, setTipoEscalera, "Tipo de escalera, rampa o elevador")}
           {boton("ruta", "Ruta", <Route className="h-4 w-4" />)}
           <button
@@ -661,7 +713,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             </defs>
             <rect x={vista.x} y={vista.y} width={vista.w} height={alto} fill={esc < 0.08 ? "url(#rejilla-5m)" : "#FFFFFF"} />
 
-            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar"} vision={vision} />
+            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} />
 
             {/* Tramo en curso */}
             {previo && (
@@ -743,6 +795,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         </div>
         <p className="text-[12.5px] text-pn-sub">
           {herramienta.startsWith("simbolo:") ? `Toca dónde va: ${SIMBOLOS[herramienta.slice(8) as TipoSimbolo].etiqueta.toLowerCase()}.` : AYUDA[herramienta]}
+          {herramienta !== "seleccionar" && AYUDA_COMUN}
         </p>
       </div>
 

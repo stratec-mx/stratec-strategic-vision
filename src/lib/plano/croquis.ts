@@ -32,15 +32,16 @@ export interface Muro {
   virtual?: boolean;
 }
 
-export type TipoAbertura = "puerta" | "ventana";
+/** Barandal: tramo de muro abierto con baranda (balcón, mezanine, cubo de escalera). */
+export type TipoAbertura = "puerta" | "ventana" | "barandal";
 
 /** Variantes de puerta. Los datos viejos sin subtipo son puertas abatibles. */
 export const SUBTIPOS_PUERTA = ["abatible", "doble", "corrediza", "porton_corredizo", "porton_abatible", "cortina"] as const;
 export type SubtipoPuerta = (typeof SUBTIPOS_PUERTA)[number];
 
-/** Clase de abertura para el selector: una variante de puerta o una ventana. */
-export type ClaseAbertura = SubtipoPuerta | "ventana";
-export const CLASES_ABERTURA: readonly ClaseAbertura[] = [...SUBTIPOS_PUERTA, "ventana"];
+/** Clase de abertura para el selector: una variante de puerta, una ventana o un barandal. */
+export type ClaseAbertura = SubtipoPuerta | "ventana" | "barandal";
+export const CLASES_ABERTURA: readonly ClaseAbertura[] = [...SUBTIPOS_PUERTA, "ventana", "barandal"];
 
 export const ETIQUETA_ABERTURA: Record<ClaseAbertura, string> = {
   abatible: "Puerta abatible",
@@ -50,11 +51,12 @@ export const ETIQUETA_ABERTURA: Record<ClaseAbertura, string> = {
   porton_abatible: "Portón abatible",
   cortina: "Cortina metálica",
   ventana: "Ventana",
+  barandal: "Barandal",
 };
 
 /** Ancho típico al colocarla, en metros. */
 export const ANCHO_ABERTURA: Record<ClaseAbertura, number> = {
-  abatible: 0.9, doble: 1.6, corrediza: 0.9, porton_corredizo: 4, porton_abatible: 4, cortina: 3, ventana: 1.2,
+  abatible: 0.9, doble: 1.6, corrediza: 0.9, porton_corredizo: 4, porton_abatible: 4, cortina: 3, ventana: 1.2, barandal: 2,
 };
 
 export interface Abertura {
@@ -677,7 +679,7 @@ export function acotarT(n: Nivel, muroId: string, t: number, ancho: number): num
 
 /** Variante de una abertura; los datos viejos ("puerta" sin subtipo) son puertas abatibles. */
 export const claseAbertura = (ab: Pick<Abertura, "tipo" | "subtipo">): ClaseAbertura =>
-  ab.tipo === "ventana" ? "ventana" : ab.subtipo ?? "abatible";
+  ab.tipo === "ventana" || ab.tipo === "barandal" ? ab.tipo : ab.subtipo ?? "abatible";
 
 const esMuroFisico = (n: Nivel, muroId: string) => n.muros.some((m) => m.id === muroId && !m.virtual);
 
@@ -698,8 +700,8 @@ export function agregarAbertura(n: Nivel, muroId: string, t: number, clase: Tipo
   // No más ancha que el muro: si no, sobresaldría de él.
   const a = anchoQueCabe(n, muroId, ancho ?? ANCHO_ABERTURA[c]);
   const ab: Abertura =
-    c === "ventana"
-      ? { id: nuevoId("a"), muro: muroId, t: acotarT(n, muroId, t, a), ancho: a, tipo: "ventana" }
+    c === "ventana" || c === "barandal"
+      ? { id: nuevoId("a"), muro: muroId, t: acotarT(n, muroId, t, a), ancho: a, tipo: c }
       : { id: nuevoId("a"), muro: muroId, t: acotarT(n, muroId, t, a), ancho: a, tipo: "puerta", subtipo: c, bisagra: "inicio", lado: 1 };
   return { ...n, aberturas: [...n.aberturas, ab] };
 }
@@ -728,8 +730,8 @@ export function cambiarClaseAbertura(n: Nivel, id: string, clase: ClaseAbertura)
   if (!ab || !muro || claseAbertura(ab) === clase) return n;
   const ancho = Math.max(0.3, Math.min(ANCHO_ABERTURA[clase], largoMuro(n, muro)));
   const nueva: Abertura =
-    clase === "ventana"
-      ? { id: ab.id, muro: ab.muro, t: ab.t, ancho, tipo: "ventana" }
+    clase === "ventana" || clase === "barandal"
+      ? { id: ab.id, muro: ab.muro, t: ab.t, ancho, tipo: clase }
       : { id: ab.id, muro: ab.muro, t: ab.t, ancho, tipo: "puerta", subtipo: clase, bisagra: ab.bisagra ?? "inicio", lado: ab.lado ?? 1 };
   return {
     ...n,

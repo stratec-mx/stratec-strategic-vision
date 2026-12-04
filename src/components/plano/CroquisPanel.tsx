@@ -360,7 +360,16 @@ function Propiedades(p: Props) {
             <Numero etiquetaAria="Ancho en metros" valor={ab.ancho} min={0.3} onCambio={(v) => aplicarNivel((n) => cambiarAbertura(n, ab.id, { ancho: v }))} sufijo="m" />
           </label>
         </div>
-        {clase !== "ventana" && clase !== "cortina" && (
+        {clase === "barandal" && (
+          <button
+            type="button"
+            onClick={() => aplicarNivel((n) => cambiarAbertura(cambiarAbertura(n, ab.id, { ancho: 1000 }), ab.id, { t: 0.5 }))}
+            className={botonSec}
+          >
+            Que cubra todo el muro
+          </button>
+        )}
+        {clase !== "ventana" && clase !== "cortina" && clase !== "barandal" && (
           <div className="flex flex-wrap gap-2">
             {clase === "abatible" && <button type="button" onClick={bisagra} className={botonSec}>Cambiar bisagra</button>}
             {corre && <button type="button" onClick={bisagra} className={botonSec}>Correr hacia el otro lado</button>}

@@ -143,6 +143,20 @@ describe("croquis: puertas y ventanas", () => {
     n = borrarMuro(n, n.muros[0].id);
     expect(n.aberturas).toHaveLength(0);
   });
+
+  it("barandal: va sobre un muro, puede cubrirlo completo y cambiar a ventana", () => {
+    let n = cuarto();
+    const muro = n.muros[0];
+    n = agregarAbertura(n, muro.id, 0.5, "barandal");
+    const b = n.aberturas[0];
+    expect(b.tipo).toBe("barandal");
+    expect(claseAbertura(b)).toBe("barandal");
+    expect(b.ancho).toBeCloseTo(Math.min(ANCHO_ABERTURA.barandal, largoMuro(n, muro)), 6);
+    n = cambiarAbertura(n, b.id, { ancho: 1000 });
+    expect(n.aberturas[0].ancho).toBeCloseTo(largoMuro(n, muro), 6);
+    n = cambiarClaseAbertura(n, b.id, "ventana");
+    expect(claseAbertura(n.aberturas[0])).toBe("ventana");
+  });
 });
 
 describe("croquis: niveles y escaleras", () => {

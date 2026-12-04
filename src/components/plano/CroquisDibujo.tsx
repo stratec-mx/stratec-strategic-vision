@@ -96,6 +96,28 @@ function AberturaSvg({ n, ab, sel, esc }: { n: Nivel; ab: Abertura; sel: boolean
     );
   }
 
+  if (clase === "barandal") {
+    // Baranda: pasamanos en dos líneas finas y postes cada ~30 cm sobre el hueco del muro.
+    const off = Math.min(m.grosor / 2.5, Math.max(0.025, 2.5 * esc));
+    const postes = Math.max(2, Math.round(w / 0.3) + 1);
+    const lado1 = [mas(j1, nrm, -off), mas(j2, nrm, -off)];
+    const lado2 = [mas(j1, nrm, off), mas(j2, nrm, off)];
+    return (
+      <g pointerEvents="none">
+        {hueco}
+        {[lado1, lado2].map(([p, q], i) => (
+          <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={Math.max(0.012, 1 * esc)} />
+        ))}
+        {Array.from({ length: postes }, (_, i) => {
+          const q = { x: j1.x + ((j2.x - j1.x) * i) / (postes - 1), y: j1.y + ((j2.y - j1.y) * i) / (postes - 1) };
+          const a = mas(q, nrm, -off);
+          const b = mas(q, nrm, off);
+          return <line key={`p${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={Math.max(0.02, 1.6 * esc)} />;
+        })}
+      </g>
+    );
+  }
+
   if (clase === "cortina") {
     return (
       <g pointerEvents="none">
