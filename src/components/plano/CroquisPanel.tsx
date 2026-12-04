@@ -117,6 +117,9 @@ interface Props {
   giroLibre?: boolean;
   setGiroLibre?: (v: boolean) => void;
   predio?: P[];
+  /** Cuántos espacios hay elegidos juntos (Shift). */
+  cuantosEspacios?: number;
+  espaciosElegidos?: string[];
   onHallazgo?: (simboloId: string) => void;
 }
 
@@ -232,7 +235,7 @@ export function CroquisPanel(p: Props) {
                 <button
                   type="button"
                   onClick={() => p.setSeleccion({ k: "espacio", id: e.id })}
-                  className={`flex min-w-0 flex-1 items-center justify-between rounded px-2 py-1.5 text-left text-[13px] ${seleccion?.k === "espacio" && seleccion.id === e.id ? "bg-[#DBE7FB]" : "hover:bg-pn-calido"}`}
+                  className={`flex min-w-0 flex-1 items-center justify-between rounded px-2 py-1.5 text-left text-[13px] ${(seleccion?.k === "espacio" && seleccion.id === e.id) || p.espaciosElegidos?.includes(e.id) ? "bg-[#DBE7FB]" : "hover:bg-pn-calido"}`}
                 >
                   <span>
                     {e.nombre}
@@ -300,7 +303,7 @@ function Propiedades(p: Props) {
   if (!seleccion) return null;
   // Borrar: un solo botón rojo con papelera en el encabezado de lo seleccionado (también Supr o Retroceso).
   const etiquetaBorrar =
-    seleccion.k === "vertice" ? "Borrar los muros de esta esquina" : seleccion.k === "muro" ? "Borrar" : seleccion.k === "ruta" ? "Borrar ruta" : seleccion.k === "espacio" ? "Borrar el espacio (quita sus muros)" : "Borrar";
+    seleccion.k === "vertice" ? "Borrar los muros de esta esquina" : seleccion.k === "muro" ? "Borrar" : seleccion.k === "ruta" ? "Borrar ruta" : seleccion.k === "espacio" ? ((p.cuantosEspacios ?? 1) > 1 ? `Borrar los ${p.cuantosEspacios} espacios (quita sus muros)` : "Borrar el espacio (quita sus muros)") : "Borrar";
   const titulo = (t: string) => (
     <div className="mb-2 flex items-center justify-between gap-2">
       <h3 className="text-[13px] font-semibold text-pn-texto">{t}</h3>
@@ -375,6 +378,11 @@ function Propiedades(p: Props) {
     return caja(
       <>
         {titulo(e.pendiente ? "Espacio nuevo: ponle nombre y tipo" : "Espacio")}
+        {(p.cuantosEspacios ?? 1) > 1 && (
+          <p className="mb-2 rounded bg-[#DBE7FB] px-2 py-1.5 text-[12.5px] text-pn-texto">
+            {p.cuantosEspacios} espacios elegidos: arrástralos juntos en el plano. Shift + clic agrega o quita uno.
+          </p>
+        )}
         <label className="mb-2 block">
           <span className={etiqueta}>Nombre</span>
           <input

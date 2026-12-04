@@ -294,11 +294,13 @@ interface Props {
   esc: number;
   predio?: P[];
   mostrarVertices: boolean;
+  /** Espacios elegidos juntos (Shift). */
+  espaciosSel?: string[];
   /** Día: bandas completas; noche: recortadas al infrarrojo. */
   vision?: ModoVision;
 }
 
-export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, esc, predio, mostrarVertices, vision = "dia" }: Props) {
+export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, espaciosSel, esc, predio, mostrarVertices, vision = "dia" }: Props) {
   const es = (k: NonNullable<Seleccion>["k"], id: string) => seleccion?.k === k && seleccion.id === id;
   const fs = 12 * esc;
   const vs = new Map(nivel.vertices.map((v) => [v.id, v]));
@@ -313,10 +315,10 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
         const pts = poligonoEspacio(nivel, e);
         if (pts.length < 3) return null;
         const c = puntoInterior(pts);
-        const sel = es("espacio", e.id);
+        const sel = es("espacio", e.id) || !!espaciosSel?.includes(e.id);
         return (
           <g key={e.id}>
-            <polygon data-k="espacio" data-id={e.id} points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "#DBE7FB" : e.pendiente ? "#FFF4D6" : RELLENO[e.tipo] ?? RELLENO.otro} stroke="none" />
+            <polygon data-k="espacio" data-id={e.id} style={{ cursor: "move" }} points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "#DBE7FB" : e.pendiente ? "#FFF4D6" : RELLENO[e.tipo] ?? RELLENO.otro} stroke="none" />
             <text x={c.x} y={c.y} textAnchor="middle" fontSize={fs} fill={TINTA} pointerEvents="none" fontWeight={600}>
               {e.nombre}
             </text>

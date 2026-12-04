@@ -7,7 +7,7 @@ import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
 import {
   EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
-  agregarMuro, anguloHacia, asentar, borrarAbertura, borrarEspacio, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
+  agregarMuro, anguloHacia, asentar, dentro, poligonoEspacio, borrarAbertura, borrarEspacio, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
   escaleraInicial, giroConPaso, iman, moverVerticesLibre, muroCercano, nuevoId, predioACroquis,
   type Croquis, type Nivel, type P, type ResultadoIman, type SubtipoPuerta, type TipoEscalera,
 } from "@/lib/plano/croquis";
@@ -39,6 +39,8 @@ type Arrastre =
   | { k: "abertura"; id: string; cx: number; cy: number; movio: boolean; coloca: boolean }
   | { k: "escalera" | "simbolo"; id: string; dx: number; dy: number; cx: number; cy: number; movio: boolean; coloca: boolean }
   | { k: "giro"; id: string; movio: boolean }
+  /** Uno o varios espacios completos: se mueven sus esquinas y lo que tienen adentro (símbolos y escaleras). */
+  | { k: "espacios"; inicio: P; vertices: Record<string, P>; simbolos: Record<string, P>; escaleras: Record<string, P>; cx: number; cy: number; movio: boolean; tocado: string; shift: boolean }
   | { k: "camara-punta"; id: string; movio: boolean }
   | { k: "colocar"; cx: number; cy: number; movio: boolean; vista: Vista }
   /**
@@ -48,7 +50,7 @@ type Arrastre =
   | { k: "tocado"; obj: "vertice" | "muro"; id: string; cx: number; cy: number; inicio: P; movio: boolean; mantenido: boolean };
 
 const AYUDA: Record<string, string> = {
-  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastra las esquinas o los muros para moverlos. Arrastra el fondo para desplazarte.",
+  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastra esquinas, muros o espacios completos para moverlos; con Shift eliges varios espacios y los arrastras juntos. Arrastra el fondo para desplazarte.",
   muro: "Toca para empezar y otra vez en cada esquina. Puedes escribir el largo y pulsar Enter. Al tocar una esquina existente el tramo termina. Doble toque o Esc para terminar.",
   divisoria: "Delimita pasillos, zonas o cajones de estacionamiento donde no hay muro. Se traza igual que un muro: toca en cada esquina. Divide los espacios, pero no lleva puertas ni ventanas.",
   puerta: "Elige el tipo de puerta junto al botón y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
@@ -87,7 +89,13 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   const [clasePuerta, setClasePuerta] = useState<SubtipoPuerta>("abatible");
   const [tipoEscalera, setTipoEscalera] = useState<TipoEscalera>("recta");
   const [giroLibre, setGiroLibre] = useState(false);
-  const [seleccion, setSeleccion] = useState<Seleccion>(null);
+  const [seleccion, setSeleccionUno] = useState<Seleccion>(null);
+  /** Espacios elegidos juntos con Shift (incluye el de `seleccion` si es un espacio). */
+  const [variosEspacios, setVariosEspacios] = useState<string[]>([]);
+  const setSeleccion = useCallback((s: Seleccion) => {
+    setSeleccionUno(s);
+    setVariosEspacios(s?.k === "espacio" ? [s.id] : []);
+  }, []);
   const [grosor, setGrosor] = useState(GROSOR_INICIAL);
   const [angulos, setAngulos] = useState(true);
   const [conIman, setConIman] = useState(true);
@@ -171,7 +179,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     const nuevos = nivel.espacios.filter((e) => e.pendiente && !pendientesVistos.current.has(e.id));
     nuevos.forEach((e) => pendientesVistos.current.add(e.id));
     if (nuevos.length) setSeleccion({ k: "espacio", id: nuevos[0].id });
-  }, [nivel]);
+  }, [nivel, setSeleccion]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -233,7 +241,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       setSeleccion({ k: "ruta", id });
     }
     setRuta([]);
-  }, [ruta, aplicarNivel]);
+  }, [ruta, aplicarNivel, setSeleccion]);
 
   const colocarMuro = useCallback(
     (p: P) => {
@@ -308,7 +316,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         setSeleccion({ k: "simbolo", id });
       }
     },
-    [nivel, herramienta, colocarMuro, ajustar, cadena, esc, aplicarNivel, aplicarCroquis, c.niveles, clasePuerta, tipoEscalera],
+    [nivel, herramienta, colocarMuro, ajustar, cadena, esc, aplicarNivel, aplicarCroquis, c.niveles, clasePuerta, tipoEscalera, setSeleccion],
   );
 
   // Selecciona la puerta o ventana recién puesta.
@@ -318,7 +326,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     const nueva = nivel.aberturas.find((a) => !pendienteAbertura.current!.has(a.id));
     pendienteAbertura.current = null;
     if (nueva) setSeleccion({ k: "abertura", id: nueva.id });
-  }, [nivel]);
+  }, [nivel, setSeleccion]);
 
   const borrarSeleccion = useCallback(() => {
     if (!seleccion || !nivel) return;
@@ -329,9 +337,12 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     else if (k === "escalera") aplicarCroquis((cc) => borrarEscalera(cc, nivel.id, id));
     else if (k === "simbolo") aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.filter((s) => s.id !== id) }));
     else if (k === "ruta") aplicarNivel((n) => ({ ...n, rutas: n.rutas.filter((r) => r.id !== id) }));
-    else if (k === "espacio") aplicarNivel((n) => borrarEspacio(n, id));
+    else if (k === "espacio") {
+      const ids = variosEspacios.length ? variosEspacios : [id];
+      aplicarNivel((n) => ids.reduce((acc, e) => borrarEspacio(acc, e), n));
+    }
     setSeleccion(null);
-  }, [seleccion, nivel, aplicarNivel, aplicarCroquis]);
+  }, [seleccion, nivel, aplicarNivel, aplicarCroquis, variosEspacios, setSeleccion]);
 
   // ── Teclado ──
   useEffect(() => {
@@ -369,7 +380,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [hist, terminarCadena, borrarSeleccion, cadena, herramienta, terminarRuta]);
+  }, [hist, terminarCadena, borrarSeleccion, cadena, herramienta, terminarRuta, setSeleccion]);
 
   // ── Puntero ──
   const mantener = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -457,7 +468,33 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     }
     if (k === "vertice" || k === "muro") {
       arrastre.current = arrastreDe(k, id, raw);
-    } else if (k === "espacio" || k === "ruta") {
+    } else if (k === "espacio" && nivel.espacios.some((x) => x.id === id)) {
+      // Shift: agrega o quita el espacio del grupo. Arrastrar mueve todo el grupo.
+      let grupo: string[];
+      if (e.shiftKey) {
+        grupo = variosEspacios.includes(id) ? variosEspacios.filter((x) => x !== id) : [...variosEspacios, id];
+        const primero = grupo.includes(seleccion?.id ?? "") ? seleccion!.id : grupo[grupo.length - 1];
+        setSeleccionUno(primero ? { k: "espacio", id: primero } : null);
+        setVariosEspacios(grupo);
+      } else if (variosEspacios.includes(id)) {
+        grupo = variosEspacios;
+      } else {
+        grupo = [id];
+        setSeleccion({ k: "espacio", id });
+      }
+      const vertices: Record<string, P> = {};
+      const polis = grupo.map((g) => nivel.espacios.find((x) => x.id === g)).filter((x): x is NonNullable<typeof x> => !!x).map((x) => {
+        for (const vid of x.vertices) {
+          const v = nivel.vertices.find((w) => w.id === vid);
+          if (v) vertices[vid] = { x: v.x, y: v.y };
+        }
+        return poligonoEspacio(nivel, x);
+      });
+      const adentro = (p: P) => polis.some((pol) => dentro(p, pol));
+      const simbolos = Object.fromEntries(nivel.simbolos.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
+      const escaleras = Object.fromEntries(nivel.escaleras.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
+      arrastre.current = { k: "espacios", inicio: raw, vertices, simbolos, escaleras, cx: e.clientX, cy: e.clientY, movio: false, tocado: id, shift: e.shiftKey };
+    } else if (k === "ruta") {
       setSeleccion({ k, id });
       arrastre.current = { k: "pan", cx: e.clientX, cy: e.clientY, vista: vistaRef.current, movio: false };
     } else {
@@ -508,6 +545,34 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       ar.movio = true;
       const e0 = ar.vista.w / svgRef.current!.getBoundingClientRect().width;
       setVista({ ...ar.vista, x: ar.vista.x - dx * e0, y: ar.vista.y - dy * e0 });
+      return;
+    }
+    if (ar.k === "espacios") {
+      if (!ar.movio && Math.hypot(e.clientX - ar.cx, e.clientY - ar.cy) < ESPERA_ARRASTRE) return;
+      const primeroE = !ar.movio;
+      ar.movio = true;
+      const dx = Math.round((raw.x - ar.inicio.x) / 0.05) * 0.05;
+      const dy = Math.round((raw.y - ar.inicio.y) / 0.05) * 0.05;
+      const mas = (o: P) => ({ x: o.x + dx, y: o.y + dy });
+      const nid = nivel.id;
+      aplicarCroquis(
+        (cc) => {
+          let c2: Croquis = {
+            ...cc,
+            niveles: cc.niveles.map((n) =>
+              n.id !== nid
+                ? n
+                : {
+                    ...moverVerticesLibre(n, Object.fromEntries(Object.entries(ar.vertices).map(([v, o]) => [v, mas(o)]))),
+                    simbolos: n.simbolos.map((y) => (ar.simbolos[y.id] ? { ...y, ...mas(ar.simbolos[y.id]) } : y)),
+                  },
+            ),
+          };
+          for (const [sid, o] of Object.entries(ar.escaleras)) c2 = cambiarEscalera(c2, nid, sid, mas(o));
+          return c2;
+        },
+        { fusionar: !primeroE },
+      );
       return;
     }
     if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio) {
@@ -582,7 +647,8 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     }
     if (ar.k === "colocar" && !ar.movio) colocar(aMundo(e.clientX, e.clientY));
     if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio && ar.coloca) colocar(aMundo(e.clientX, e.clientY));
-    if ((ar.k === "vertice" || ar.k === "muro") && ar.movio) aplicarNivel(asentar, { fusionar: true });
+    if (ar.k === "espacios" && !ar.movio && !ar.shift && variosEspacios.length > 1) setSeleccion({ k: "espacio", id: ar.tocado });
+    if ((ar.k === "vertice" || ar.k === "muro" || ar.k === "espacios") && ar.movio) aplicarNivel(asentar, { fusionar: true });
   };
 
   const alDobleClic = () => {
@@ -710,7 +776,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             </defs>
             <rect x={vista.x} y={vista.y} width={vista.w} height={alto} fill={esc < 0.08 ? "url(#rejilla-5m)" : "#FFFFFF"} />
 
-            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} />
+            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} espaciosSel={variosEspacios} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} />
 
             {/* Tramo en curso */}
             {previo && (
@@ -821,6 +887,8 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             terminarCadena();
           }}
           seleccion={seleccion}
+          cuantosEspacios={variosEspacios.length}
+          espaciosElegidos={variosEspacios}
           setSeleccion={setSeleccion}
           aplicarNivel={aplicarNivel}
           aplicarCroquis={aplicarCroquis}
