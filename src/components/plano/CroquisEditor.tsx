@@ -8,7 +8,7 @@ import { useHistorial } from "@/hooks/useHistorial";
 import {
   EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
   agregarMuro, anguloHacia, asentar, dentro, poligonoEspacio, borrarAbertura, borrarEspacio, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
-  escaleraInicial, giroConPaso, iman, moverVerticesLibre, muroCercano, nuevoId, predioACroquis,
+  escaleraInicial, giroConPaso, iman, proyectar, moverVerticesLibre, muroCercano, nuevoId, predioACroquis,
   type Croquis, type Nivel, type P, type ResultadoIman, type SubtipoPuerta, type TipoEscalera,
 } from "@/lib/plano/croquis";
 import { CAMARA_INICIAL, defSimbolo, SIMBOLOS, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
@@ -30,7 +30,8 @@ interface Vista {
 type Arrastre =
   | { k: "pan"; cx: number; cy: number; vista: Vista; movio: boolean }
   | { k: "vertice"; id: string; movio: boolean }
-  | { k: "muro"; id: string; inicio: P; orig: Record<string, P>; normal: P; movio: boolean }
+  /** Muro: se mueve de lado a lado con sus puertas y ventanas y con los símbolos pegados a él (a menos de 60 cm). */
+  | { k: "muro"; id: string; inicio: P; orig: Record<string, P>; normal: P; simbolos: Record<string, P>; movio: boolean }
   /**
    * Puertas, ventanas, escaleras y símbolos se arrastran con cualquier herramienta. Si solo se
    * tocan (sin arrastrar) y la herramienta dibuja (muro, línea divisoria, ruta), el toque coloca
@@ -401,7 +402,8 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     const a = nivel.vertices.find((v) => v.id === m.a)!;
     const b = nivel.vertices.find((v) => v.id === m.b)!;
     const L = dist(a, b) || 1;
-    return { k: "muro", id, inicio: raw, orig: { [a.id]: { x: a.x, y: a.y }, [b.id]: { x: b.x, y: b.y } }, normal: { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, movio: false };
+    const pegados = Object.fromEntries(nivel.simbolos.filter((y) => proyectar(y, a, b).d <= Math.max(0.6, m.grosor)).map((y) => [y.id, { x: y.x, y: y.y }]));
+    return { k: "muro", id, inicio: raw, orig: { [a.id]: { x: a.x, y: a.y }, [b.id]: { x: b.x, y: b.y } }, normal: { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, simbolos: pegados, movio: false };
   };
 
   const alBajar = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -592,7 +594,14 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       const paso = Math.round(d / 0.05) * 0.05;
       const cambios: Record<string, P> = {};
       for (const [vid, o] of Object.entries(ar.orig)) cambios[vid] = { x: o.x + ar.normal.x * paso, y: o.y + ar.normal.y * paso };
-      aplicarNivel((n) => moverVerticesLibre(n, cambios), op);
+      const sim = ar.simbolos;
+      aplicarNivel(
+        (n) => ({
+          ...moverVerticesLibre(n, cambios),
+          simbolos: n.simbolos.map((y) => (sim[y.id] ? { ...y, x: sim[y.id].x + ar.normal.x * paso, y: sim[y.id].y + ar.normal.y * paso } : y)),
+        }),
+        op,
+      );
     } else if (ar.k === "abertura") {
       // Se desliza por su muro; solo cambia de muro si el puntero se aleja claramente del suyo.
       aplicarNivel((n) => deslizarAbertura(n, ar.id, raw, 30 * esc), op);

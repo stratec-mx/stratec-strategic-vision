@@ -209,6 +209,18 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       const j = (lado + 1) % per.length;
       const ini = e.lngLat;
       const [o1, o2] = [per[lado], per[j]];
+      // Los elementos pegados al lado (a menos de 12 px en pantalla: cámaras en la barda, accesos) se mueven con él.
+      const pa = map.project([o1.lng, o1.lat]);
+      const pb = map.project([o2.lng, o2.lat]);
+      const pegados = (s.elementos ?? [])
+        .filter((el) => {
+          const q = map.project([el.lng, el.lat]);
+          const dx = pb.x - pa.x;
+          const dy = pb.y - pa.y;
+          const t = Math.max(0, Math.min(1, ((q.x - pa.x) * dx + (q.y - pa.y) * dy) / (dx * dx + dy * dy || 1)));
+          return Math.hypot(q.x - (pa.x + t * dx), q.y - (pa.y + t * dy)) <= 12;
+        })
+        .map((el) => ({ id: el.id, lng: el.lng, lat: el.lat }));
       const lienzo = map.getCanvas();
       let movio = false;
       const mover = (ev: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
@@ -219,6 +231,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
         lienzo.style.cursor = "grabbing";
         cb.current.onMoverVertice(lado, [o1.lng + dl, o1.lat + dt]);
         cb.current.onMoverVertice(j, [o2.lng + dl, o2.lat + dt]);
+        for (const el of pegados) cb.current.onMoverElemento(el.id, [el.lng + dl, el.lat + dt]);
       };
       const soltar = () => {
         map.off("mousemove", mover);
