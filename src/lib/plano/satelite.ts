@@ -6,6 +6,7 @@
 // - La lámina en PDF nunca usa esta imagen: va con OpenStreetMap.
 // - La atribución es obligatoria y no se puede ocultar.
 
+import { aLocal, deLocal, type LngLat } from "./geo";
 import type { Map as MapaLibre, LayerSpecification, SourceSpecification } from "maplibre-gl";
 
 export const ATRIBUCION_ESRI = "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
@@ -90,4 +91,54 @@ export function mostrarSatelite(map: MapaLibre, visible: boolean) {
   for (const capa of map.getStyle()?.layers ?? []) {
     if (capa.id.startsWith(PREFIJO) && capa.id !== `${PREFIJO}listo`) map.setLayoutProperty(capa.id, "visibility", visible ? "visible" : "none");
   }
+}
+
+// ───────────────────────── Satélite debajo del croquis ─────────────────────────
+
+/** Una tesela de World Imagery ya colocada en metros del marco del predio (x al oriente, y al sur). */
+export interface TeselaLocal {
+  url: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const teselaX = (lng: number, z: number) => ((lng + 180) / 360) * 2 ** z;
+const teselaY = (lat: number, z: number) => {
+  const f = (lat * Math.PI) / 180;
+  return ((1 - Math.log(Math.tan(f) + 1 / Math.cos(f)) / Math.PI) / 2) * 2 ** z;
+};
+const lngDeTesela = (x: number, z: number) => (x / 2 ** z) * 360 - 180;
+const latDeTesela = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
+
+/**
+ * Teselas satelitales que cubren una caja (en metros, marco local con origen `origen`), con un margen.
+ * Usa el nivel 19 y baja de nivel si harían falta más de `maximo` teselas. Función pura.
+ */
+export function teselasLocales(
+  origen: LngLat,
+  caja: { minX: number; minY: number; maxX: number; maxY: number },
+  margen = 30,
+  maximo = 64,
+): TeselaLocal[] {
+  const no = deLocal(origen, { x: caja.minX - margen, y: caja.minY - margen });
+  const se = deLocal(origen, { x: caja.maxX + margen, y: caja.maxY + margen });
+  for (let z = 19; z >= 14; z--) {
+    const x0 = Math.floor(teselaX(no[0], z));
+    const x1 = Math.floor(teselaX(se[0], z));
+    const y0 = Math.floor(teselaY(no[1], z));
+    const y1 = Math.floor(teselaY(se[1], z));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > maximo && z > 14) continue;
+    const r: TeselaLocal[] = [];
+    for (let tx = x0; tx <= x1; tx++) {
+      for (let ty = y0; ty <= y1; ty++) {
+        const a = aLocal(origen, [lngDeTesela(tx, z), latDeTesela(ty, z)]);
+        const b = aLocal(origen, [lngDeTesela(tx + 1, z), latDeTesela(ty + 1, z)]);
+        r.push({ url: `${TESELAS}/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
+      }
+    }
+    return r;
+  }
+  return [];
 }

@@ -86,18 +86,54 @@ export interface Abertura {
   lado?: 1 | -1;
 }
 
-export const TIPOS_ESPACIO = [
+export const TIPOS_INTERIOR = [
   "oficina", "departamento", "estacionamiento", "cajon_estacionamiento", "lobby", "bodega", "sanitarios",
-  "cuarto_maquinas", "area_publico", "pasillo", "circulacion", "cocina", "otro",
+  "cuarto_maquinas", "area_publico", "pasillo", "circulacion", "cocina",
 ] as const;
+/** Zonas abiertas dentro del predio (se dibujan en la planta baja, amarradas al predio). */
+export const TIPOS_EXTERIOR = [
+  "acceso_vehicular", "acceso_peatonal", "explanada", "jardin", "maniobras", "punto_reunion",
+] as const;
+export const TIPOS_ESPACIO = [...TIPOS_INTERIOR, ...TIPOS_EXTERIOR, "otro"] as const;
 export type TipoEspacio = (typeof TIPOS_ESPACIO)[number];
 
 export const TIPO_ESPACIO_ETIQUETA: Record<TipoEspacio, string> = {
   oficina: "Oficina", departamento: "Departamento", estacionamiento: "Estacionamiento",
   cajon_estacionamiento: "Cajón de estacionamiento", lobby: "Lobby",
   bodega: "Bodega", sanitarios: "Sanitarios", cuarto_maquinas: "Cuarto de máquinas", area_publico: "Área de público",
-  pasillo: "Pasillo", circulacion: "Circulación (vestíbulo, paso)", cocina: "Cocina", otro: "Otro",
+  pasillo: "Pasillo", circulacion: "Circulación (vestíbulo, paso)", cocina: "Cocina",
+  acceso_vehicular: "Acceso vehicular", acceso_peatonal: "Acceso peatonal / andador", explanada: "Explanada / patio",
+  jardin: "Jardín / área verde", maniobras: "Área de maniobras / andén de carga", punto_reunion: "Punto de reunión",
+  otro: "Otro",
 };
+
+/** Color de relleno de cada tipo de espacio, en pantalla y en el PDF. */
+export const RELLENO_ESPACIO: Record<TipoEspacio, string> = {
+  oficina: "#E8EEF6", departamento: "#EEF2E6", estacionamiento: "#ECECEC", cajon_estacionamiento: "#E3E5E8", lobby: "#F6F0E4",
+  bodega: "#F1ECE6", sanitarios: "#E6F1F3", cuarto_maquinas: "#F3E8E8", area_publico: "#F4EEDD", pasillo: "#F2F2F0",
+  circulacion: "#F2F2F0", cocina: "#F5EDE6",
+  acceso_vehicular: "#D9DCE1", acceso_peatonal: "#EEF0F2", explanada: "#EFE4CC", jardin: "#CFE8C4", maniobras: "#C5CAD1",
+  punto_reunion: "#C8EBD2", otro: "#F4F5F7",
+};
+
+/** Tipos que llevan franjas (circulación de vehículos). */
+export const CON_FRANJAS: ReadonlySet<TipoEspacio> = new Set<TipoEspacio>(["acceso_vehicular", "maniobras"]);
+export const COLOR_PUNTO_REUNION = "#1B7F3B";
+
+export const esExterior = (t: TipoEspacio): boolean => (TIPOS_EXTERIOR as readonly string[]).includes(t);
+
+/** Superficie total por tipo de espacio (m²), en el orden de TIPOS_ESPACIO, sin los tipos vacíos. */
+export function superficiePorTipo(niveles: Nivel[]): { tipo: TipoEspacio; m2: number; cuantos: number }[] {
+  const suma = new Map<TipoEspacio, { m2: number; cuantos: number }>();
+  for (const n of niveles) {
+    for (const e of n.espacios) {
+      const a = superficie(poligonoEspacio(n, e));
+      const s = suma.get(e.tipo) ?? { m2: 0, cuantos: 0 };
+      suma.set(e.tipo, { m2: s.m2 + a, cuantos: s.cuantos + 1 });
+    }
+  }
+  return TIPOS_ESPACIO.filter((t) => suma.has(t)).map((t) => ({ tipo: t, ...suma.get(t)! }));
+}
 
 export interface Espacio {
   id: string;

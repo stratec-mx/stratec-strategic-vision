@@ -8,7 +8,7 @@ import {
   NAVY_DEEP, NAVY, GOLD, STEEL, INK, MUTED, ZEBRA, RULE, CREAM,
 } from "@/lib/quotePdf";
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
-import { poligonoEspacio, superficie, TIPO_ESPACIO_ETIQUETA, type Nivel } from "./croquis";
+import { esExterior, poligonoEspacio, superficie, superficiePorTipo, TIPO_ESPACIO_ETIQUETA, type Nivel } from "./croquis";
 import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
 import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
@@ -405,6 +405,16 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     if (n.simbolos.length) {
       tabla(colsInv, filasInv(n.simbolos, "C"), coloresInv(n.simbolos));
     }
+  }
+
+  // ── Superficie por tipo de espacio ──
+  const porTipo = superficiePorTipo(niveles);
+  if (porTipo.length > 1) {
+    sectionTitle("Superficie por tipo de espacio");
+    tabla(
+      [{ t: "Tipo de espacio", w: 4 }, { t: "Zona", w: 2 }, { t: "Espacios", w: 1.5 }, { t: "Superficie", w: 2 }],
+      porTipo.map((t) => [TIPO_ESPACIO_ETIQUETA[t.tipo] ?? t.tipo, esExterior(t.tipo) ? "Exterior" : "Interior", String(t.cuantos), `≈ ${t.m2.toFixed(1)} m²`]),
+    );
   }
 
   // ── Hallazgos ──

@@ -6,7 +6,7 @@ import {
   CLASES_ABERTURA, ETIQUETA_ABERTURA, borrarEspacio, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
   cambiarEscalera, cambiarEspacio, cambiarClaseMuro, cambiarGrosor, claseAbertura, claseMuro, escaleraInicial, fijarLargo, largoMuro,
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
-  TIPOS_ESPACIO, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
+  TIPOS_EXTERIOR, TIPOS_INTERIOR, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
 } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
@@ -117,6 +117,13 @@ interface Props {
   giroLibre?: boolean;
   setGiroLibre?: (v: boolean) => void;
   predio?: P[];
+  /** Hay predio en el mapa para poner la imagen satelital debajo del croquis. */
+  hayImagen?: boolean;
+  satelite?: boolean;
+  setSatelite?: (v: boolean) => void;
+  /** Opacidad del satélite, de 10 a 100. */
+  opacidadSat?: number;
+  setOpacidadSat?: (v: number) => void;
   /** Cuántos espacios hay elegidos juntos (Shift). */
   cuantosEspacios?: number;
   espaciosElegidos?: string[];
@@ -273,6 +280,34 @@ export function CroquisPanel(p: Props) {
           <input type="checkbox" checked={p.conIman} onChange={(e) => p.setConIman(e.target.checked)} className="h-4 w-4" />
           Imán (esquinas, muros, cuadrícula y predio)
         </label>
+        {p.setSatelite && (
+          <div className="py-1">
+            <label className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={!!p.satelite && !!p.hayImagen} disabled={!p.hayImagen} onChange={(e) => p.setSatelite?.(e.target.checked)} className="h-4 w-4" />
+              Satélite de fondo
+            </label>
+            {!p.hayImagen ? (
+              <p className="ml-6 text-[12px] text-pn-sub">Dibuja el perímetro del predio en el mapa para ver la imagen debajo del croquis.</p>
+            ) : (
+              p.satelite && (
+                <label className="ml-6 mt-1 flex items-center gap-2 text-[12px] text-pn-sub">
+                  Intensidad
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={p.opacidadSat ?? 45}
+                    onChange={(e) => p.setOpacidadSat?.(Number(e.target.value))}
+                    aria-label="Intensidad de la imagen satelital"
+                    className="flex-1"
+                  />
+                  <span className="w-9 text-right tabular-nums">{p.opacidadSat ?? 45}%</span>
+                </label>
+              )
+            )}
+          </div>
+        )}
         <details className="mt-2">
           <summary className="cursor-pointer text-[13px] text-pn-texto">Amarre al predio</summary>
           <p className="my-2 text-[12px] text-pn-sub">Mueve o gira el croquis para que coincida con el perímetro del predio dibujado en el mapa (línea punteada).</p>
@@ -395,9 +430,17 @@ function Propiedades(p: Props) {
         <label className="block">
           <span className={etiqueta}>Tipo</span>
           <select value={e.tipo} onChange={(ev) => aplicarNivel((n) => cambiarEspacio(n, e.id, { tipo: ev.target.value as TipoEspacio }))} className={campo}>
-            {TIPOS_ESPACIO.map((t) => (
-              <option key={t} value={t}>{TIPO_ESPACIO_ETIQUETA[t]}</option>
-            ))}
+            <optgroup label="Interior">
+              {TIPOS_INTERIOR.map((t) => (
+                <option key={t} value={t}>{TIPO_ESPACIO_ETIQUETA[t]}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Exterior (dentro del predio)">
+              {TIPOS_EXTERIOR.map((t) => (
+                <option key={t} value={t}>{TIPO_ESPACIO_ETIQUETA[t]}</option>
+              ))}
+            </optgroup>
+            <option value="otro">{TIPO_ESPACIO_ETIQUETA.otro}</option>
           </select>
         </label>
         <p className="mt-2 text-[13px] text-pn-texto">Superficie: ≈ {fmt(superficie(poligonoEspacio(nivel, e)))} m²</p>

@@ -4,7 +4,7 @@ import {
   borrarEspacio, borrarMuro, cambiarAbertura, cambiarClaseMuro, claseMuro, cambiarClaseAbertura, cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro,
   claseAbertura, deslizarAbertura, detectarCaras, dentro, escaleraAMundo, escaleraInicial, fijarLargo, giroConPaso, iman,
   largoMuro, manijaGiro, moverMuro, moverVertice, muroCercano, nivelVacio, normalizarGiro, poligonoEspacio,
-  posicionAbertura, puntoInterior, replicarNivel, seSaleDelPredio, superficie, trazoEscalera,
+  posicionAbertura, puntoInterior, replicarNivel, seSaleDelPredio, superficie, superficiePorTipo, esExterior, TIPOS_ESPACIO, trazoEscalera,
   type Abertura, type Croquis, type Escalera, type Nivel, type P,
 } from "./croquis";
 
@@ -168,6 +168,27 @@ describe("croquis: puertas y ventanas", () => {
     expect(n.aberturas[0].ancho).toBeCloseTo(largoMuro(n, muro), 6);
     n = cambiarClaseAbertura(n, b.id, "ventana");
     expect(claseAbertura(n.aberturas[0])).toBe("ventana");
+  });
+});
+
+describe("croquis: espacios exteriores", () => {
+  it("los tipos exteriores existen y se distinguen de los interiores", () => {
+    for (const t of ["acceso_vehicular", "acceso_peatonal", "explanada", "jardin", "maniobras", "punto_reunion"] as const) {
+      expect(TIPOS_ESPACIO).toContain(t);
+      expect(esExterior(t)).toBe(true);
+    }
+    expect(esExterior("oficina")).toBe(false);
+    expect(esExterior("otro")).toBe(false);
+  });
+
+  it("suma la superficie por tipo", () => {
+    const c = cuarto();
+    const n = cambiarEspacio(c, c.espacios[0].id, { tipo: "jardin" });
+    const r = superficiePorTipo([n, n]);
+    expect(r).toHaveLength(1);
+    expect(r[0].tipo).toBe("jardin");
+    expect(r[0].cuantos).toBe(2);
+    expect(r[0].m2).toBeCloseTo(2 * superficie(poligonoEspacio(n, n.espacios[0])));
   });
 });
 

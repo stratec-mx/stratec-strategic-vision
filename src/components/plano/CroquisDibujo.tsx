@@ -5,19 +5,14 @@ import { memo } from "react";
 import {
   claseAbertura, conoLocal, dist, escaleraAMundo, largoMuro, manijaGiro, medidasEscalera, polar, poligonoEspacio,
   posicionAbertura, puntoInterior, superficie, trazoEscalera,
-  type Abertura, type Escalera, type Nivel, type P, type SimboloCroquis, type TipoEspacio,
-  sectorLocal,
+  type Abertura, type Escalera, type Nivel, type P, type SimboloCroquis,
+  sectorLocal, CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO,
 } from "@/lib/plano/croquis";
 import { alcanceVisible, bandasCamara, opticaCamara, type ModoVision } from "@/lib/plano/camaraOptica";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS } from "@/lib/plano/simbolos";
 
 export type Seleccion = { k: "muro" | "vertice" | "abertura" | "espacio" | "escalera" | "simbolo" | "ruta"; id: string } | null;
 
-const RELLENO: Record<TipoEspacio, string> = {
-  oficina: "#E8EEF6", departamento: "#EEF2E6", estacionamiento: "#ECECEC", cajon_estacionamiento: "#E3E5E8", lobby: "#F6F0E4",
-  bodega: "#F1ECE6", sanitarios: "#E6F1F3", cuarto_maquinas: "#F3E8E8", area_publico: "#F4EEDD", pasillo: "#F2F2F0",
-  circulacion: "#F2F2F0", cocina: "#F5EDE6", otro: "#F4F5F7",
-};
 
 const AZUL = "#1D4ED8";
 const TINTA = "#172333";
@@ -298,15 +293,22 @@ interface Props {
   espaciosSel?: string[];
   /** Día: bandas completas; noche: recortadas al infrarrojo. */
   vision?: ModoVision;
+  /** Hay imagen satelital debajo: los rellenos se vuelven translúcidos para verla. */
+  translucido?: boolean;
 }
 
-export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, espaciosSel, esc, predio, mostrarVertices, vision = "dia" }: Props) {
+export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, espaciosSel, esc, predio, mostrarVertices, vision = "dia", translucido = false }: Props) {
   const es = (k: NonNullable<Seleccion>["k"], id: string) => seleccion?.k === k && seleccion.id === id;
   const fs = 12 * esc;
   const vs = new Map(nivel.vertices.map((v) => [v.id, v]));
   const escaleraSel = seleccion?.k === "escalera" ? nivel.escaleras.find((s) => s.id === seleccion.id) : undefined;
   return (
     <g>
+      <defs>
+        <pattern id="franjas-vehiculares" width={1.2} height={1.2} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width={0.35} height={1.2} fill="#FFFFFF" fillOpacity={0.55} />
+        </pattern>
+      </defs>
       {predio && predio.length >= 3 && (
         <polygon points={predio.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#7B7F42" strokeWidth={Math.max(0.03, 1.5 * esc)} strokeDasharray={`${8 * esc} ${5 * esc}`} pointerEvents="none" />
       )}
@@ -316,9 +318,20 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
         if (pts.length < 3) return null;
         const c = puntoInterior(pts);
         const sel = es("espacio", e.id) || !!espaciosSel?.includes(e.id);
+        const puntos = pts.map((p) => `${p.x},${p.y}`).join(" ");
         return (
           <g key={e.id}>
-            <polygon data-k="espacio" data-id={e.id} style={{ cursor: "move" }} points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "#DBE7FB" : e.pendiente ? "#FFF4D6" : RELLENO[e.tipo] ?? RELLENO.otro} stroke="none" />
+            <polygon
+              data-k="espacio"
+              data-id={e.id}
+              style={{ cursor: "move" }}
+              points={puntos}
+              fill={sel ? "#DBE7FB" : e.pendiente ? "#FFF4D6" : RELLENO_ESPACIO[e.tipo] ?? RELLENO_ESPACIO.otro}
+              fillOpacity={translucido ? (sel ? 0.7 : 0.5) : 1}
+              stroke={e.tipo === "punto_reunion" ? COLOR_PUNTO_REUNION : "none"}
+              strokeWidth={Math.max(0.05, 3 * esc)}
+            />
+            {CON_FRANJAS.has(e.tipo) && !sel && <polygon points={puntos} fill="url(#franjas-vehiculares)" pointerEvents="none" />}
             <text x={c.x} y={c.y} textAnchor="middle" fontSize={fs} fill={TINTA} pointerEvents="none" fontWeight={600}>
               {e.nombre}
             </text>

@@ -5,7 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import urlWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { cono, lados, sectorAnular, type LngLat } from "./geo";
 import { alcanceVisible, bandasCamara, NIVELES_DORI, opticaCamara, type ModoVision } from "./camaraOptica";
-import { claseAbertura, conoLocal, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, sectorLocal, superficie, type Nivel, type P } from "./croquis";
+import { CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO, claseAbertura, conoLocal, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, sectorLocal, superficie, type Nivel, type P } from "./croquis";
 import type { ElementoMapa, Inmueble } from "./inmuebles";
 import { COLOR_RUTA, defSimbolo } from "./simbolos";
 
@@ -131,12 +131,19 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
   // Tamaños pensados para verse en media hoja carta (la imagen mide 1600 px de lado).
   const fs = 30;
   const vs = new Map(n.vertices.map((v) => [v.id, v]));
-  const partes: string[] = [`<rect width="${ancho}" height="${alto}" fill="#FFFFFF"/>`];
+  const fr = (1.2 * k).toFixed(1);
+  const partes: string[] = [
+    `<defs><pattern id="franjas-vehiculares" width="${fr}" height="${fr}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(0.35 * k).toFixed(1)}" height="${fr}" fill="#FFFFFF" fill-opacity="0.55"/></pattern></defs>`,
+    `<rect width="${ancho}" height="${alto}" fill="#FFFFFF"/>`,
+  ];
   for (const e of n.espacios) {
     const pts = poligonoEspacio(n, e);
     if (pts.length < 3) continue;
     const c = puntoInterior(pts);
-    partes.push(`<polygon points="${pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")}" fill="#F4F1EA"/>`);
+    const puntos = pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ");
+    const borde = e.tipo === "punto_reunion" ? ` stroke="${COLOR_PUNTO_REUNION}" stroke-width="6"` : "";
+    partes.push(`<polygon points="${puntos}" fill="${RELLENO_ESPACIO[e.tipo] ?? RELLENO_ESPACIO.otro}"${borde}/>`);
+    if (CON_FRANJAS.has(e.tipo)) partes.push(`<polygon points="${puntos}" fill="url(#franjas-vehiculares)"/>`);
     partes.push(`<text x="${X(c.x)}" y="${Y(c.y)}" font-family="Arial" font-size="${fs}" font-weight="bold" fill="#172333" text-anchor="middle">${esc(e.nombre)}</text>`);
     partes.push(`<text x="${X(c.x)}" y="${(Number(Y(c.y)) + fs * 1.2).toFixed(1)}" font-family="Arial" font-size="${fs * 0.85}" fill="#5E646E" text-anchor="middle">≈ ${superficie(pts).toFixed(1)} m²</text>`);
   }

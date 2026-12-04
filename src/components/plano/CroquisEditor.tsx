@@ -18,6 +18,8 @@ import { CroquisPanel } from "./CroquisPanel";
 import { usePreferencia } from "@/hooks/usePreferencia";
 import { useBarraDesplazable } from "@/hooks/useBarraDesplazable";
 import { BotonPanel } from "./BotonesPanel";
+import { ATRIBUCION_ESRI, teselasLocales } from "@/lib/plano/satelite";
+import type { LngLat } from "@/lib/plano/geo";
 
 export type HerramientaCroquis = "seleccionar" | "muro" | "divisoria" | "puerta" | "ventana" | "barandal" | "escalera" | "ruta" | `simbolo:${TipoSimbolo}`;
 
@@ -72,13 +74,15 @@ interface PropsEditor {
   croquis: Croquis;
   onChange: (c: Croquis) => void;
   predio?: P[];
+  /** Esquina noroeste del predio (origen del marco del croquis), para poner el satélite debajo. */
+  origenGeo?: LngLat;
   /** Crear un elemento propio del catálogo. */
   crearPersonal?: (p: Omit<SimboloPersonal, "id">) => void;
   /** Marcar un hallazgo ligado a un elemento del croquis. */
   onHallazgo?: (simboloId: string) => void;
 }
 
-export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHallazgo }: PropsEditor) {
+export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPersonal, onHallazgo }: PropsEditor) {
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
   const barra = useBarraDesplazable<HTMLDivElement>();
@@ -101,6 +105,8 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   const [angulos, setAngulos] = useState(true);
   const [conIman, setConIman] = useState(true);
   const [vision, setVision] = useState<ModoVision>("dia");
+  const [satelite, setSatelite] = usePreferencia("croquis.satelite", true);
+  const [opacidadSat, setOpacidadSat] = usePreferencia("croquis.sateliteOpacidad", 45);
   const [cadena, setCadena] = useState<P | null>(null);
   const [cursor, setCursor] = useState<ResultadoIman | null>(null);
   const [ruta, setRuta] = useState<P[]>([]);
@@ -122,6 +128,14 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
   const alto = vista.w * (tam.alto / Math.max(1, tam.ancho));
 
   const predioNivel = useMemo(() => (predio && nivel ? predio.map((p) => predioACroquis(p, nivel.amarre)) : undefined), [predio, nivel]);
+  // Teselas satelitales en el marco del predio; se giran y mueven con el amarre del nivel.
+  const teselas = useMemo(() => {
+    if (!origenGeo || !predio || predio.length < 3) return [];
+    const xs = predio.map((p) => p.x);
+    const ys = predio.map((p) => p.y);
+    return teselasLocales(origenGeo, { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) });
+  }, [origenGeo, predio]);
+  const verSatelite = satelite && teselas.length > 0;
   const nombresNivel = useMemo(() => Object.fromEntries(c.niveles.map((n) => [n.id, n.nombre])), [c.niveles]);
 
   // ── Cambios ──
@@ -785,7 +799,15 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             </defs>
             <rect x={vista.x} y={vista.y} width={vista.w} height={alto} fill={esc < 0.08 ? "url(#rejilla-5m)" : "#FFFFFF"} />
 
-            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} espaciosSel={variosEspacios} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} />
+            {verSatelite && (
+              <g transform={`rotate(${-nivel.amarre.giro}) translate(${-nivel.amarre.x} ${-nivel.amarre.y})`} opacity={opacidadSat / 100} pointerEvents="none" data-k="satelite">
+                {teselas.map((t) => (
+                  <image key={t.url} href={t.url} x={t.x} y={t.y} width={t.w + 0.05} height={t.h + 0.05} preserveAspectRatio="none" />
+                ))}
+              </g>
+            )}
+
+            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} espaciosSel={variosEspacios} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} translucido={verSatelite} />
 
             {/* Tramo en curso */}
             {previo && (
@@ -817,6 +839,9 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             {cadena && <circle cx={cadena.x} cy={cadena.y} r={5 * esc} fill="#1D4ED8" pointerEvents="none" />}
             {ultimaRuta && <circle cx={ultimaRuta.x} cy={ultimaRuta.y} r={5 * esc} fill="#1B7F3B" pointerEvents="none" />}
           </svg>
+          {verSatelite && (
+            <span className="pointer-events-none absolute bottom-1 left-1 max-w-[70%] truncate rounded bg-white/80 px-1.5 text-[10px] text-pn-sub">Imagen: {ATRIBUCION_ESRI.replace("Source: ", "")}</span>
+          )}
 
           {/* Controles sobre el lienzo */}
           <div className="absolute right-2 top-2 flex flex-col gap-1">
@@ -912,6 +937,11 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
           giroLibre={giroLibre}
           setGiroLibre={setGiroLibre}
           predio={predioNivel}
+          hayImagen={teselas.length > 0}
+          satelite={satelite}
+          setSatelite={setSatelite}
+          opacidadSat={opacidadSat}
+          setOpacidadSat={setOpacidadSat}
         />
         </div>
       </aside>

@@ -57,9 +57,15 @@ function colindanciasPorOrientacion(anterior: Inmueble, nuevo: LngLat[]): Inmueb
 
 /** Contorno del predio en metros, con el origen en la esquina noroeste (el marco del croquis). */
 function predioLocal(inm: Inmueble): P[] | undefined {
-  if (inm.perimetro.length < 3) return undefined;
-  const origen: LngLat = [Math.min(...inm.perimetro.map((v) => v.lng)), Math.max(...inm.perimetro.map((v) => v.lat))];
+  const origen = origenPredio(inm);
+  if (!origen) return undefined;
   return inm.perimetro.map((v) => aLocal(origen, [v.lng, v.lat]));
+}
+
+/** Esquina noroeste del predio: el origen del marco del croquis. */
+function origenPredio(inm: Inmueble): LngLat | undefined {
+  if (inm.perimetro.length < 3) return undefined;
+  return [Math.min(...inm.perimetro.map((v) => v.lng)), Math.max(...inm.perimetro.map((v) => v.lat))];
 }
 
 const leerSesion = (k: string): string | null => {
@@ -868,6 +874,7 @@ export default function Inmuebles() {
           croquis={sel.croquis}
           onChange={cambiarCroquis}
           predio={predio}
+          origenGeo={origenPredio(sel)}
           crearPersonal={crearPersonal}
           onHallazgo={(simboloId) => {
             const id = nuevoId("h");

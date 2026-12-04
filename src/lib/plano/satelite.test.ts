@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATRIBUCION_ESRI, capasDeImagen, capasSinLlave } from "./satelite";
+import { ATRIBUCION_ESRI, capasDeImagen, capasSinLlave, teselasLocales } from "./satelite";
 
 describe("satélite de Esri", () => {
   it("toma solo las capas de imagen y les pone la atribución obligatoria", () => {
@@ -29,5 +29,24 @@ describe("satélite de Esri", () => {
     expect(imagen.tiles[0]).toContain("World_Imagery/MapServer/tile/{z}/{y}/{x}");
     expect(imagen.attribution).toBe(ATRIBUCION_ESRI);
     expect(imagen.maxzoom).toBe(19);
+  });
+
+  it("teselas bajo el croquis: cubren la caja con margen, sin huecos y en el nivel 19", () => {
+    const origen: [number, number] = [-99.2342, 18.9186];
+    const t = teselasLocales(origen, { minX: 0, minY: 0, maxX: 40, maxY: 25 });
+    expect(t.length).toBeGreaterThan(0);
+    expect(t.length).toBeLessThanOrEqual(64);
+    expect(t.every((x) => x.url.includes("/World_Imagery/MapServer/tile/19/"))).toBe(true);
+    expect(Math.min(...t.map((x) => x.x))).toBeLessThanOrEqual(-30);
+    expect(Math.min(...t.map((x) => x.y))).toBeLessThanOrEqual(-30);
+    expect(Math.max(...t.map((x) => x.x + x.w))).toBeGreaterThanOrEqual(70);
+    expect(Math.max(...t.map((x) => x.y + x.h))).toBeGreaterThanOrEqual(55);
+    expect(t.every((x) => x.w > 60 && x.w < 90 && x.h > 60 && x.h < 90)).toBe(true);
+  });
+
+  it("un predio enorme baja de nivel para no pedir demasiadas teselas", () => {
+    const t = teselasLocales([-99.2342, 18.9186], { minX: 0, minY: 0, maxX: 2000, maxY: 2000 });
+    expect(t.length).toBeLessThanOrEqual(64);
+    expect(t[0].url).not.toContain("/tile/19/");
   });
 });
