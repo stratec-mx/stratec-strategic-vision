@@ -30,7 +30,8 @@ interface Vista {
 }
 
 type Arrastre =
-  | { k: "pan"; cx: number; cy: number; vista: Vista; movio: boolean }
+  /** Desplazar la vista. Si empezó sobre un muro o un espacio, un toque sin arrastre lo elige. */
+  | { k: "pan"; cx: number; cy: number; vista: Vista; movio: boolean; elegir?: { k: "muro" | "espacio"; id: string } }
   | { k: "vertice"; id: string; movio: boolean }
   /** Muro: se mueve de lado a lado con sus puertas y ventanas y con los símbolos pegados a él (a menos de 60 cm). */
   | { k: "muro"; id: string; inicio: P; orig: Record<string, P>; normal: P; simbolos: Record<string, P>; movio: boolean }
@@ -50,10 +51,10 @@ type Arrastre =
    * Muro o esquina tocados con otra herramienta: si se arrastra, se mueve (y queda elegido); si
    * se mantiene presionado, solo se elige; si solo se toca, la herramienta hace lo suyo.
    */
-  | { k: "tocado"; obj: "vertice" | "muro"; id: string; cx: number; cy: number; inicio: P; movio: boolean; mantenido: boolean };
+  | { k: "tocado"; obj: "vertice" | "muro"; id: string; cx: number; cy: number; inicio: P; movio: boolean; mantenido: boolean; vista: Vista };
 
 const AYUDA: Record<string, string> = {
-  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastra esquinas, muros o espacios completos para moverlos; con Shift eliges varios espacios y los arrastras juntos. Arrastra el fondo para desplazarte.",
+  seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastrar con un clic desplaza la vista. Para mover un muro o un espacio completo, dale doble clic (o mantenlo presionado) y arrástralo; con Shift eliges varios espacios y los mueves juntos.",
   muro: "Toca para empezar y otra vez en cada esquina. Puedes escribir el largo y pulsar Enter. Al tocar una esquina existente el tramo termina. Doble toque o Esc para terminar.",
   divisoria: "Delimita pasillos, zonas o cajones de estacionamiento donde no hay muro. Se traza igual que un muro: toca en cada esquina. Divide los espacios, pero no lleva puertas ni ventanas.",
   puerta: "Elige el tipo de puerta junto al botón y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
@@ -68,7 +69,9 @@ const dibujaTramos = (h: HerramientaCroquis) => h === "muro" || h === "divisoria
 const ESPERA_ARRASTRE = 6; // píxeles
 const ESPERA_MANTENER = 450; // ms: mantener presionado un muro o esquina lo elige sin cambiar de herramienta
 /** Con cualquier herramienta, arrastrar un muro o una esquina lo mueve y mantenerlo presionado lo elige. */
-const AYUDA_COMUN = " Con cualquier herramienta: arrastra un muro, esquina, puerta o símbolo para moverlo; mantenlo presionado para elegirlo y Supr lo borra.";
+const AYUDA_COMUN = " Con cualquier herramienta: arrastra una esquina, puerta o símbolo para moverlo; un muro se mueve después de mantenerlo presionado. Supr borra lo elegido.";
+/** Dos toques sobre el mismo muro o espacio en menos de este tiempo son un doble clic. */
+const DOBLE_TOQUE = 400; // ms
 
 interface PropsEditor {
   croquis: Croquis;
@@ -97,10 +100,14 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
   const [seleccion, setSeleccionUno] = useState<Seleccion>(null);
   /** Espacios elegidos juntos con Shift (incluye el de `seleccion` si es un espacio). */
   const [variosEspacios, setVariosEspacios] = useState<string[]>([]);
+  /** Muros o espacios activados con doble clic: solo estos se arrastran; lo demás desplaza la vista. */
+  const [movibles, setMovibles] = useState<string[]>([]);
   const setSeleccion = useCallback((s: Seleccion) => {
     setSeleccionUno(s);
     setVariosEspacios(s?.k === "espacio" ? [s.id] : []);
+    setMovibles([]);
   }, []);
+  const ultimoToque = useRef<{ t: number; id: string } | null>(null);
   const [grosor, setGrosor] = useState(GROSOR_INICIAL);
   const [angulos, setAngulos] = useState(true);
   const [conIman, setConIman] = useState(true);
@@ -420,6 +427,55 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     return { k: "muro", id, inicio: raw, orig: { [a.id]: { x: a.x, y: a.y }, [b.id]: { x: b.x, y: b.y } }, normal: { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, simbolos: pegados, movio: false };
   };
 
+  /** Arrastre de uno o varios espacios completos, con lo que tienen adentro. */
+  const arrastreEspacios = (grupo: string[], raw: P, e: ReactPointerEvent<SVGSVGElement>, tocado: string): Arrastre | null => {
+    if (!nivel) return null;
+    const vertices: Record<string, P> = {};
+    const polis = grupo.map((g) => nivel.espacios.find((x) => x.id === g)).filter((x): x is NonNullable<typeof x> => !!x).map((x) => {
+      for (const vid of x.vertices) {
+        const v = nivel.vertices.find((w) => w.id === vid);
+        if (v) vertices[vid] = { x: v.x, y: v.y };
+      }
+      return poligonoEspacio(nivel, x);
+    });
+    const adentro = (p: P) => polis.some((pol) => dentro(p, pol));
+    const simbolos = Object.fromEntries(nivel.simbolos.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
+    const escaleras = Object.fromEntries(nivel.escaleras.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
+    return { k: "espacios", inicio: raw, vertices, simbolos, escaleras, cx: e.clientX, cy: e.clientY, movio: false, tocado, shift: e.shiftKey };
+  };
+
+  /** Deja listo para moverse un muro o un grupo de espacios (y lo elige). */
+  const activar = (k: "muro" | "espacio", id: string) => {
+    if (k === "muro") {
+      setSeleccion({ k: "muro", id });
+      setMovibles([id]);
+      setAviso(nivel?.muros.find((m) => m.id === id)?.barandal ? "Barandal listo: arrástralo para moverlo." : "Muro listo: arrástralo para moverlo.");
+      return [id];
+    }
+    const grupo = variosEspacios.length > 1 && variosEspacios.includes(id) ? variosEspacios : [id];
+    if (grupo.length === 1) setSeleccion({ k: "espacio", id });
+    setMovibles(grupo);
+    setAviso(grupo.length > 1 ? `${grupo.length} espacios listos: arrástralos para moverlos.` : "Espacio listo: arrástralo para moverlo completo.");
+    return grupo;
+  };
+
+  /**
+   * Un clic sobre un muro o espacio que no está listo: si se arrastra, desplaza la vista; si solo
+   * se toca, lo elige; si se mantiene presionado, queda listo y ya se puede arrastrar.
+   */
+  const esperarParaMover = (k: "muro" | "espacio", id: string, raw: P, e: ReactPointerEvent<SVGSVGElement>) => {
+    const t: Arrastre = { k: "pan", cx: e.clientX, cy: e.clientY, vista: vistaRef.current, movio: false, elegir: { k, id } };
+    arrastre.current = t;
+    soltarMantener();
+    mantener.current = setTimeout(() => {
+      if (arrastre.current !== t || t.movio) return;
+      const grupo = activar(k, id);
+      arrastre.current = k === "muro" ? arrastreDe("muro", id, raw) : arrastreEspacios(grupo, raw, e, id);
+      if (k === "muro") setMovibles([id]);
+      navigator.vibrate?.(15);
+    }, ESPERA_MANTENER);
+  };
+
   const alBajar = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (!nivel) return;
     try {
@@ -468,13 +524,14 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     if (herramienta !== "seleccionar") {
       // Sin un trazo a medias, un muro o una esquina se pueden mover o elegir sin cambiar de herramienta.
       if ((k === "vertice" || k === "muro") && !cadena && ruta.length === 0) {
-        const t: Arrastre = { k: "tocado", obj: k, id, cx: e.clientX, cy: e.clientY, inicio: raw, movio: false, mantenido: false };
+        const t: Arrastre = { k: "tocado", obj: k, id, cx: e.clientX, cy: e.clientY, inicio: raw, movio: false, mantenido: false, vista: vistaRef.current };
         arrastre.current = t;
         soltarMantener();
         mantener.current = setTimeout(() => {
           if (arrastre.current !== t || t.movio) return;
           t.mantenido = true;
-          setSeleccion({ k: k, id });
+          if (k === "muro") activar("muro", id);
+          else setSeleccion({ k: k, id });
           navigator.vibrate?.(15);
         }, ESPERA_MANTENER);
         return;
@@ -482,34 +539,39 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
       arrastre.current = { k: "colocar", cx: e.clientX, cy: e.clientY, movio: false, vista: vistaRef.current };
       return;
     }
-    if (k === "vertice" || k === "muro") {
-      arrastre.current = arrastreDe(k, id, raw);
+    // Doble clic (o doble toque) sobre el mismo muro o espacio: queda listo para moverse.
+    const ahora = performance.now();
+    const doble = (k === "muro" || k === "espacio") && !e.shiftKey && ultimoToque.current?.id === id && ahora - ultimoToque.current.t < DOBLE_TOQUE;
+    ultimoToque.current = k === "muro" || k === "espacio" ? { t: ahora, id } : null;
+
+    if (k === "vertice") {
+      arrastre.current = arrastreDe("vertice", id, raw);
+    } else if (k === "muro" && nivel.muros.some((m) => m.id === id)) {
+      if (movibles.includes(id) || doble) {
+        arrastre.current = arrastreDe("muro", id, raw);
+        if (doble) activar("muro", id);
+        else setMovibles([id]);
+        if (doble) ultimoToque.current = null;
+      } else {
+        esperarParaMover("muro", id, raw, e);
+      }
     } else if (k === "espacio" && nivel.espacios.some((x) => x.id === id)) {
-      // Shift: agrega o quita el espacio del grupo. Arrastrar mueve todo el grupo.
-      let grupo: string[];
       if (e.shiftKey) {
-        grupo = variosEspacios.includes(id) ? variosEspacios.filter((x) => x !== id) : [...variosEspacios, id];
+        // Shift: agrega o quita el espacio del grupo; el grupo queda listo para moverse junto.
+        const grupo = variosEspacios.includes(id) ? variosEspacios.filter((x) => x !== id) : [...variosEspacios, id];
         const primero = grupo.includes(seleccion?.id ?? "") ? seleccion!.id : grupo[grupo.length - 1];
         setSeleccionUno(primero ? { k: "espacio", id: primero } : null);
         setVariosEspacios(grupo);
-      } else if (variosEspacios.includes(id)) {
-        grupo = variosEspacios;
+        setMovibles(grupo);
+        arrastre.current = arrastreEspacios(grupo, raw, e, id);
+      } else if (movibles.includes(id)) {
+        arrastre.current = arrastreEspacios(movibles.filter((x) => nivel.espacios.some((y) => y.id === x)), raw, e, id);
+      } else if (doble) {
+        arrastre.current = arrastreEspacios(activar("espacio", id), raw, e, id);
+        ultimoToque.current = null;
       } else {
-        grupo = [id];
-        setSeleccion({ k: "espacio", id });
+        esperarParaMover("espacio", id, raw, e);
       }
-      const vertices: Record<string, P> = {};
-      const polis = grupo.map((g) => nivel.espacios.find((x) => x.id === g)).filter((x): x is NonNullable<typeof x> => !!x).map((x) => {
-        for (const vid of x.vertices) {
-          const v = nivel.vertices.find((w) => w.id === vid);
-          if (v) vertices[vid] = { x: v.x, y: v.y };
-        }
-        return poligonoEspacio(nivel, x);
-      });
-      const adentro = (p: P) => polis.some((pol) => dentro(p, pol));
-      const simbolos = Object.fromEntries(nivel.simbolos.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
-      const escaleras = Object.fromEntries(nivel.escaleras.filter(adentro).map((x) => [x.id, { x: x.x, y: x.y }]));
-      arrastre.current = { k: "espacios", inicio: raw, vertices, simbolos, escaleras, cx: e.clientX, cy: e.clientY, movio: false, tocado: id, shift: e.shiftKey };
     } else if (k === "ruta") {
       setSeleccion({ k, id });
       arrastre.current = { k: "pan", cx: e.clientX, cy: e.clientY, vista: vistaRef.current, movio: false };
@@ -541,7 +603,12 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     if (ar?.k === "tocado") {
       if (Math.hypot(e.clientX - ar.cx, e.clientY - ar.cy) < ESPERA_ARRASTRE) return;
       soltarMantener();
-      const nuevo = arrastreDe(ar.obj, ar.id, ar.inicio);
+      // Un muro que no está listo (doble clic o mantener presionado) no se arrastra: se desplaza la vista.
+      const nuevo: Arrastre | null =
+        ar.obj === "muro" && !ar.mantenido && !movibles.includes(ar.id)
+          ? { k: "pan", cx: ar.cx, cy: ar.cy, vista: ar.vista, movio: false }
+          : arrastreDe(ar.obj, ar.id, ar.inicio);
+      if (nuevo?.k === "muro") setMovibles([ar.id]);
       arrastre.current = nuevo;
       ar = nuevo;
     }
@@ -558,6 +625,7 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
         if (dibujaTramos(herramienta)) setCursor(ajustar(raw, cadena));
         return;
       }
+      if (!ar.movio) soltarMantener();
       ar.movio = true;
       const e0 = ar.vista.w / svgRef.current!.getBoundingClientRect().width;
       setVista({ ...ar.vista, x: ar.vista.x - dx * e0, y: ar.vista.y - dy * e0 });
@@ -669,8 +737,13 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
       return;
     }
     if (ar.k === "colocar" && !ar.movio) colocar(aMundo(e.clientX, e.clientY));
+    if (ar.k === "pan" && !ar.movio && ar.elegir) {
+      const el = ar.elegir;
+      // Un toque sobre un espacio del grupo deja solo ese espacio elegido.
+      if (!(el.k === "espacio" && seleccion?.k === "espacio" && seleccion.id === el.id && variosEspacios.length <= 1)) setSeleccion(el);
+    }
     if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio && ar.coloca) colocar(aMundo(e.clientX, e.clientY));
-    if (ar.k === "espacios" && !ar.movio && !ar.shift && variosEspacios.length > 1) setSeleccion({ k: "espacio", id: ar.tocado });
+    if (ar.k === "espacios" && !ar.movio && !ar.shift && variosEspacios.length > 1 && !movibles.includes(ar.tocado)) setSeleccion({ k: "espacio", id: ar.tocado });
     if ((ar.k === "vertice" || ar.k === "muro" || ar.k === "espacios") && ar.movio) aplicarNivel(asentar, { fusionar: true });
   };
 
@@ -807,7 +880,7 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
               </g>
             )}
 
-            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} espaciosSel={variosEspacios} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} translucido={verSatelite} />
+            <CroquisDibujo nivel={nivel} nombresNivel={nombresNivel} seleccion={seleccion} espaciosSel={variosEspacios} esc={esc} predio={predioNivel} mostrarVertices={herramienta === "seleccionar" || (!cadena && ruta.length === 0)} vision={vision} translucido={verSatelite} movibles={movibles} />
 
             {/* Tramo en curso */}
             {previo && (

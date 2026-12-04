@@ -180,7 +180,11 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     map.on("zoom", alZoom);
     alZoom();
 
-    // Arrastrar un lado del predio (sin entrar a "Mover vértices"): se mueven sus dos esquinas.
+    // Mover un lado del predio (sin entrar a "Mover vértices"): doble clic sobre la línea y arrastrar;
+    // se mueven sus dos esquinas. Un clic y arrastre normal desplaza el mapa.
+    let ladoListo = -1;
+    let listoDe = "";
+    let ultimoLado: { lado: number; t: number } | null = null;
     const empezarLado = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
       const s = cb.current.sel;
       const h = cb.current.herramienta;
@@ -205,6 +209,29 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
         }
       });
       if (lado < 0 || mejor > 14) return;
+      const ahora = performance.now();
+      const doble = ultimoLado?.lado === lado && ahora - ultimoLado.t < 400;
+      ultimoLado = doble ? null : { lado, t: ahora };
+      if (listoDe !== s.id) ladoListo = -1;
+      if (doble) {
+        ladoListo = lado;
+        listoDe = s.id;
+        cb.current.onElegirLado(lado);
+        map.getCanvas().style.cursor = "move";
+      }
+      if (ladoListo !== lado) {
+        // No está listo: el mapa se desplaza; un toque sin arrastre solo elige el lado.
+        ladoListo = -1;
+        const p0 = e.point;
+        const arriba = (ev: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+          map.off("mouseup", arriba);
+          map.off("touchend", arriba);
+          if (Math.hypot(ev.point.x - p0.x, ev.point.y - p0.y) < 4) cb.current.onElegirLado(lado);
+        };
+        map.on("mouseup", arriba);
+        map.on("touchend", arriba);
+        return;
+      }
       e.preventDefault(); // que el mapa no se desplace
       const j = (lado + 1) % per.length;
       const ini = e.lngLat;
@@ -239,18 +266,29 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
         map.off("mouseup", soltar);
         map.off("touchend", soltar);
         lienzo.style.cursor = "";
-        if (!movio) cb.current.onElegirLado(lado);
+        if (!movio && !doble) cb.current.onElegirLado(lado);
       };
       map.on("mousemove", mover);
       map.on("touchmove", mover);
       map.on("mouseup", soltar);
       map.on("touchend", soltar);
     };
+    // Un clic fuera de las líneas del predio desactiva la línea lista para moverse.
+    const fueraDeLado = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+      if (ladoListo >= 0 && map.getLayer("predio-toque") && !map.queryRenderedFeatures(e.point, { layers: ["predio-toque"] }).length) ladoListo = -1;
+    };
+    map.on("mousedown", fueraDeLado);
+    map.on("touchstart", fueraDeLado);
     map.on("mousedown", "predio-toque", empezarLado);
     map.on("touchstart", "predio-toque", empezarLado);
+    // El doble clic sobre una línea del predio la activa; no debe acercar el mapa.
+    map.on("dblclick", "predio-toque", (e) => {
+      const h = cb.current.herramienta;
+      if (h === "navegar" || h === "editar") e.preventDefault();
+    });
     map.on("mouseenter", "predio-toque", () => {
       const h = cb.current.herramienta;
-      if (h === "navegar" || h === "editar") map.getCanvas().style.cursor = "move";
+      if (h === "navegar" || h === "editar") map.getCanvas().style.cursor = ladoListo >= 0 ? "move" : "pointer";
     });
     map.on("mouseleave", "predio-toque", () => {
       map.getCanvas().style.cursor = "";

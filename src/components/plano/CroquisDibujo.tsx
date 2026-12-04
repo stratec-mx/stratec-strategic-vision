@@ -295,11 +295,14 @@ interface Props {
   vision?: ModoVision;
   /** Hay imagen satelital debajo: los rellenos se vuelven translúcidos para verla. */
   translucido?: boolean;
+  /** Muros y espacios listos para moverse (se activan con doble clic o manteniendo presionado). */
+  movibles?: string[];
 }
 
-export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, espaciosSel, esc, predio, mostrarVertices, vision = "dia", translucido = false }: Props) {
+export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, seleccion, espaciosSel, esc, predio, mostrarVertices, vision = "dia", translucido = false, movibles }: Props) {
   const es = (k: NonNullable<Seleccion>["k"], id: string) => seleccion?.k === k && seleccion.id === id;
   const fs = 12 * esc;
+  const cursorDe = (id: string) => ({ cursor: movibles?.includes(id) ? "move" : "pointer" });
   const vs = new Map(nivel.vertices.map((v) => [v.id, v]));
   const escaleraSel = seleccion?.k === "escalera" ? nivel.escaleras.find((s) => s.id === seleccion.id) : undefined;
   return (
@@ -324,13 +327,16 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
             <polygon
               data-k="espacio"
               data-id={e.id}
-              style={{ cursor: "move" }}
+              style={cursorDe(e.id)}
               points={puntos}
               fill={sel ? "#DBE7FB" : e.pendiente ? "#FFF4D6" : RELLENO_ESPACIO[e.tipo] ?? RELLENO_ESPACIO.otro}
               fillOpacity={translucido ? (sel ? 0.7 : 0.5) : 1}
               stroke={e.tipo === "punto_reunion" ? COLOR_PUNTO_REUNION : "none"}
               strokeWidth={Math.max(0.05, 3 * esc)}
             />
+            {movibles?.includes(e.id) && (
+              <polygon points={puntos} fill="none" stroke="#F59E0B" strokeWidth={Math.max(0.03, 2.5 * esc)} strokeDasharray={`${6 * esc} ${4 * esc}`} pointerEvents="none" />
+            )}
             {CON_FRANJAS.has(e.tipo) && !sel && <polygon points={puntos} fill="url(#franjas-vehiculares)" pointerEvents="none" />}
             <text x={c.x} y={c.y} textAnchor="middle" fontSize={fs} fill={TINTA} pointerEvents="none" fontWeight={600}>
               {e.nombre}
@@ -364,7 +370,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
         const sel = es("muro", m.id);
         if (m.barandal) {
           return (
-            <g key={m.id} data-k="muro" data-id={m.id} style={{ cursor: "move" }}>
+            <g key={m.id} data-k="muro" data-id={m.id} style={cursorDe(m.id)}>
               <Baranda p1={a} p2={b} medio={Math.max(m.grosor / 2, 2.5 * esc)} color={sel ? AZUL : TINTA} esc={esc} />
             </g>
           );
@@ -383,7 +389,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
               stroke={sel ? AZUL : "#64748B"}
               strokeWidth={Math.max(0.015, (sel ? 2 : 1.4) * esc)}
               strokeDasharray={`${7 * esc} ${4 * esc}`}
-              style={{ cursor: "move" }}
+              style={cursorDe(m.id)}
             />
           );
         }
@@ -399,7 +405,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
             stroke={sel ? AZUL : TINTA}
             strokeWidth={m.grosor}
             strokeLinecap="square"
-            style={{ cursor: "move" }}
+            style={cursorDe(m.id)}
           />
         );
       })}
@@ -408,7 +414,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
         const a = vs.get(m.a);
         const b = vs.get(m.b);
         if (!a || !b) return null;
-        return <line key={`t${m.id}`} data-k="muro" data-id={m.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={Math.max(m.grosor, 16 * esc)} />;
+        return <line key={`t${m.id}`} data-k="muro" data-id={m.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={Math.max(m.grosor, 16 * esc)} style={cursorDe(m.id)} />;
       })}
 
       {nivel.aberturas.map((ab) => (
