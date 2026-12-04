@@ -1,7 +1,7 @@
 // Panel lateral del croquis: niveles, opciones de dibujo y propiedades de lo seleccionado.
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowUpDown, Copy, FlipHorizontal2, Plus, RotateCw, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ArrowUpDown, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, RotateCw, Trash2 } from "lucide-react";
 import {
   CLASES_ABERTURA, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
   cambiarEscalera, cambiarEspacio, cambiarClaseMuro, cambiarGrosor, claseAbertura, claseMuro, escaleraInicial, fijarLargo, largoMuro,
@@ -23,27 +23,76 @@ const fmt = (m: number, d = 2) => m.toLocaleString("es-MX", { minimumFractionDig
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
 
-/** Campo numérico que se aplica al salir o con Enter (no a cada tecla). */
-function Numero({ valor, onCambio, paso = 0.01, min, sufijo, etiquetaAria }: { valor: number; onCambio: (v: number) => void; paso?: number; min?: number; sufijo?: string; etiquetaAria: string }) {
-  const [texto, setTexto] = useState(String(Math.round(valor * 100) / 100));
-  useEffect(() => setTexto(String(Math.round(valor * 100) / 100)), [valor]);
+/** Cuánto sube o baja cada clic, flecha o paso de la rueda, según la unidad. */
+const SALTO: Record<string, number> = { m: 0.05, cm: 1, "°": 5, "%": 0.5 };
+
+/**
+ * Campo numérico: se aplica al salir o con Enter, y tiene botones ▲ ▼. Con el puntero encima,
+ * la rueda del ratón y las flechas del teclado también suben o bajan (Shift: pasos 10 veces más grandes).
+ */
+function Numero({ valor, onCambio, paso = 0.01, min, max, salto, sufijo, etiquetaAria }: { valor: number; onCambio: (v: number) => void; paso?: number; min?: number; max?: number; salto?: number; sufijo?: string; etiquetaAria: string }) {
+  const redondo = (v: number) => Math.round(v * 100) / 100;
+  const [texto, setTexto] = useState(String(redondo(valor)));
+  useEffect(() => setTexto(String(redondo(valor))), [valor]);
+  const caja = useRef<HTMLDivElement>(null);
   const aplicar = () => {
     const v = Number(texto.replace(",", "."));
     if (Number.isFinite(v) && (min === undefined || v >= min)) onCambio(v);
-    else setTexto(String(Math.round(valor * 100) / 100));
+    else setTexto(String(redondo(valor)));
   };
+  const s = salto ?? SALTO[sufijo ?? ""] ?? 0.1;
+  // La referencia siempre ve el valor y la función más nuevos (la rueda se registra una vez).
+  const ultimo = useRef({ valor, onCambio, s, min, max });
+  ultimo.current = { valor, onCambio, s, min, max };
+  const mover = (veces: number) => {
+    const u = ultimo.current;
+    let v = redondo(Math.round((u.valor + veces * u.s) / u.s) * u.s);
+    if (u.min !== undefined) v = Math.max(u.min, v);
+    if (u.max !== undefined) v = Math.min(u.max, v);
+    if (v !== redondo(u.valor)) u.onCambio(v);
+  };
+  const moverRef = useRef(mover);
+  moverRef.current = mover;
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const rueda = (e: WheelEvent) => {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      moverRef.current((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+    };
+    el.addEventListener("wheel", rueda, { passive: false });
+    return () => el.removeEventListener("wheel", rueda);
+  }, []);
+  const flecha = "flex h-[19px] w-7 items-center justify-center border-pn-borde text-pn-sub hover:bg-pn-calido hover:text-pn-texto active:bg-pn-borde";
   return (
     <div className="flex items-center gap-1.5">
-      <input
-        aria-label={etiquetaAria}
-        inputMode="decimal"
-        step={paso}
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        onBlur={aplicar}
-        onKeyDown={(e) => e.key === "Enter" && aplicar()}
-        className={campo}
-      />
+      <div ref={caja} className="flex min-w-0 flex-1 items-stretch" title="Usa ▲ ▼, la rueda del ratón o las flechas del teclado">
+        <input
+          aria-label={etiquetaAria}
+          inputMode="decimal"
+          step={paso}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={aplicar}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") aplicar();
+            else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              mover((e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1));
+            }
+          }}
+          className={`${campo} min-w-0 rounded-r-none`}
+        />
+        <div className="flex flex-col overflow-hidden rounded-r-md border border-l-0 border-pn-borde bg-white">
+          <button type="button" tabIndex={-1} aria-label={`Subir ${etiquetaAria.toLowerCase()}`} onClick={() => mover(1)} className={`${flecha} border-b`}>
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" tabIndex={-1} aria-label={`Bajar ${etiquetaAria.toLowerCase()}`} onClick={() => mover(-1)} className={flecha}>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
       {sufijo && <span className="text-[13px] text-pn-sub">{sufijo}</span>}
     </div>
   );
