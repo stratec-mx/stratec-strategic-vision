@@ -1,6 +1,6 @@
 import { ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
-import { LogOut, Menu, Search, ShieldAlert, Settings } from "lucide-react";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldAlert, Settings } from "lucide-react";
 import { useAuth, type Role } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import mark from "@/assets/stratec-mark.png";
@@ -10,6 +10,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { haceCuanto } from "@/lib/panelGeneral";
+import { usePreferencia } from "@/hooks/usePreferencia";
 import { MODULOS, esProduccion, migas } from "./panelNav";
 import { BuscadorPanel } from "./BuscadorPanel";
 import { usePanelAvisos, type Contadores } from "./usePanelAvisos";
@@ -27,19 +28,23 @@ const Icono = ({ d, size = 18 }: { d: string; size?: number }) => (
   </svg>
 );
 
-/** Menú lateral azul marino. Se usa fijo en escritorio y dentro del menú desplegable en celular. */
-const MenuLateral = ({ contadores, onNavigate }: { contadores: Contadores; onNavigate?: () => void }) => {
+/**
+ * Menú lateral azul marino. Se usa fijo en escritorio y dentro del menú desplegable en celular.
+ * En escritorio se puede contraer a una franja de iconos (con el nombre como tooltip).
+ */
+const MenuLateral = ({ contadores, onNavigate, compacto = false, alternar }: { contadores: Contadores; onNavigate?: () => void; compacto?: boolean; alternar?: () => void }) => {
   const { can, isAdmin } = useAuth();
+  const oculto = `transition-opacity duration-200 motion-reduce:transition-none ${compacto ? "pointer-events-none opacity-0" : "opacity-100"}`;
   return (
-    <nav aria-label="Navegación principal" className="flex h-full flex-col gap-[22px] bg-pn-navy px-3.5 pb-[18px] pt-[22px]">
-      <Link to="/app" onClick={onNavigate} className="flex flex-col gap-1.5 px-2.5 pt-0.5 hover:no-underline">
+    <nav aria-label="Navegación principal" className={`flex h-full flex-col gap-[22px] overflow-hidden bg-pn-navy pb-[18px] pt-[22px] transition-[padding] duration-300 motion-reduce:transition-none ${compacto ? "px-2.5" : "px-3.5"}`}>
+      <Link to="/app" onClick={onNavigate} title={compacto ? "STRATEC · Inicio" : undefined} className={`flex flex-col gap-1.5 pt-0.5 transition-[padding] duration-300 hover:no-underline motion-reduce:transition-none ${compacto ? "px-1" : "px-2.5"}`}>
         <span className="flex items-center gap-2.5">
-          <img src={mark} alt="" className="h-9 w-9 object-contain" style={{ filter: "brightness(0) invert(1)" }} />
-          <span className="text-[19px] font-light text-white" style={{ letterSpacing: "0.2em" }}>STRATEC</span>
+          <img src={mark} alt="" className="h-9 w-9 shrink-0 object-contain" style={{ filter: "brightness(0) invert(1)" }} />
+          <span className={`whitespace-nowrap text-[19px] font-light text-white ${oculto}`} style={{ letterSpacing: "0.2em" }}>STRATEC</span>
         </span>
-        <span className="text-[10.5px] font-medium text-[#9AA3AF]" style={{ letterSpacing: "0.14em" }}>CONSULTORÍA Y GESTIÓN ESTRATÉGICA</span>
+        <span className={`whitespace-nowrap text-[10.5px] font-medium text-[#9AA3AF] ${oculto}`} style={{ letterSpacing: "0.14em" }}>CONSULTORÍA Y GESTIÓN ESTRATÉGICA</span>
       </Link>
-      <div className="panel-nav -mr-1.5 flex flex-1 flex-col gap-0.5 overflow-y-auto pr-1.5">
+      <div className={`panel-nav flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden ${compacto ? "" : "-mr-1.5 pr-1.5"}`}>
         {MODULOS.filter((m) => (!m.resource || can(m.resource)) && (!m.soloAdmin || isAdmin)).map((m) => {
           const n = m.contador ? contadores[m.contador] : 0;
           return (
@@ -48,24 +53,41 @@ const MenuLateral = ({ contadores, onNavigate }: { contadores: Contadores; onNav
               to={m.to}
               end={m.end}
               onClick={onNavigate}
+              title={compacto ? (n > 0 ? `${m.label} (${n} pendientes)` : m.label) : undefined}
+              aria-label={compacto ? m.label : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-[9px] text-[13.5px] font-medium transition-colors ${
+                `relative flex items-center gap-3 rounded-md px-3 py-[9px] text-[13.5px] font-medium transition-colors ${
                   isActive ? "bg-[rgba(247,247,245,0.12)] text-white" : "text-pn-menu hover:bg-[rgba(247,247,245,0.08)] hover:text-pn-calido"
                 }`
               }
             >
               <Icono d={m.d} />
-              <span className="flex-1">{m.label}</span>
-              {n > 0 && (
-                <span className="tnum rounded-[10px] bg-pn-menu px-[7px] py-px text-[11px] font-semibold text-pn-navy" aria-label={`${n} pendientes`}>{n}</span>
-              )}
+              <span className={`flex-1 whitespace-nowrap ${oculto}`}>{m.label}</span>
+              {n > 0 &&
+                (compacto ? (
+                  <span className="absolute left-[26px] top-[5px] h-2 w-2 rounded-full bg-pn-menu ring-2 ring-pn-navy" aria-hidden />
+                ) : (
+                  <span className="tnum rounded-[10px] bg-pn-menu px-[7px] py-px text-[11px] font-semibold text-pn-navy" aria-label={`${n} pendientes`}>{n}</span>
+                ))}
             </NavLink>
           );
         })}
       </div>
-      <div className="flex flex-col gap-1 border-t border-[rgba(247,247,245,0.12)] px-2.5 pt-3">
-        <span className="text-[11px] text-[#9AA3AF]">Cuernavaca, Morelos</span>
-        <span className="text-[11px] text-[#9AA3AF]">Versión 1.0 · {PRODUCCION ? "Entorno privado" : "Entorno de prueba"}</span>
+      <div className="flex flex-col gap-1 border-t border-[rgba(247,247,245,0.12)] pt-3">
+        {alternar && (
+          <button
+            type="button"
+            onClick={alternar}
+            aria-label={compacto ? "Expandir el menú" : "Contraer el menú"}
+            title={compacto ? "Expandir el menú" : "Contraer el menú (solo iconos)"}
+            className="mb-1 flex items-center gap-3 rounded-md px-3 py-2 text-[12.5px] text-pn-menu transition-colors hover:bg-[rgba(247,247,245,0.08)] hover:text-pn-calido"
+          >
+            {compacto ? <PanelLeftOpen className="h-[18px] w-[18px] shrink-0" /> : <PanelLeftClose className="h-[18px] w-[18px] shrink-0" />}
+            <span className={`whitespace-nowrap ${oculto}`}>Contraer menú</span>
+          </button>
+        )}
+        <span className={`whitespace-nowrap px-2.5 text-[11px] text-[#9AA3AF] ${oculto}`}>Cuernavaca, Morelos</span>
+        <span className={`whitespace-nowrap px-2.5 text-[11px] text-[#9AA3AF] ${oculto}`}>Versión 1.0 · {PRODUCCION ? "Entorno privado" : "Entorno de prueba"}</span>
       </div>
     </nav>
   );
@@ -179,6 +201,7 @@ export const AppShell = ({ children }: { children?: ReactNode }) => {
   const location = useLocation();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [buscar, setBuscar] = useState(false);
+  const [menuCompacto, setMenuCompacto] = usePreferencia("menuCompacto", false);
   const avisos = usePanelAvisos(location.pathname);
 
   // El sistema visual del panel aplica también a menús y ventanas que se abren fuera del contenido.
@@ -224,8 +247,10 @@ export const AppShell = ({ children }: { children?: ReactNode }) => {
 
   return (
     <div className="flex min-h-screen bg-pn-fondo font-sans text-pn-texto">
-      <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 lg:block">
-        <MenuLateral contadores={avisos.contadores} />
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 ease-out motion-reduce:transition-none lg:block ${menuCompacto ? "w-[68px]" : "w-[240px]"}`}
+      >
+        <MenuLateral contadores={avisos.contadores} compacto={menuCompacto} alternar={() => setMenuCompacto((v) => !v)} />
       </aside>
 
       <Sheet open={menuAbierto} onOpenChange={setMenuAbierto}>

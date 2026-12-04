@@ -2,10 +2,12 @@
 // guarda solo en este navegador, con inmuebles ficticios. No escribe en la base de datos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Loader2, Map as MapaIcono, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
+import { toast } from "sonner";
+import { usePreferencia } from "@/hooks/usePreferencia";
 import { aLocal, area, distancia, fmtM, fmtM2, lados, ORIENTACION_ETIQUETA, ORIENTACIONES, verticesPorTramos, type LngLat } from "@/lib/plano/geo";
 import { borrarTodo, cargar, ESTADO_INFO, ESTADOS, guardar, nuevoInmueble, type Datos, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { CAMARA_INICIAL, registrarPersonalizados, SIMBOLOS, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
@@ -111,6 +113,9 @@ export default function Inmuebles() {
   );
   const [herramienta, setHerramienta] = useState<HerramientaMapa>("navegar");
   const [elementoSel, setElementoSel] = useState<string | null>(null);
+  // Paneles ocultables para dar más espacio al mapa (se recuerdan en este navegador).
+  const [verLista, setVerLista] = usePreferencia("inmuebles.lista", true);
+  const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
   const [ladoSel, setLadoSel] = useState<number | null>(null);
   const [recorrido, setRecorrido] = useState<VerticePredio[]>([]);
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
@@ -176,6 +181,56 @@ export default function Inmuebles() {
     },
     [selId],
   );
+
+  // Borrar el elemento seleccionado del mapa (papelera, Supr o Retroceso), con "Deshacer" unos segundos o Ctrl+Z.
+  const ultimoBorrado = useRef<{ inmuebleId: string; elemento: Inmueble["elementos"][number]; indice: number } | null>(null);
+  const restaurarBorrado = useCallback(() => {
+    const b = ultimoBorrado.current;
+    if (!b) return;
+    ultimoBorrado.current = null;
+    setDatos((d) => ({
+      ...d,
+      inmuebles: d.inmuebles.map((i) => {
+        if (i.id !== b.inmuebleId || i.elementos.some((e) => e.id === b.elemento.id)) return i;
+        const elementos = [...i.elementos];
+        elementos.splice(Math.min(b.indice, elementos.length), 0, b.elemento);
+        return { ...i, elementos };
+      }),
+    }));
+    setElementoSel(b.elemento.id);
+  }, []);
+  const borrarElemento = useCallback(
+    (id: string) => {
+      if (!sel) return;
+      const indice = sel.elementos.findIndex((e) => e.id === id);
+      if (indice < 0) return;
+      const elemento = sel.elementos[indice];
+      ultimoBorrado.current = { inmuebleId: sel.id, elemento, indice };
+      cambiar((x) => ({ ...x, elementos: x.elementos.filter((e) => e.id !== id) }));
+      setElementoSel(null);
+      toast(`Se borró: ${SIMBOLOS[elemento.tipo]?.etiqueta ?? "elemento"}`, {
+        action: { label: "Deshacer", onClick: restaurarBorrado },
+        duration: 6000,
+      });
+    },
+    [sel, cambiar, restaurarBorrado],
+  );
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (vista !== "mapa") return; // el croquis tiene su propio teclado
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && elementoSel) {
+        e.preventDefault();
+        borrarElemento(elementoSel);
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && ultimoBorrado.current) {
+        e.preventDefault();
+        restaurarBorrado();
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [vista, elementoSel, borrarElemento, restaurarBorrado]);
 
   const elegirInmueble = useCallback(
     (id: string) => {
@@ -386,15 +441,35 @@ export default function Inmuebles() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setListaAbierta(true)}
-            className={`flex items-center gap-1.5 rounded-md border border-pn-borde bg-white px-3 py-2 text-[13px] font-medium text-pn-texto ${vista === "mapa" ? "lg:hidden" : ""}`}
+            onClick={() => (vista === "mapa" && window.matchMedia("(min-width: 1024px)").matches ? setVerLista((v) => !v) : setListaAbierta(true))}
+            aria-pressed={vista === "mapa" ? verLista : undefined}
+            title={vista === "mapa" ? (verLista ? "Ocultar la lista de inmuebles" : "Mostrar la lista de inmuebles") : undefined}
+            className={`flex items-center gap-1.5 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${vista === "mapa" && verLista ? "lg:border-pn-navy lg:bg-pn-calido" : ""} border-pn-borde bg-white text-pn-texto hover:bg-pn-calido`}
           >
-            <Building2 className="h-4 w-4" /> Inmuebles ({datos.inmuebles.length})
+            {vista === "mapa" ? (
+              <>
+                <Building2 className="h-4 w-4 lg:hidden" />
+                {verLista ? <PanelLeftClose className="hidden h-4 w-4 lg:block" /> : <PanelLeftOpen className="hidden h-4 w-4 lg:block" />}
+              </>
+            ) : (
+              <Building2 className="h-4 w-4" />
+            )}{" "}
+            Inmuebles ({datos.inmuebles.length})
           </button>
           {migas}
         </div>
-        {sel && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setVerLateral((v) => !v)}
+            aria-pressed={!verLateral}
+            aria-label={verLateral ? "Ocultar el panel derecho" : "Mostrar el panel derecho"}
+            title={verLateral ? "Ocultar el panel derecho (más espacio para el plano)" : "Mostrar el panel derecho"}
+            className="hidden h-[38px] w-[38px] items-center justify-center rounded-md border border-pn-borde bg-white text-pn-texto hover:bg-pn-calido lg:flex"
+          >
+            {verLateral ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+          </button>
+          {sel && (<>
           <button type="button" onClick={() => setDocAbierto(true)} className="flex items-center gap-1.5 rounded-md border border-pn-borde bg-white px-3 py-2 text-[13px] font-medium text-pn-texto hover:bg-pn-calido">
             <FileText className="h-4 w-4" /> Documento
           </button>
@@ -412,8 +487,8 @@ export default function Inmuebles() {
               </button>
             ))}
           </div>
-          </div>
-        )}
+          </>)}
+        </div>
       </div>
 
       {/* Documento del plano: mismo diseño que la propuesta económica */}
@@ -480,9 +555,18 @@ export default function Inmuebles() {
       </Sheet>
 
       <div className={vista === "mapa" ? "flex flex-col gap-3 lg:flex-row" : "hidden"}>
-        <aside className="hidden w-56 shrink-0 overflow-y-auto rounded-md border border-pn-borde bg-white p-2 lg:block lg:h-[calc(100dvh-230px)]" aria-label="Inmuebles registrados">
-          <h3 className="px-1.5 pb-1.5 pt-1 text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Inmuebles registrados</h3>
-          <ListaInmuebles datos={datos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
+        <aside
+          aria-label="Inmuebles registrados"
+          aria-hidden={!verLista || undefined}
+          ref={(el) => el && (verLista ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
+          className={`hidden shrink-0 rounded-md bg-white transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:block lg:h-[calc(100dvh-230px)] ${
+            verLista ? "w-56 overflow-y-auto border border-pn-borde opacity-100" : "-mr-3 w-0 overflow-hidden border-0 opacity-0"
+          }`}
+        >
+          <div className="w-56 p-2">
+            <h3 className="px-1.5 pb-1.5 pt-1 text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Inmuebles registrados</h3>
+            <ListaInmuebles datos={datos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
+          </div>
         </aside>
         <div className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
           <MapaInmuebles
@@ -687,7 +771,14 @@ export default function Inmuebles() {
           )}
         </div>
 
-        <aside className="w-full shrink-0 lg:h-[calc(100dvh-230px)] lg:w-[360px] lg:overflow-y-auto">
+        <aside
+          aria-hidden={!verLateral || undefined}
+          ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
+          className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:h-[calc(100dvh-230px)] ${
+            verLateral ? "lg:w-[360px] lg:overflow-y-auto lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:overflow-hidden lg:opacity-0"
+          }`}
+        >
+          <div className="lg:w-[360px]">
           {sel ? (
             <PanelExterior
               inm={sel}
@@ -698,6 +789,7 @@ export default function Inmuebles() {
               setHerramienta={cambiarHerramienta}
               elementoSel={elementoSel}
               setElementoSel={setElementoSel}
+              borrarElemento={borrarElemento}
               ladoSel={ladoSel}
               setLadoSel={setLadoSel}
               ubicarConGps={ubicarConGps}
@@ -713,6 +805,7 @@ export default function Inmuebles() {
           ) : (
             <Cartera datos={datos} elegir={elegirInmueble} agregar={agregarInmueble} />
           )}
+          </div>
         </aside>
       </div>
 

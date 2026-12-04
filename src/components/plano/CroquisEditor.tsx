@@ -15,6 +15,7 @@ import { CAMARA_INICIAL, defSimbolo, SIMBOLOS, type SimboloPersonal, type TipoSi
 import { Glifo, SelectorSimbolos } from "./SelectorSimbolos";
 import { CroquisDibujo, type Seleccion } from "./CroquisDibujo";
 import { CroquisPanel } from "./CroquisPanel";
+import { usePreferencia } from "@/hooks/usePreferencia";
 
 export type HerramientaCroquis = "seleccionar" | "muro" | "divisoria" | "puerta" | "ventana" | "escalera" | "ruta" | `simbolo:${TipoSimbolo}`;
 
@@ -64,6 +65,7 @@ interface PropsEditor {
 }
 
 export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHallazgo }: PropsEditor) {
+  const [verLateral] = usePreferencia("inmuebles.lateral", true);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
   const hist = useHistorial(croquis, onChange);
   const c = hist.valor;
@@ -740,7 +742,12 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         </p>
       </div>
 
-      <aside className="w-full shrink-0 lg:w-[330px]">
+      <aside
+        aria-hidden={!verLateral || undefined}
+        ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
+        className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:overflow-hidden ${verLateral ? "lg:w-[330px] lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:opacity-0"}`}
+      >
+        <div className="lg:w-[330px]">
         <CroquisPanel
           onHallazgo={onHallazgo}
           croquis={c}
@@ -765,6 +772,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
           setGiroLibre={setGiroLibre}
           predio={predioNivel}
         />
+        </div>
       </aside>
     </div>
   );

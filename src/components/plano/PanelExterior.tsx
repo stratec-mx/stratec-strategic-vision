@@ -14,6 +14,7 @@ import {
 import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type DatosCamara, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
+import { SeccionPlegable } from "./SeccionPlegable";
 import { nuevoId } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
@@ -25,7 +26,6 @@ import { FichaElemento } from "./FichaElemento";
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
-const tarjeta = "rounded-md border border-pn-borde bg-white p-3";
 const botonSec = "flex items-center justify-center gap-1.5 rounded-md border border-pn-borde bg-white px-3 py-2.5 text-[13px] font-medium text-pn-texto hover:bg-pn-calido disabled:opacity-50";
 const botonPri = "flex items-center justify-center gap-1.5 rounded-md bg-pn-navy px-3 py-2.5 text-[13px] font-medium text-white disabled:opacity-50";
 
@@ -57,6 +57,8 @@ interface Props {
   setHerramienta: (h: HerramientaMapa) => void;
   elementoSel: string | null;
   setElementoSel: (id: string | null) => void;
+  /** Borra un elemento (con aviso para deshacer). */
+  borrarElemento: (id: string) => void;
   ladoSel: number | null;
   setLadoSel: (i: number | null) => void;
   ubicarConGps: () => void;
@@ -126,7 +128,7 @@ export function PanelExterior(p: Props) {
   return (
     <div className="flex flex-col gap-3">
       {/* Datos */}
-      <section className={tarjeta} aria-label="Datos del inmueble">
+      <SeccionPlegable id="ext-datos" titulo="Datos del inmueble">
         <label className="mb-2 block">
           <span className={etiqueta}>Nombre del inmueble</span>
           <input value={inm.nombre} onChange={(e) => cambiar((x) => ({ ...x, nombre: e.target.value }))} className={campo} />
@@ -167,11 +169,10 @@ export function PanelExterior(p: Props) {
             </p>
           )}
         </label>
-      </section>
+      </SeccionPlegable>
 
       {/* Ubicación */}
-      <section className={tarjeta} aria-label="Ubicación">
-        <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">1 · Ubicación</h3>
+      <SeccionPlegable id="ext-ubicacion" titulo="1 · Ubicación">
         {inm.ubicacion ? (
           <p className="mb-2 text-[13px] text-pn-texto">
             {inm.ubicacion.lat.toFixed(6)}, {inm.ubicacion.lng.toFixed(6)}
@@ -221,11 +222,10 @@ export function PanelExterior(p: Props) {
             <li className="px-2 text-[11px] text-pn-sub">Búsqueda: © colaboradores de OpenStreetMap (Nominatim)</li>
           </ul>
         )}
-      </section>
+      </SeccionPlegable>
 
       {/* Predio */}
-      <section className={tarjeta} aria-label="Predio">
-        <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">2 · Delimitar el predio</h3>
+      <SeccionPlegable id="ext-predio" titulo="2 · Delimitar el predio">
         <label className="mb-2 block">
           <span className={etiqueta}>Origen de las medidas</span>
           <select value={inm.metodo} onChange={(e) => cambiar((x) => ({ ...x, metodo: e.target.value as MetodoMedicion }))} className={campo}>
@@ -280,12 +280,11 @@ export function PanelExterior(p: Props) {
             </button>
           )}
         </div>
-      </section>
+      </SeccionPlegable>
 
       {/* Colindancias */}
       {tienePredio && (
-        <section className={tarjeta} aria-label="Colindancias">
-          <h3 className="mb-1 text-[13px] font-semibold text-pn-texto">3 · Colindancias</h3>
+        <SeccionPlegable id="ext-colindancias" titulo="3 · Colindancias">
           <p className="mb-2 text-[12px] text-pn-sub">Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. En los documentos sale solo eso, sin medidas.</p>
           <div className="flex flex-col gap-2">
             {ls.map((l) => {
@@ -336,12 +335,11 @@ export function PanelExterior(p: Props) {
               );
             })}
           </div>
-        </section>
+        </SeccionPlegable>
       )}
 
       {/* Elementos */}
-      <section className={tarjeta} aria-label="Elementos">
-        <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">4 · Símbolos y elementos</h3>
+      <SeccionPlegable id="ext-elementos" titulo="4 · Símbolos y elementos">
         <label className="mb-2 block">
           <span className={etiqueta}>Ver en el mapa</span>
           <select value={p.verSituacion} onChange={(e) => p.setVerSituacion(e.target.value as VerSituacion)} className={campo}>
@@ -369,9 +367,20 @@ export function PanelExterior(p: Props) {
                 {SIMBOLOS[elSel.tipo].etiqueta}
                 {SIMBOLOS[elSel.tipo].sensible && <span className="ml-1.5 rounded bg-[#FDECEA] px-1.5 py-0.5 text-[11px] text-pn-alerta">sensible</span>}
               </span>
-              <button type="button" onClick={() => p.volarA([elSel.lng, elSel.lat], 20.5)} className="flex items-center gap-1 text-[12px] text-pn-navy" aria-label="Acercar al elemento">
-                <ZoomIn className="h-3.5 w-3.5" /> Acercar
-              </button>
+              <span className="flex items-center gap-1">
+                <button type="button" onClick={() => p.volarA([elSel.lng, elSel.lat], 20.5)} className="flex items-center gap-1 rounded px-1.5 py-1 text-[12px] text-pn-navy hover:bg-pn-calido" aria-label="Acercar al elemento">
+                  <ZoomIn className="h-3.5 w-3.5" /> Acercar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => p.borrarElemento(elSel.id)}
+                  aria-label="Borrar elemento (Supr)"
+                  title="Borrar (Supr)"
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-[#F1C5C0] text-pn-alerta hover:bg-[#FDECEA]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </span>
             </div>
             {elSel.camara && (
               <div className="flex flex-col gap-2">
@@ -423,14 +432,7 @@ export function PanelExterior(p: Props) {
                 }
               />
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                cambiar((x) => ({ ...x, elementos: x.elementos.filter((el) => el.id !== elSel.id) }));
-                p.setElementoSel(null);
-              }}
-              className="mt-2 flex items-center gap-1.5 text-[13px] text-pn-alerta"
-            >
+            <button type="button" onClick={() => p.borrarElemento(elSel.id)} className="mt-2 flex items-center gap-1.5 text-[13px] text-pn-alerta">
               <Trash2 className="h-4 w-4" /> Borrar
             </button>
           </div>
@@ -469,7 +471,7 @@ export function PanelExterior(p: Props) {
             ))}
           </ul>
         )}
-      </section>
+      </SeccionPlegable>
 
       <PanelHallazgos
         inm={inm}

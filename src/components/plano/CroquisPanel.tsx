@@ -10,6 +10,7 @@ import {
 } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
+import { SeccionPlegable } from "./SeccionPlegable";
 import { ModeloParaCono } from "./ModeloParaCono";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
 import { SIMBOLOS } from "@/lib/plano/simbolos";
@@ -20,7 +21,6 @@ const fmt = (m: number, d = 2) => m.toLocaleString("es-MX", { minimumFractionDig
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
-const tarjeta = "rounded-md border border-pn-borde bg-white p-3";
 
 /** Campo numérico que se aplica al salir o con Enter (no a cada tecla). */
 function Numero({ valor, onCambio, paso = 0.01, min, sufijo, etiquetaAria }: { valor: number; onCambio: (v: number) => void; paso?: number; min?: number; sufijo?: string; etiquetaAria: string }) {
@@ -110,18 +110,20 @@ export function CroquisPanel(p: Props) {
   return (
     <div className="flex flex-col gap-3">
       {/* Niveles */}
-      <section className={tarjeta} aria-label="Niveles">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-[13px] font-semibold text-pn-texto">Niveles</h3>
-          <div className="flex gap-1">
-            <button type="button" onClick={agregarNivel} className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12px]" title="Agregar nivel">
-              <Plus className="h-3.5 w-3.5" /> Nivel
-            </button>
-            <button type="button" onClick={replicar} className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12px]" title="Copiar este nivel para pisos iguales">
-              <Copy className="h-3.5 w-3.5" /> Replicar planta
-            </button>
-          </div>
-        </div>
+      <SeccionPlegable
+        id="cro-niveles"
+        titulo="Niveles"
+        acciones={
+            <div className="flex gap-1">
+              <button type="button" onClick={agregarNivel} className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12px]" title="Agregar nivel">
+                <Plus className="h-3.5 w-3.5" /> Nivel
+              </button>
+              <button type="button" onClick={replicar} className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12px]" title="Copiar este nivel para pisos iguales">
+                <Copy className="h-3.5 w-3.5" /> Replicar planta
+              </button>
+            </div>
+        }
+      >
         <div className="flex flex-col gap-1">
           {niveles.map((n) => (
             <button
@@ -157,7 +159,7 @@ export function CroquisPanel(p: Props) {
             <Trash2 className="h-3.5 w-3.5" /> Borrar este nivel
           </button>
         )}
-      </section>
+      </SeccionPlegable>
 
       {fuera && (
         <div className="flex gap-2 rounded-md border border-[#F3C98B] bg-[#FFF7E8] p-3 text-[13px] text-[#7A4B00]" role="alert">
@@ -170,8 +172,7 @@ export function CroquisPanel(p: Props) {
       {seleccion && <Propiedades {...p} />}
 
       {/* Espacios */}
-      <section className={tarjeta} aria-label="Espacios del nivel">
-        <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">Espacios de {nivel.nombre}</h3>
+      <SeccionPlegable id="cro-espacios" titulo={`Espacios de ${nivel.nombre}`}>
         {nivel.espacios.length === 0 ? (
           <p className="text-[13px] text-pn-sub">Todavía no hay espacios. Se forman solos cuando los muros cierran un recinto.</p>
         ) : (
@@ -194,11 +195,10 @@ export function CroquisPanel(p: Props) {
           </ul>
         )}
         {nivel.espacios.length > 0 && <p className="mt-2 border-t border-pn-borde pt-2 text-[13px] text-pn-texto">Total del nivel: ≈ {fmt(total)} m² (a ejes de muro)</p>}
-      </section>
+      </SeccionPlegable>
 
       {/* Opciones de dibujo */}
-      <section className={tarjeta} aria-label="Opciones de dibujo">
-        <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">Opciones de dibujo</h3>
+      <SeccionPlegable id="cro-opciones" titulo="Opciones de dibujo">
         <label className="mb-2 block">
           <span className={etiqueta}>Grosor de muros nuevos</span>
           <Numero etiquetaAria="Grosor de muros nuevos en centímetros" valor={p.grosor * 100} min={1} onCambio={(v) => p.setGrosor(v / 100)} sufijo="cm" />
@@ -229,7 +229,7 @@ export function CroquisPanel(p: Props) {
             </label>
           </div>
         </details>
-      </section>
+      </SeccionPlegable>
 
       <p className="text-[11.5px] leading-snug text-pn-sub">{LEYENDA_MEDIDAS}</p>
     </div>
@@ -239,7 +239,22 @@ export function CroquisPanel(p: Props) {
 function Propiedades(p: Props) {
   const { nivel, seleccion, aplicarNivel, aplicarCroquis, croquis } = p;
   if (!seleccion) return null;
-  const titulo = (t: string) => <h3 className="mb-2 text-[13px] font-semibold text-pn-texto">{t}</h3>;
+  const titulo = (t: string) => (
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <h3 className="text-[13px] font-semibold text-pn-texto">{t}</h3>
+      {seleccion.k !== "espacio" && (
+        <button
+          type="button"
+          onClick={p.borrarSeleccion}
+          aria-label="Borrar lo seleccionado (Supr)"
+          title="Borrar (Supr) · Deshacer con Ctrl+Z"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#F1C5C0] text-pn-alerta hover:bg-[#FDECEA]"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
   const borrar = (texto: string) => (
     <button type="button" onClick={p.borrarSeleccion} className="mt-3 flex items-center gap-1.5 rounded-md border border-[#F1C5C0] px-3 py-2 text-[13px] text-pn-alerta">
       <Trash2 className="h-4 w-4" /> {texto}

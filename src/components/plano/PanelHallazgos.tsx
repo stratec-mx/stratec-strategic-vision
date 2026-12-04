@@ -1,6 +1,7 @@
 // Hallazgos del inmueble (Documento 04 F-09 y §13 D-P7). Se capturan rápido en campo y se
 // completan después en cualquier equipo: teléfono, tableta o computadora.
 
+import { SeccionPlegable } from "./SeccionPlegable";
 import { AlertTriangle, CheckCircle2, MapPin, Trash2 } from "lucide-react";
 import { SEVERIDAD_INFO, SEVERIDADES, type Hallazgo, type Inmueble, type Severidad } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
@@ -28,9 +29,10 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
     inm.croquis.niveles.flatMap((n) => n.simbolos.map((s) => ({ ...s, nivel: n.nombre }))).find((s) => s.id === h.elementoId);
 
   return (
-    <section className="rounded-md border border-pn-borde bg-white p-3" aria-label="Hallazgos">
-      <div className="mb-1 flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold text-pn-texto">5 · Hallazgos ({hallazgos.length})</h3>
+    <SeccionPlegable
+      id="ext-hallazgos"
+      titulo={`5 · Hallazgos (${hallazgos.length})`}
+      acciones={
         <button
           type="button"
           onClick={() => setMarcando(!marcando)}
@@ -39,7 +41,8 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
         >
           <AlertTriangle className="h-3.5 w-3.5" /> {marcando ? "Toca el mapa…" : "Marcar en el mapa"}
         </button>
-      </div>
+      }
+    >
       <p className="mb-2 text-[12px] text-pn-sub">
         En campo basta foto, título y ubicación; lo demás se completa después en cualquier equipo. También se marca desde la ficha de un elemento.
         En la versión con base de datos solo se crean dentro de un diagnóstico abierto.
@@ -121,6 +124,6 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
           );
         })}
       </ul>
-    </section>
+    </SeccionPlegable>
   );
 }
