@@ -210,9 +210,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     mostrarGoogle(map, null);
     setDerechos("");
     if (fondo === "esri") {
-      const llave = llaveEsri();
-      if (!llave) return;
-      agregarSatelite(map, llave, "gps-precision")
+      agregarSatelite(map, llaveEsri(), "gps-precision")
         .then(() => vigente && mostrarSatelite(map, true))
         .catch(error);
     } else if (fondo === "google_sat" || fondo === "google_mapa") {

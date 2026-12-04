@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATRIBUCION_ESRI, capasDeImagen } from "./satelite";
+import { ATRIBUCION_ESRI, capasDeImagen, capasSinLlave } from "./satelite";
 
 describe("satélite de Esri", () => {
   it("toma solo las capas de imagen y les pone la atribución obligatoria", () => {
@@ -20,5 +20,14 @@ describe("satélite de Esri", () => {
 
   it("sin capas de imagen no devuelve nada", () => {
     expect(capasDeImagen({ layers: [] }).capas).toHaveLength(0);
+  });
+
+  it("sin llave: imagen, calles y lugares en ese orden, con atribución en la imagen", () => {
+    const { fuentes, capas } = capasSinLlave();
+    expect(capas.map((c) => c.id)).toEqual(["esri-sat-imagen", "esri-sat-calles", "esri-sat-lugares"]);
+    const imagen = fuentes["esri-sat-imagen"] as { tiles: string[]; attribution?: string; maxzoom?: number };
+    expect(imagen.tiles[0]).toContain("World_Imagery/MapServer/tile/{z}/{y}/{x}");
+    expect(imagen.attribution).toBe(ATRIBUCION_ESRI);
+    expect(imagen.maxzoom).toBe(19);
   });
 });
