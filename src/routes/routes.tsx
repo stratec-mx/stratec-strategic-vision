@@ -123,7 +123,7 @@ export const routeElements = (
       <Route path="settings" element={<Settings />} />
       {/* Conversaciones del asistente: la página y la base (RLS) la limitan al Administrador. */}
       <Route path="conversaciones" element={<Conversaciones />} />
-      {/* Inmuebles y plano: prototipo que guarda solo en el navegador (Documento 04). */}
+      {/* Inmuebles y plano (Documento 04): navegador al instante y base de datos con la propuesta 14. */}
       <Route path="inmuebles" element={<Inmuebles />} />
       {/* Proyectos M-DESR: tablas del script 10; la RLS limita a los asignados. */}
       <Route path="proyectos" element={<Proyectos />} />

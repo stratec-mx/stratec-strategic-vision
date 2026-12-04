@@ -14,7 +14,7 @@ import { etiquetaLados, gruposColindancias, unirMismaOrientacion,
 import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type DatosCamara, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
-import { SeccionPlegable } from "./SeccionPlegable";
+import { Apartado } from "./SeccionPlegable";
 import { BotonBorrar } from "./BotonesPanel";
 import { nuevoId } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
@@ -22,8 +22,19 @@ import { LeyendaDori } from "./LeyendaDori";
 import { ModeloParaCono } from "./ModeloParaCono";
 
 export type VerSituacion = "todo" | "diagnostico" | "propuesta";
+/** Pestañas del panel: se ve una a la vez para no tener que desplazarse. */
+export type SeccionExterior = "datos" | "ubicacion" | "predio" | "colindancias" | "elementos" | "hallazgos";
+export const SECCIONES_EXTERIOR: { id: SeccionExterior; etiqueta: string }[] = [
+  { id: "datos", etiqueta: "Datos" },
+  { id: "ubicacion", etiqueta: "Ubicación" },
+  { id: "predio", etiqueta: "Predio" },
+  { id: "colindancias", etiqueta: "Colindancias" },
+  { id: "elementos", etiqueta: "Elementos" },
+  { id: "hallazgos", etiqueta: "Hallazgos" },
+];
 import type { HerramientaMapa } from "./MapaInmuebles";
 import { FichaElemento } from "./FichaElemento";
+import { nombreProyecto, type ProyectoPlano } from "@/lib/plano/nube";
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
@@ -51,6 +62,9 @@ export interface Cliente {
 
 interface Props {
   inm: Inmueble;
+  seccion: SeccionExterior;
+  /** Proyectos del panel (null mientras cargan). */
+  proyectos: ProyectoPlano[] | null;
   cambiar: (f: (i: Inmueble) => Inmueble) => void;
   borrar: () => void;
   clientes: Cliente[] | null;
@@ -137,8 +151,8 @@ export function PanelExterior(p: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Datos */}
-      <SeccionPlegable id="ext-datos" titulo="Datos del inmueble">
+      {p.seccion === "datos" && (
+      <Apartado>
         <label className="mb-2 block">
           <span className={etiqueta}>Nombre del inmueble</span>
           <input value={inm.nombre} onChange={(e) => cambiar((x) => ({ ...x, nombre: e.target.value }))} className={campo} />
@@ -158,31 +172,60 @@ export function PanelExterior(p: Props) {
           </label>
         </div>
         <label className="mt-2 block">
-          <span className={etiqueta}>Cliente (de la lista de Clientes, solo lectura)</span>
-          {p.clientes && p.clientes.length > 0 ? (
+          <span className={etiqueta}>Proyecto</span>
+          <select
+            value={inm.proyectoId ?? ""}
+            onChange={(e) => {
+              const pr = p.proyectos?.find((x) => x.id === e.target.value);
+              cambiar((x) => ({
+                ...x,
+                proyectoId: pr?.id,
+                proyectoNombre: pr ? nombreProyecto(pr) : undefined,
+                ...(pr ? { clienteId: pr.client_id, clienteNombre: p.clientes?.find((c) => c.id === pr.client_id)?.name ?? x.clienteNombre } : {}),
+              }));
+            }}
+            className={campo}
+          >
+            <option value="">Sin proyecto (solo en este equipo)</option>
+            {inm.proyectoId && !p.proyectos?.some((x) => x.id === inm.proyectoId) && <option value={inm.proyectoId}>{inm.proyectoNombre ?? "Proyecto"}</option>}
+            {(p.proyectos ?? []).map((x) => (
+              <option key={x.id} value={x.id}>{nombreProyecto(x)}</option>
+            ))}
+          </select>
+          <span className="mt-1 block text-[11.5px] text-pn-sub">
+            {p.proyectos === null ? "Cargando proyectos…" : "Un proyecto puede tener varios inmuebles: elige el mismo en cada uno."}
+          </span>
+        </label>
+        <label className="mt-2 block">
+          <span className={etiqueta}>Cliente{inm.proyectoId ? " (el del proyecto)" : ""}</span>
+          {p.clientes && p.clientes.length > 0 && !inm.proyectoId ? (
             <select
               value={inm.clienteId ?? ""}
               onChange={(e) => {
                 const c = p.clientes!.find((x) => x.id === e.target.value);
-                cambiar((x) => ({ ...x, clienteId: c?.id, clienteNombre: c?.name ?? "Cliente ficticio" }));
+                cambiar((x) => ({ ...x, clienteId: c?.id, clienteNombre: c?.name }));
               }}
               className={campo}
             >
-              <option value="">Cliente ficticio (prueba)</option>
+              <option value="">Sin cliente</option>
               {p.clientes.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           ) : (
             <p className="rounded-md bg-pn-calido px-2.5 py-2 text-[13px] text-pn-sub">
-              {inm.clienteNombre ?? "Cliente ficticio"}. {p.clientes === null ? "Cargando clientes…" : "No hay clientes disponibles para tu rol."}
+              {inm.clienteNombre ?? "Sin cliente"}{inm.proyectoId ? "" : p.clientes === null ? ". Cargando clientes…" : ". No hay clientes disponibles para tu rol."}
             </p>
           )}
         </label>
-      </SeccionPlegable>
+        <button type="button" onClick={p.borrar} className="mt-3 text-[12px] text-pn-alerta underline-offset-2 hover:underline">
+          Borrar este inmueble
+        </button>
+      </Apartado>
+      )}
 
-      {/* Ubicación */}
-      <SeccionPlegable id="ext-ubicacion" titulo="1 · Ubicación">
+      {p.seccion === "ubicacion" && (
+      <Apartado>
         {inm.ubicacion ? (
           <p className="mb-2 text-[13px] text-pn-texto">
             {inm.ubicacion.lat.toFixed(6)}, {inm.ubicacion.lng.toFixed(6)}
@@ -232,10 +275,11 @@ export function PanelExterior(p: Props) {
             <li className="px-2 text-[11px] text-pn-sub">Búsqueda: © colaboradores de OpenStreetMap (Nominatim)</li>
           </ul>
         )}
-      </SeccionPlegable>
+      </Apartado>
+      )}
 
-      {/* Predio */}
-      <SeccionPlegable id="ext-predio" titulo="2 · Delimitar el predio">
+      {p.seccion === "predio" && (
+      <Apartado>
         <label className="mb-2 block">
           <span className={etiqueta}>Origen de las medidas</span>
           <select value={inm.metodo} onChange={(e) => cambiar((x) => ({ ...x, metodo: e.target.value as MetodoMedicion }))} className={campo}>
@@ -246,7 +290,7 @@ export function PanelExterior(p: Props) {
         </label>
         {inm.metodo === "plano_cliente" && (
           <p className="mb-2 rounded-md bg-pn-calido px-2.5 py-2 text-[12px] text-pn-sub">
-            Coloca los vértices según las medidas del plano del cliente. En la versión con base de datos el plano se sube como anexo.
+            Coloca los vértices según las medidas del plano del cliente (o usa “Por medidas”).
           </p>
         )}
         {tienePredio && (
@@ -290,11 +334,19 @@ export function PanelExterior(p: Props) {
             </button>
           )}
         </div>
-      </SeccionPlegable>
+        <p className="mt-3 text-[11.5px] leading-snug text-pn-sub">
+          {LEYENDA_MEDIDAS} Cartografía base: © colaboradores de OpenStreetMap.
+        </p>
+      </Apartado>
+      )}
 
-      {/* Colindancias */}
-      {tienePredio && (
-        <SeccionPlegable id="ext-colindancias" titulo="3 · Colindancias">
+      {p.seccion === "colindancias" && !tienePredio && (
+        <Apartado>
+          <p className="text-[13px] text-pn-sub">Primero delimita el predio (pestaña Predio): las colindancias salen de sus lados.</p>
+        </Apartado>
+      )}
+      {p.seccion === "colindancias" && tienePredio && (
+        <Apartado>
           <p className="mb-2 text-[12px] text-pn-sub">
             Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. Si varios lados seguidos dan a lo mismo (una calle con quiebres), únelos y descríbelos una vez. En los documentos sale solo eso, sin medidas.
           </p>
@@ -368,33 +420,14 @@ export function PanelExterior(p: Props) {
               );
             })}
           </div>
-        </SeccionPlegable>
+        </Apartado>
       )}
 
-      {/* Elementos */}
-      <SeccionPlegable id="ext-elementos" titulo="4 · Símbolos y elementos">
-        <label className="mb-2 block">
-          <span className={etiqueta}>Ver en el mapa</span>
-          <select value={p.verSituacion} onChange={(e) => p.setVerSituacion(e.target.value as VerSituacion)} className={campo}>
-            <option value="todo">Todo</option>
-            <option value="diagnostico">Diagnóstico: lo que existe</option>
-            <option value="propuesta">Propuesta: lo que se recomienda</option>
-          </select>
-        </label>
-        <SelectorSimbolos
-          activo={herramienta.startsWith("simbolo:") ? (herramienta.slice(8) as TipoSimbolo) : null}
-          elegir={(t) => {
-            const h = `simbolo:${t}` as HerramientaMapa;
-            setHerramienta(herramienta === h ? "navegar" : h);
-          }}
-          crear={p.crearPersonal}
-        />
-        <button type="button" onClick={() => setHerramienta(herramienta === "ruta" ? "navegar" : "ruta")} className={`${herramienta === "ruta" ? botonPri : botonSec} mt-2 w-full`}>
-          <Route className="h-4 w-4" /> Ruta de evacuación
-        </button>
-
+      {p.seccion === "elementos" && (
+      <Apartado>
+        {/* El elemento elegido va primero: así no hay que bajar hasta el final del catálogo. */}
         {elSel && (
-          <div className="mt-3 rounded-md border-2 border-[#1D4ED8]/40 p-2.5">
+          <div className="mb-3 rounded-md border-2 border-[#1D4ED8]/40 p-2.5">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-[13px] font-semibold text-pn-texto">
                 {SIMBOLOS[elSel.tipo].etiqueta}
@@ -460,6 +493,26 @@ export function PanelExterior(p: Props) {
           </div>
         )}
 
+        <label className="mb-2 block">
+          <span className={etiqueta}>Ver en el mapa</span>
+          <select value={p.verSituacion} onChange={(e) => p.setVerSituacion(e.target.value as VerSituacion)} className={campo}>
+            <option value="todo">Todo</option>
+            <option value="diagnostico">Diagnóstico: lo que existe</option>
+            <option value="propuesta">Propuesta: lo que se recomienda</option>
+          </select>
+        </label>
+        <SelectorSimbolos
+          activo={herramienta.startsWith("simbolo:") ? (herramienta.slice(8) as TipoSimbolo) : null}
+          elegir={(t) => {
+            const h = `simbolo:${t}` as HerramientaMapa;
+            setHerramienta(herramienta === h ? "navegar" : h);
+          }}
+          crear={p.crearPersonal}
+        />
+        <button type="button" onClick={() => setHerramienta(herramienta === "ruta" ? "navegar" : "ruta")} className={`${herramienta === "ruta" ? botonPri : botonSec} mt-2 w-full`}>
+          <Route className="h-4 w-4" /> Ruta de evacuación
+        </button>
+
         {(inm.elementos.length > 0 || inm.rutas.length > 0) && (
           <ul className="mt-3 flex flex-col gap-0.5 border-t border-pn-borde pt-2">
             {inm.elementos.map((e, i) => (
@@ -493,8 +546,10 @@ export function PanelExterior(p: Props) {
             ))}
           </ul>
         )}
-      </SeccionPlegable>
+      </Apartado>
+      )}
 
+      {p.seccion === "hallazgos" && (
       <PanelHallazgos
         inm={inm}
         cambiar={cambiar}
@@ -504,13 +559,7 @@ export function PanelExterior(p: Props) {
         setMarcando={(v) => setHerramienta(v ? "hallazgo" : "navegar")}
         volarA={p.volarA}
       />
-
-      <p className="text-[11.5px] leading-snug text-pn-sub">
-        {LEYENDA_MEDIDAS} Cartografía base: © colaboradores de OpenStreetMap.
-      </p>
-      <button type="button" onClick={p.borrar} className="self-start text-[12px] text-pn-alerta underline-offset-2 hover:underline">
-        Borrar este inmueble del prototipo
-      </button>
+      )}
     </div>
   );
 }

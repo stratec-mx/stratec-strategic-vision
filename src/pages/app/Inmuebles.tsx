@@ -1,8 +1,10 @@
-// Módulo Inmuebles y plano (Documento 04 de M-DESR). PROTOTIPO para probar en teléfono y computadora:
-// guarda solo en este navegador, con inmuebles ficticios. No escribe en la base de datos.
+// Módulo Inmuebles y plano (Documento 04 de M-DESR), para teléfono y computadora.
+// Guarda al instante en este navegador; los inmuebles ligados a un proyecto se suben además a la base
+// (sites + site_plans) cuando existe la columna de la propuesta 14. Un proyecto puede tener varios inmuebles.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, Info, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Building2, ChevronRight, Cloud, CloudOff, FileText, FolderOpen, HardDrive, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, Sun, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
@@ -12,12 +14,13 @@ import { HistorialCambios } from "@/lib/plano/historial";
 import { BotonBorrar, BotonPanel } from "@/components/plano/BotonesPanel";
 import { AyudaUbicacionDialog } from "@/components/plano/AyudaUbicacionDialog";
 import { aLocal, area, distancia, fmtM, fmtM2, lados, ORIENTACION_ETIQUETA, ORIENTACIONES, verticesPorTramos, type LngLat } from "@/lib/plano/geo";
-import { borrarTodo, cargar, ESTADO_INFO, ESTADOS, guardar, nuevoInmueble, type Datos, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
+import { cargar, datosIniciales, ESTADO_INFO, ESTADOS, guardar, nuevoInmueble, type Datos, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
+import { borrarDeNube, cargarDeNube, mensajeNube, nombreProyecto, pendienteDeSubir, revisarNube, subirInmueble, unirConNube, type EstadoNube, type ProyectoPlano } from "@/lib/plano/nube";
 import { CAMARA_INICIAL, registrarPersonalizados, SIMBOLOS, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { nuevoId, type Croquis, type P } from "@/lib/plano/croquis";
 import { MapaInmuebles, type HerramientaMapa, type MapaHandle } from "@/components/plano/MapaInmuebles";
 import { fondosDisponibles, type Fondo } from "@/lib/plano/fondos";
-import { PanelExterior, type Cliente, type VerSituacion } from "@/components/plano/PanelExterior";
+import { PanelExterior, SECCIONES_EXTERIOR, type Cliente, type SeccionExterior, type VerSituacion } from "@/components/plano/PanelExterior";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PdfPreviewDialog, type PdfPreview } from "@/components/app/PdfPreviewDialog";
@@ -67,6 +70,8 @@ function origenPredio(inm: Inmueble): LngLat | undefined {
   if (inm.perimetro.length < 3) return undefined;
   return [Math.min(...inm.perimetro.map((v) => v.lng)), Math.max(...inm.perimetro.map((v) => v.lat))];
 }
+
+const sb = supabase as unknown as SupabaseClient;
 
 const leerSesion = (k: string): string | null => {
   try {
@@ -125,7 +130,14 @@ export default function Inmuebles() {
   // Paneles ocultables para dar más espacio al mapa (se recuerdan en este navegador).
   const [verLista, setVerLista] = usePreferencia("inmuebles.lista", true);
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
-  const [avisoCerrado, setAvisoCerrado] = usePreferencia("inmuebles.avisoPrototipoCerrado", false);
+  const [pestana, setPestana] = usePreferencia<SeccionExterior>("inmuebles.pestana", "datos");
+  // Proyectos del panel (solo lectura) y filtro de la cartera por proyecto ("" = todos).
+  const [proyectos, setProyectos] = useState<ProyectoPlano[] | null>(null);
+  const [filtroProyecto, setFiltroProyecto] = usePreferencia("inmuebles.proyecto", "");
+  // Copia en la base.
+  const [nube, setNube] = useState<EstadoNube>("revisando");
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorNube, setErrorNube] = useState<string | null>(null);
   const [ladoSel, setLadoSel] = useState<number | null>(null);
   const [recorrido, setRecorrido] = useState<VerticePredio[]>([]);
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
@@ -144,6 +156,11 @@ export default function Inmuebles() {
   const mapa = useRef<MapaHandle>(null);
 
   const sel = datos.inmuebles.find((i) => i.id === selId) ?? null;
+  // En el mapa: los del proyecto elegido (y el que está abierto).
+  const visibles = useMemo(
+    () => (filtroProyecto ? datos.inmuebles.filter((i) => i.proyectoId === filtroProyecto || i.id === selId) : datos.inmuebles),
+    [datos.inmuebles, filtroProyecto, selId],
+  );
   const gps = useGps(herramienta === "recorrido");
   // Ubicación bloqueada: se abre la ayuda con el botón a la configuración del equipo.
   const [ayudaGps, setAyudaGps] = useState(false);
@@ -174,7 +191,7 @@ export default function Inmuebles() {
     return () => clearTimeout(t);
   }, [datos]);
 
-  // Clientes existentes, solo lectura (Documento 04 §5.1).
+  // Clientes y proyectos existentes, solo lectura (Documento 04 §5.1).
   useEffect(() => {
     let vivo = true;
     supabase
@@ -184,10 +201,58 @@ export default function Inmuebles() {
       .then(({ data, error }) => {
         if (vivo) setClientes(error ? [] : ((data ?? []) as Cliente[]));
       });
+    sb.from("projects")
+      .select("id, code, name, client_id, sector_module, is_demo")
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (vivo) setProyectos(error ? [] : ((data ?? []) as ProyectoPlano[]));
+      });
     return () => {
       vivo = false;
     };
   }, []);
+
+  // Base: ¿ya puede guardar planos? Si sí, trae los inmuebles de los proyectos que el usuario puede ver.
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const estado = await revisarNube(sb).catch((): EstadoNube => "sin_conexion");
+      if (!vivo) return;
+      if (estado === "lista") {
+        try {
+          const remotos = await cargarDeNube(sb);
+          if (!vivo) return;
+          setDatos((d) => ({ ...d, inmuebles: unirConNube(d.inmuebles, remotos) }));
+        } catch (e) {
+          if (vivo) setErrorNube(mensajeNube(e));
+        }
+      }
+      setNube(estado);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  // Subir a la base lo que cambió (inmuebles con proyecto), con una espera para no subir en cada trazo.
+  useEffect(() => {
+    if (nube !== "lista" || !proyectos || subiendo) return;
+    const pendiente = datos.inmuebles.find((i) => pendienteDeSubir(i) && proyectos.some((p) => p.id === i.proyectoId));
+    if (!pendiente) return;
+    const t = setTimeout(async () => {
+      setSubiendo(true);
+      try {
+        const copia = await subirInmueble(sb, pendiente, proyectos.find((p) => p.id === pendiente.proyectoId)!);
+        setDatos((d) => ({ ...d, inmuebles: d.inmuebles.map((i) => (i.id === pendiente.id ? { ...i, nube: { ...copia, subido: pendiente.actualizado } } : i)) }));
+        setErrorNube(null);
+      } catch (e) {
+        setErrorNube(mensajeNube(e));
+      } finally {
+        setSubiendo(false);
+      }
+    }, errorNube ? 15000 : 1500);
+    return () => clearTimeout(t);
+  }, [datos.inmuebles, nube, proyectos, subiendo, errorNube]);
 
   // Historial del mapa para Ctrl+Z / Ctrl+Y (el croquis lleva el suyo).
   const historial = useRef(new HistorialCambios<Inmueble>());
@@ -423,25 +488,74 @@ export default function Inmuebles() {
   };
 
   // ── Inmuebles ──
-  const agregarInmueble = () => {
-    const inm = nuevoInmueble(mapa.current?.centro() ?? [-99.2342, 18.9186]);
+  const agregarInmueble = (proyectoId: string | null = filtroProyecto || null) => {
+    const pr = proyectos?.find((x) => x.id === proyectoId);
+    const inm = nuevoInmueble(
+      mapa.current?.centro() ?? [-99.2342, 18.9186],
+      pr ? { id: pr.id, nombre: nombreProyecto(pr), clienteId: pr.client_id, clienteNombre: clientes?.find((c) => c.id === pr.client_id)?.name } : undefined,
+    );
     setDatos((d) => ({ ...d, inmuebles: [...d.inmuebles, inm] }));
     setSelId(inm.id);
     setVista("mapa");
     setHerramienta("navegar");
+    setPestana("datos");
+    setVerLateral(true);
   };
 
-  const borrarInmueble = () => {
-    if (!sel || !window.confirm(`¿Borrar “${sel.nombre}” del prototipo?`)) return;
+  const borrarInmueble = async () => {
+    if (!sel) return;
+    const enBase = !!sel.nube;
+    if (!window.confirm(`¿Borrar “${sel.nombre}”?${enBase ? " También se borra de la base de datos." : ""} No se puede deshacer.`)) return;
+    if (enBase) {
+      try {
+        await borrarDeNube(sb, sel);
+      } catch (e) {
+        toast.error(mensajeNube(e));
+        return;
+      }
+    }
     setDatos((d) => ({ ...d, inmuebles: d.inmuebles.filter((i) => i.id !== sel.id) }));
     irACartera();
   };
 
-  const restablecer = () => {
-    if (!window.confirm("¿Borrar todo lo capturado en este navegador y volver a los inmuebles de prueba?")) return;
-    setDatos(borrarTodo());
-    irACartera();
+  const cargarEjemplos = () => {
+    const ejemplos = datosIniciales().inmuebles;
+    setDatos((d) => ({ ...d, inmuebles: [...d.inmuebles, ...ejemplos] }));
+    toast(`Se agregaron ${ejemplos.length} inmuebles de ejemplo. Bórralos cuando ya no los necesites.`);
   };
+
+  // Al elegir algo en el mapa, el panel muestra su pestaña.
+  const abrirPestana = useCallback((s: SeccionExterior) => {
+    setPestana(s);
+    setVerLateral(true);
+  }, [setPestana, setVerLateral]);
+  useEffect(() => {
+    if (elementoSel) abrirPestana("elementos");
+  }, [elementoSel, abrirPestana]);
+  useEffect(() => {
+    if (ladoSel !== null) abrirPestana("colindancias");
+  }, [ladoSel, abrirPestana]);
+  useEffect(() => {
+    if (hallazgoSel) abrirPestana("hallazgos");
+  }, [hallazgoSel, abrirPestana]);
+
+  // Estado del guardado, para la barra.
+  const estadoGuardado: { icono: typeof Cloud; texto: string; detalle: string; alerta?: boolean } =
+    guardado === "error"
+      ? { icono: CloudOff, texto: "No se pudo guardar", detalle: "El navegador no permite guardar. Revisa que no esté en modo privado.", alerta: true }
+      : !sel
+        ? nube === "lista"
+          ? { icono: Cloud, texto: "Base conectada", detalle: "Los inmuebles con proyecto se guardan en la base de datos." }
+          : { icono: HardDrive, texto: "En este equipo", detalle: TEXTO_SOLO_EQUIPO }
+        : !sel.proyectoId
+          ? { icono: HardDrive, texto: "En este equipo", detalle: "Este inmueble no tiene proyecto: se guarda solo en este navegador. Elige su proyecto en la pestaña Datos para guardarlo en la base." }
+          : nube !== "lista"
+            ? { icono: HardDrive, texto: "En este equipo", detalle: TEXTO_SOLO_EQUIPO }
+            : errorNube
+              ? { icono: CloudOff, texto: "Sin guardar en la base", detalle: `${errorNube} Se reintenta solo; mientras, queda en este navegador.`, alerta: true }
+              : pendienteDeSubir(sel) || subiendo
+                ? { icono: Loader2, texto: "Guardando…", detalle: "Subiendo los cambios a la base de datos." }
+                : { icono: Cloud, texto: "Guardado en la base", detalle: "Este inmueble está en la base de datos: lo ves desde cualquier equipo." };
 
   const cambiarCroquis = useCallback((c: Croquis) => cambiar((i) => ({ ...i, croquis: c }), false), [cambiar]);
   const predio = useMemo(() => (sel ? predioLocal(sel) : undefined), [sel]);
@@ -477,25 +591,6 @@ export default function Inmuebles() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Aviso de prototipo: una línea delgada que se puede cerrar; cerrado queda como chip en la barra. */}
-      {(!avisoCerrado || guardado === "error") && (
-        <div
-          className="flex items-center gap-2 rounded-md border border-[#F3C98B] bg-[#FFF7E8] px-2.5 py-1 text-[12px] text-[#7A4B00]"
-          title={TEXTO_PROTOTIPO}
-        >
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">
-            <b>Prototipo:</b> {guardado === "error" ? "no se pudo guardar, el navegador no permite almacenamiento." : "se guarda solo en este navegador, con inmuebles ficticios."}
-          </span>
-          <button type="button" onClick={restablecer} className="flex shrink-0 items-center gap-1 font-medium underline-offset-2 hover:underline" title="Volver a los datos de prueba">
-            <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Datos de prueba</span>
-          </button>
-          <button type="button" onClick={() => setAvisoCerrado(true)} aria-label="Cerrar el aviso de prototipo" title="Cerrar aviso" className="-mr-1 shrink-0 rounded p-0.5 hover:bg-[#F3C98B]/40">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -509,16 +604,13 @@ export default function Inmuebles() {
             Inmuebles ({datos.inmuebles.length})
           </button>
           {migas}
-          {avisoCerrado && guardado !== "error" && (
-            <button
-              type="button"
-              onClick={() => setAvisoCerrado(false)}
-              title={TEXTO_PROTOTIPO}
-              className="flex items-center gap-1 rounded-full border border-[#F3C98B] bg-[#FFF7E8] px-2 py-0.5 text-[11.5px] font-medium text-[#7A4B00]"
-            >
-              <Info className="h-3 w-3" aria-hidden /> Prototipo
-            </button>
-          )}
+          <span
+            role="status"
+            title={estadoGuardado.detalle}
+            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${estadoGuardado.alerta ? "border-[#F3C98B] bg-[#FFF7E8] text-[#7A4B00]" : "border-pn-borde bg-white text-pn-sub"}`}
+          >
+            <estadoGuardado.icono className={`h-3 w-3 ${estadoGuardado.icono === Loader2 ? "animate-spin" : ""}`} aria-hidden /> {estadoGuardado.texto}
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sel && (<>
@@ -597,19 +689,44 @@ export default function Inmuebles() {
           <SheetTitle className="mb-2 text-[14px]">Inmuebles registrados</SheetTitle>
           <ListaInmuebles
             datos={datos}
+            proyectos={proyectos}
             selId={selId}
             elegir={(id) => {
               setListaAbierta(false);
               setVista("mapa");
               elegirInmueble(id);
             }}
-            agregar={() => {
+            agregar={(pid) => {
               setListaAbierta(false);
-              agregarInmueble();
+              agregarInmueble(pid);
             }}
           />
         </SheetContent>
       </Sheet>
+
+      {/* Pestañas del panel: una sección a la vez. Tocar la pestaña abierta oculta el panel. */}
+      {vista === "mapa" && sel && (
+        <div role="tablist" aria-label="Secciones del inmueble" className="-mb-1 flex gap-1 overflow-x-auto rounded-md border border-pn-borde bg-white p-1">
+          {SECCIONES_EXTERIOR.map((s) => {
+            const activa = pestana === s.id && verLateral;
+            const cuenta = s.id === "elementos" ? sel.elementos.length + sel.rutas.length : s.id === "hallazgos" ? (sel.hallazgos ?? []).length : s.id === "colindancias" ? (sel.perimetro.length >= 3 ? sel.perimetro.length : 0) : 0;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={activa}
+                onClick={() => (activa ? setVerLateral(false) : abrirPestana(s.id))}
+                title={activa ? "Ocultar el panel" : undefined}
+                className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${activa ? "bg-pn-navy text-white" : "text-pn-texto hover:bg-pn-calido"}`}
+              >
+                {s.etiqueta}
+                {cuenta > 0 && <span className={`rounded-full px-1.5 text-[11px] tnum ${activa ? "bg-white/20" : "bg-pn-calido text-pn-sub"}`}>{cuenta}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className={vista === "mapa" ? "flex flex-col gap-3 lg:flex-row" : "hidden"}>
         <aside
@@ -625,7 +742,7 @@ export default function Inmuebles() {
               <h3 className="text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Inmuebles registrados</h3>
               <BotonPanel direccion="izquierda" etiqueta="Ocultar la lista de inmuebles" onClick={() => setVerLista(false)} />
             </div>
-            <ListaInmuebles datos={datos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
+            <ListaInmuebles datos={datos} proyectos={proyectos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
           </div>
         </aside>
         <div className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
@@ -637,7 +754,7 @@ export default function Inmuebles() {
           )}
           <MapaInmuebles
             ref={mapa}
-            inmuebles={datos.inmuebles}
+            inmuebles={visibles}
             sel={sel}
             herramienta={herramienta}
             elementoSel={elementoSel}
@@ -858,20 +975,22 @@ export default function Inmuebles() {
           aria-hidden={!verLateral || undefined}
           ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
           className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:h-[calc(100dvh-230px)] ${
-            verLateral ? "lg:w-[360px] lg:overflow-y-auto lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:overflow-hidden lg:opacity-0"
+            verLateral ? "lg:w-[320px] lg:overflow-y-auto lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:overflow-hidden lg:opacity-0"
           }`}
         >
-          <div className="lg:w-[360px]">
+          <div className="lg:w-[320px]">
           {/* A la izquierda: a la derecha quedaba bajo la barra de desplazamiento del panel. */}
           <div className="mb-2 hidden items-center justify-start gap-2 lg:flex">
             <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
-            <span className="text-[12px] text-pn-sub">Ocultar panel</span>
+            <span className="text-[12.5px] font-semibold text-pn-texto">{sel ? SECCIONES_EXTERIOR.find((s) => s.id === pestana)?.etiqueta : "Cartera"}</span>
           </div>
           {sel ? (
             <PanelExterior
               inm={sel}
+              seccion={pestana}
+              proyectos={proyectos}
               cambiar={cambiar}
-              borrar={borrarInmueble}
+              borrar={() => void borrarInmueble()}
               clientes={clientes}
               herramienta={herramienta}
               setHerramienta={cambiarHerramienta}
@@ -891,7 +1010,18 @@ export default function Inmuebles() {
               setHallazgoSel={setHallazgoSel}
             />
           ) : (
-            <Cartera datos={datos} elegir={elegirInmueble} agregar={agregarInmueble} />
+            <Cartera
+              datos={datos}
+              proyectos={proyectos}
+              filtro={filtroProyecto}
+              setFiltro={(f) => {
+                setFiltroProyecto(f);
+                setTimeout(() => mapa.current?.volarCartera(), 50);
+              }}
+              elegir={elegirInmueble}
+              agregar={agregarInmueble}
+              cargarEjemplos={cargarEjemplos}
+            />
           )}
           </div>
         </aside>
@@ -916,65 +1046,124 @@ export default function Inmuebles() {
   );
 }
 
-const TEXTO_PROTOTIPO = "Prototipo. Lo que captures se guarda solo en este navegador, con inmuebles ficticios; no llega a la base de datos.";
+const TEXTO_SOLO_EQUIPO = "Por ahora se guarda en este navegador. Para guardar en la base de datos falta que el administrador active la propuesta 14.";
 
-/** Lista lateral de inmuebles: acceso directo a cada uno desde cualquier vista. */
-function ListaInmuebles({ datos, selId, elegir, agregar, compacta }: { datos: Datos; selId: string | null; elegir: (id: string) => void; agregar: () => void; compacta?: boolean }) {
+/** Inmuebles agrupados por proyecto, en el orden de la lista de proyectos; al final, los que no tienen. */
+function porProyecto(inmuebles: Inmueble[], proyectos: ProyectoPlano[] | null) {
+  const grupos = new Map<string, { id: string | null; nombre: string; inmuebles: Inmueble[] }>();
+  for (const pr of proyectos ?? []) grupos.set(pr.id, { id: pr.id, nombre: nombreProyecto(pr), inmuebles: [] });
+  for (const i of inmuebles) {
+    const k = i.proyectoId ?? "";
+    if (!grupos.has(k)) grupos.set(k, { id: i.proyectoId ?? null, nombre: i.proyectoId ? (i.proyectoNombre ?? "Proyecto") : "Sin proyecto", inmuebles: [] });
+    grupos.get(k)!.inmuebles.push(i);
+  }
+  const sin = grupos.get("");
+  grupos.delete("");
+  return [...[...grupos.values()].filter((g) => g.inmuebles.length), ...(sin ? [sin] : [])];
+}
+
+/** Lista lateral de inmuebles, por proyecto: acceso directo a cada uno desde cualquier vista. */
+function ListaInmuebles({ datos, proyectos, selId, elegir, agregar, compacta }: { datos: Datos; proyectos: ProyectoPlano[] | null; selId: string | null; elegir: (id: string) => void; agregar: (proyectoId: string | null) => void; compacta?: boolean }) {
+  const grupos = porProyecto(datos.inmuebles, proyectos);
+  const conProyectos = grupos.some((g) => g.id);
   return (
-    <div className="flex flex-col gap-1">
-      {datos.inmuebles.map((i) => (
-        <button
-          key={i.id}
-          type="button"
-          onClick={() => elegir(i.id)}
-          aria-current={i.id === selId ? "true" : undefined}
-          className={`flex items-start gap-2 rounded-md px-2 py-2 text-left ${i.id === selId ? "bg-pn-navy text-white" : "hover:bg-pn-calido"}`}
-        >
-          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ESTADO_INFO[i.estado].color }} aria-hidden="true" />
-          <span className="min-w-0">
-            <span className={`block text-[13px] font-medium leading-snug ${compacta ? "" : "truncate"}`}>{i.nombre}</span>
-            <span className={`block text-[11.5px] ${i.id === selId ? "text-white/75" : "text-pn-sub"}`}>
-              {i.municipio || "Sin municipio"} · {ESTADO_INFO[i.estado].etiqueta}
-            </span>
-          </span>
-        </button>
+    <div className="flex flex-col gap-2">
+      {grupos.map((g) => (
+        <div key={g.id ?? "sin"} className="flex flex-col gap-0.5">
+          {conProyectos && (
+            <div className="flex items-center gap-1 px-1.5 pt-1">
+              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-pn-sub" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-pn-sub" title={g.nombre}>{g.nombre}</span>
+              {g.id && (
+                <button type="button" onClick={() => agregar(g.id)} title="Agregar otro inmueble a este proyecto" aria-label={`Agregar inmueble a ${g.nombre}`} className="rounded p-0.5 text-pn-navy hover:bg-pn-calido">
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+          {g.inmuebles.map((i) => (
+            <button
+              key={i.id}
+              type="button"
+              onClick={() => elegir(i.id)}
+              aria-current={i.id === selId ? "true" : undefined}
+              className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-left ${i.id === selId ? "bg-pn-navy text-white" : "hover:bg-pn-calido"}`}
+            >
+              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ESTADO_INFO[i.estado].color }} aria-hidden="true" />
+              <span className="min-w-0">
+                <span className={`block text-[13px] font-medium leading-snug ${compacta ? "" : "truncate"}`}>{i.nombre}</span>
+                <span className={`block text-[11.5px] ${i.id === selId ? "text-white/75" : "text-pn-sub"}`}>
+                  {i.municipio || "Sin municipio"} · {ESTADO_INFO[i.estado].etiqueta}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
       ))}
-      <button type="button" onClick={agregar} className="mt-1 flex items-center justify-center gap-1 rounded-md border border-dashed border-pn-acero px-2 py-2 text-[12.5px] text-pn-texto">
+      <button type="button" onClick={() => agregar(null)} className="mt-1 flex items-center justify-center gap-1 rounded-md border border-dashed border-pn-acero px-2 py-2 text-[12.5px] text-pn-texto">
         <Plus className="h-3.5 w-3.5" /> Nuevo inmueble
       </button>
     </div>
   );
 }
 
-/** Lista de la cartera (F-14): todos los inmuebles, con su estado. */
-function Cartera({ datos, elegir, agregar }: { datos: Datos; elegir: (id: string) => void; agregar: () => void }) {
+/** Cartera (F-14): todos los inmuebles o los de un proyecto, con su estado. */
+function Cartera({
+  datos, proyectos, filtro, setFiltro, elegir, agregar, cargarEjemplos,
+}: {
+  datos: Datos; proyectos: ProyectoPlano[] | null; filtro: string; setFiltro: (f: string) => void;
+  elegir: (id: string) => void; agregar: (proyectoId?: string | null) => void; cargarEjemplos: () => void;
+}) {
+  const lista = filtro ? datos.inmuebles.filter((i) => i.proyectoId === filtro) : datos.inmuebles;
+  const usados = new Set(datos.inmuebles.map((i) => i.proyectoId).filter(Boolean));
   return (
     <div className="flex flex-col gap-3">
       <section className="rounded-md border border-pn-borde bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-[13px] font-semibold text-pn-texto">Cartera de inmuebles</h3>
-          <button type="button" onClick={agregar} className="flex items-center gap-1 rounded-md bg-pn-navy px-2.5 py-1.5 text-[12.5px] font-medium text-white">
+          <button type="button" onClick={() => agregar()} className="flex shrink-0 items-center gap-1 rounded-md bg-pn-navy px-2.5 py-1.5 text-[12.5px] font-medium text-white">
             <Plus className="h-3.5 w-3.5" /> Nuevo inmueble
           </button>
         </div>
-        <p className="mb-2 text-[12.5px] text-pn-sub">Toca un inmueble para acercarte: de la cartera al municipio y de ahí al predio.</p>
-        <ul className="flex flex-col gap-1">
-          {datos.inmuebles.map((i) => (
-            <li key={i.id}>
-              <button type="button" onClick={() => elegir(i.id)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-pn-calido">
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: ESTADO_INFO[i.estado].color }} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium text-pn-texto">{i.nombre}</span>
-                  <span className="block text-[12px] text-pn-sub">
-                    {i.municipio || "Sin municipio"} · {ESTADO_INFO[i.estado].etiqueta}
-                    {i.perimetro.length >= 3 && ` · ${fmtM2(area(i.perimetro.map((v) => [v.lng, v.lat])))}`}
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 text-pn-sub" />
+        <label className="mb-2 block">
+          <span className="mb-1 block text-[12px] font-medium text-pn-sub">Proyecto</span>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value)} className="w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[13.5px] text-pn-texto">
+            <option value="">Todos los proyectos</option>
+            {(proyectos ?? []).map((p) => (
+              <option key={p.id} value={p.id}>{nombreProyecto(p)}{usados.has(p.id) ? "" : " (sin inmuebles)"}</option>
+            ))}
+          </select>
+        </label>
+        {filtro && <p className="mb-2 text-[12px] text-pn-sub">“Nuevo inmueble” lo agrega a este proyecto. En el mapa se ven solo los suyos.</p>}
+        {lista.length === 0 ? (
+          <div className="rounded-md bg-pn-calido px-3 py-3 text-[12.5px] text-pn-sub">
+            {filtro ? "Este proyecto todavía no tiene inmuebles." : "Todavía no hay inmuebles."} Usa “Nuevo inmueble” para empezar.
+            {!filtro && (
+              <button type="button" onClick={cargarEjemplos} className="mt-2 block font-medium text-pn-navy underline-offset-2 hover:underline">
+                Cargar inmuebles de ejemplo para practicar
               </button>
-            </li>
-          ))}
-        </ul>
+            )}
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {lista.map((i) => (
+              <li key={i.id}>
+                <button type="button" onClick={() => elegir(i.id)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-pn-calido">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: ESTADO_INFO[i.estado].color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] font-medium text-pn-texto">{i.nombre}</span>
+                    <span className="block truncate text-[12px] text-pn-sub">
+                      {i.municipio || "Sin municipio"} · {ESTADO_INFO[i.estado].etiqueta}
+                      {i.perimetro.length >= 3 && ` · ${fmtM2(area(i.perimetro.map((v) => [v.lng, v.lat])))}`}
+                      {!filtro && i.proyectoNombre && ` · ${i.proyectoNombre}`}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-pn-sub" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="rounded-md border border-pn-borde bg-white p-3" aria-label="Simbología de estados">
         <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-pn-sub">Estado del proyecto</h3>
@@ -985,7 +1174,6 @@ function Cartera({ datos, elegir, agregar }: { datos: Datos; elegir: (id: string
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11.5px] text-pn-sub">En la versión con base de datos, cada persona verá solo los inmuebles de sus proyectos; el administrador, todos.</p>
       </section>
     </div>
   );

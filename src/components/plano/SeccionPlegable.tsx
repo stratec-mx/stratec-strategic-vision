@@ -36,3 +36,18 @@ export function SeccionPlegable({
     </section>
   );
 }
+
+/** Apartado fijo (sin plegar): lo usa el panel por pestañas, donde se ve uno a la vez. */
+export function Apartado({ titulo, acciones, children }: { titulo?: ReactNode; acciones?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-md border border-pn-borde bg-white" aria-label={typeof titulo === "string" ? titulo : undefined}>
+      {(titulo || acciones) && (
+        <div className="flex items-center gap-2 px-3 pb-1 pt-2.5">
+          {titulo && <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-pn-texto">{titulo}</h3>}
+          {acciones}
+        </div>
+      )}
+      <div className={titulo || acciones ? "px-3 pb-3 pt-1" : "p-3"}>{children}</div>
+    </section>
+  );
+}

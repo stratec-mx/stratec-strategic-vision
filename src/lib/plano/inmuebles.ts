@@ -1,13 +1,13 @@
-// Datos del prototipo del módulo Inmuebles y plano.
+// Datos del módulo Inmuebles y plano.
 //
-// PROTOTIPO: todo se guarda solo en este navegador (localStorage) y con inmuebles ficticios.
-// Nada se escribe en la base de producción. Las tablas definitivas (sites, site_plans,
-// plan_features, building_levels, floor_plan_elements) van en el script 12 (Documento 04 §6).
+// Cada inmueble se guarda en este navegador (localStorage) al instante. Si pertenece a un proyecto
+// y la base ya tiene la columna site_plans.drawing (propuesta 14), además se sube a la base
+// (sites + site_plans, ver nube.ts) para verlo desde cualquier equipo.
 
 import { destino, type LngLat, type Orientacion } from "./geo";
 import { agregarMuro, cambiarEspacio, nivelVacio, nuevoId, type Croquis, type Nivel, type P } from "./croquis";
 import type { FotoRef } from "./fotos";
-import { ejemploTemixco, elementosTecnologiaBodega, ID_EJEMPLO_TEMIXCO } from "./ejemplos";
+import { ejemploTemixco, elementosTecnologiaBodega } from "./ejemplos";
 import { registrarPersonalizados, tipoSimbolo, type DatosCamara, type DatosElemento, type SimboloPersonal, type TipoSimbolo } from "./simbolos";
 
 export const ESTADOS = ["prospecto", "en_curso", "entregado", "suspendido"] as const;
@@ -168,6 +168,11 @@ export interface Inmueble {
   /** Cliente existente de la tabla clients (solo lectura). */
   clienteId?: string;
   clienteNombre?: string;
+  /** Proyecto del panel (tabla projects) al que pertenece. Un proyecto puede tener varios inmuebles. */
+  proyectoId?: string;
+  proyectoNombre?: string;
+  /** Copia en la base: sitio y plano, y la fecha de `actualizado` que se subió. */
+  nube?: { sitioId: string; planoId: string; subido: string };
   ubicacion?: { lng: number; lat: number; precision?: number; fecha: string };
   perimetro: VerticePredio[];
   metodo: MetodoMedicion;
@@ -188,9 +193,10 @@ export interface Datos {
   ejemploTemixco?: boolean;
 }
 
+// La clave conserva su nombre original para no perder lo ya capturado.
 const CLAVE = "stratec.plano.prototipo.v1";
 
-// ───────────────────────── Inmuebles ficticios ─────────────────────────
+// ───────────────────────── Inmuebles de ejemplo (ficticios) ─────────────────────────
 
 const ahora = () => new Date().toISOString();
 
@@ -224,6 +230,7 @@ function croquisDemo(): Croquis {
   return { niveles: [pb] };
 }
 
+/** Inmuebles ficticios para probar el módulo; solo se cargan si el usuario los pide. */
 export function datosIniciales(): Datos {
   const bodega: Inmueble = {
     id: nuevoId("i"),
@@ -258,8 +265,12 @@ export function datosIniciales(): Datos {
   };
 }
 
-export function nuevoInmueble(centro: LngLat): Inmueble {
+/** Lo que tiene quien entra por primera vez: ningún inmueble. */
+export const datosVacios = (): Datos => ({ version: 1, ejemploTemixco: true, inmuebles: [] });
+
+export function nuevoInmueble(centro: LngLat, proyecto?: { id: string; nombre: string; clienteId?: string; clienteNombre?: string }): Inmueble {
   return {
+    ...(proyecto ? { proyectoId: proyecto.id, proyectoNombre: proyecto.nombre, clienteId: proyecto.clienteId, clienteNombre: proyecto.clienteNombre } : {}),
     id: nuevoId("i"), nombre: "Inmueble nuevo", municipio: "", estado: "prospecto",
     ubicacion: { lng: centro[0], lat: centro[1], fecha: ahora() }, perimetro: [], metodo: "levantamiento_campo",
     colindancias: [], elementos: [], rutas: [], croquis: { niveles: [nivelVacio("Planta baja")] }, actualizado: ahora(),
@@ -311,18 +322,13 @@ export function cargar(): Datos {
       const d = JSON.parse(crudo) as Datos;
       if (d && d.version === 1 && Array.isArray(d.inmuebles)) {
         registrarPersonalizados(d.catalogo ?? []);
-        const n = normalizarDatos(d);
-        // El ejemplo del ayuntamiento se agrega una vez a quien ya tenía datos guardados.
-        if (!n.ejemploTemixco && !n.inmuebles.some((i) => i.id === ID_EJEMPLO_TEMIXCO)) {
-          return { ...n, ejemploTemixco: true, inmuebles: [ejemploTemixco(), ...n.inmuebles] };
-        }
-        return n;
+        return normalizarDatos(d);
       }
     }
   } catch {
     /* almacenamiento bloqueado o dañado: se empieza de nuevo */
   }
-  return datosIniciales();
+  return datosVacios();
 }
 
 export function guardar(d: Datos): boolean {

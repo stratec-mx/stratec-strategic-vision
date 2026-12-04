@@ -1,7 +1,7 @@
 // Hallazgos del inmueble (Documento 04 F-09 y §13 D-P7). Se capturan rápido en campo y se
 // completan después en cualquier equipo: teléfono, tableta o computadora.
 
-import { SeccionPlegable } from "./SeccionPlegable";
+import { Apartado } from "./SeccionPlegable";
 import { AlertTriangle, CheckCircle2, MapPin, Trash2 } from "lucide-react";
 import { SEVERIDAD_INFO, SEVERIDADES, type Hallazgo, type Inmueble, type Severidad } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
@@ -29,9 +29,8 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
     inm.croquis.niveles.flatMap((n) => n.simbolos.map((s) => ({ ...s, nivel: n.nombre }))).find((s) => s.id === h.elementoId);
 
   return (
-    <SeccionPlegable
-      id="ext-hallazgos"
-      titulo={`5 · Hallazgos (${hallazgos.length})`}
+    <Apartado
+      titulo={hallazgos.length ? `${hallazgos.length} ${hallazgos.length === 1 ? "hallazgo" : "hallazgos"}` : "Sin hallazgos"}
       acciones={
         <button
           type="button"
@@ -124,6 +123,6 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
           );
         })}
       </ul>
-    </SeccionPlegable>
+    </Apartado>
   );
 }
