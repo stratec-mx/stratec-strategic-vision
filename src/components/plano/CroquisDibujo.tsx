@@ -54,6 +54,24 @@ function geometriaAbertura(n: Nivel, ab: Abertura) {
   return { m, c, u, nrm, w, j1: mas(c, u, -w / 2), j2: mas(c, u, w / 2) };
 }
 
+/** Baranda en planta: pasamanos en dos líneas finas y postes cada ~30 cm. */
+function Baranda({ p1, p2, medio, color, esc }: { p1: P; p2: P; medio: number; color: string; esc: number }) {
+  const L = dist(p1, p2) || 1;
+  const nrm = { x: -(p2.y - p1.y) / L, y: (p2.x - p1.x) / L };
+  const postes = Math.max(2, Math.round(L / 0.3) + 1);
+  return (
+    <g pointerEvents="none">
+      {[-medio, medio].map((o) => (
+        <line key={o} x1={p1.x + nrm.x * o} y1={p1.y + nrm.y * o} x2={p2.x + nrm.x * o} y2={p2.y + nrm.y * o} stroke={color} strokeWidth={Math.max(0.012, 1 * esc)} />
+      ))}
+      {Array.from({ length: postes }, (_, i) => {
+        const q = { x: p1.x + ((p2.x - p1.x) * i) / (postes - 1), y: p1.y + ((p2.y - p1.y) * i) / (postes - 1) };
+        return <line key={`p${i}`} x1={q.x - nrm.x * medio} y1={q.y - nrm.y * medio} x2={q.x + nrm.x * medio} y2={q.y + nrm.y * medio} stroke={color} strokeWidth={Math.max(0.02, 1.6 * esc)} />;
+      })}
+    </g>
+  );
+}
+
 function AberturaSvg({ n, ab, sel, esc }: { n: Nivel; ab: Abertura; sel: boolean; esc: number }) {
   const g = geometriaAbertura(n, ab);
   if (!g) return null;
@@ -97,23 +115,10 @@ function AberturaSvg({ n, ab, sel, esc }: { n: Nivel; ab: Abertura; sel: boolean
   }
 
   if (clase === "barandal") {
-    // Baranda: pasamanos en dos líneas finas y postes cada ~30 cm sobre el hueco del muro.
-    const off = Math.min(m.grosor / 2.5, Math.max(0.025, 2.5 * esc));
-    const postes = Math.max(2, Math.round(w / 0.3) + 1);
-    const lado1 = [mas(j1, nrm, -off), mas(j2, nrm, -off)];
-    const lado2 = [mas(j1, nrm, off), mas(j2, nrm, off)];
     return (
       <g pointerEvents="none">
         {hueco}
-        {[lado1, lado2].map(([p, q], i) => (
-          <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={Math.max(0.012, 1 * esc)} />
-        ))}
-        {Array.from({ length: postes }, (_, i) => {
-          const q = { x: j1.x + ((j2.x - j1.x) * i) / (postes - 1), y: j1.y + ((j2.y - j1.y) * i) / (postes - 1) };
-          const a = mas(q, nrm, -off);
-          const b = mas(q, nrm, off);
-          return <line key={`p${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={Math.max(0.02, 1.6 * esc)} />;
-        })}
+        <Baranda p1={j1} p2={j2} medio={Math.min(m.grosor / 2.5, Math.max(0.025, 2.5 * esc))} color={color} esc={esc} />
       </g>
     );
   }
@@ -342,6 +347,13 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
         const b = vs.get(m.b);
         if (!a || !b) return null;
         const sel = es("muro", m.id);
+        if (m.barandal) {
+          return (
+            <g key={m.id} data-k="muro" data-id={m.id} style={{ cursor: "move" }}>
+              <Baranda p1={a} p2={b} medio={Math.max(m.grosor / 2, 2.5 * esc)} color={sel ? AZUL : TINTA} esc={esc} />
+            </g>
+          );
+        }
         if (m.virtual) {
           // Línea divisoria: punteada y delgada, sin grosor físico.
           return (

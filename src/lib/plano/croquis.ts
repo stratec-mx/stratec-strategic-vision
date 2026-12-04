@@ -30,7 +30,16 @@ export interface Muro {
    * espacios igual que un muro, pero no tiene grosor físico ni admite puertas o ventanas.
    */
   virtual?: boolean;
+  /**
+   * Barandal (balcón, mezanine, cubo de escalera): se traza como un muro y divide espacios,
+   * pero es una baranda delgada y no lleva puertas ni ventanas.
+   */
+  barandal?: boolean;
 }
+
+/** Clase de trazo: muro físico, línea divisoria o barandal. */
+export type ClaseMuro = "muro" | "divisoria" | "barandal";
+export const claseMuro = (m: Pick<Muro, "virtual" | "barandal">): ClaseMuro => (m.virtual ? "divisoria" : m.barandal ? "barandal" : "muro");
 
 /** Barandal: tramo de muro abierto con baranda (balcón, mezanine, cubo de escalera). */
 export type TipoAbertura = "puerta" | "ventana" | "barandal";
@@ -178,6 +187,8 @@ export const EPS = 0.01;
 export const GROSOR_INICIAL = 0.15;
 /** Grosor de cálculo de una línea divisoria (no tiene grosor físico). */
 export const GROSOR_VIRTUAL = 0.02;
+/** Grosor de dibujo de un barandal. */
+export const GROSOR_BARANDAL = 0.06;
 export const ANCHO_PUERTA = ANCHO_ABERTURA.abatible;
 export const ANCHO_VENTANA = ANCHO_ABERTURA.ventana;
 const AREA_MINIMA = 0.05;
@@ -435,7 +446,7 @@ function fusionarAlineados(nivel: Nivel, candidatos: string[]): Nivel {
     let cambio = false;
     for (const v of n.vertices.filter((x) => candidatos.includes(x.id))) {
       const ms = n.muros.filter((m) => m.a === v.id || m.b === v.id);
-      if (ms.length !== 2 || ms[0].grosor !== ms[1].grosor || !!ms[0].virtual !== !!ms[1].virtual) continue;
+      if (ms.length !== 2 || ms[0].grosor !== ms[1].grosor || claseMuro(ms[0]) !== claseMuro(ms[1])) continue;
       const vs = mapaVertices(n);
       const otro = (m: Muro) => vs.get(m.a === v.id ? m.b : m.a)!;
       const p = otro(ms[0]);
@@ -579,13 +590,20 @@ function verticeEn(n: Nivel, p: P): [Nivel, string] {
   return [{ ...n, vertices: [...n.vertices, v] }, v.id];
 }
 
-/** Agrega un muro de p a q. Con `virtual`, es una línea divisoria sin muro. */
-export function agregarMuro(n: Nivel, p: P, q: P, grosor = GROSOR_INICIAL, virtual = false): Nivel {
+function muroDeClase(base: { id: string; a: string; b: string }, clase: ClaseMuro, grosor: number): Muro {
+  if (clase === "divisoria") return { ...base, grosor: GROSOR_VIRTUAL, virtual: true };
+  if (clase === "barandal") return { ...base, grosor: GROSOR_BARANDAL, barandal: true };
+  return { ...base, grosor: grosor > 0 ? grosor : GROSOR_INICIAL };
+}
+
+/** Agrega un muro de p a q. `clase`: true o "divisoria" = línea divisoria; "barandal" = barandal. */
+export function agregarMuro(n: Nivel, p: P, q: P, grosor = GROSOR_INICIAL, clase: boolean | ClaseMuro = false): Nivel {
   if (dist(p, q) < EPS) return n;
   const [m1, a] = verticeEn(n, p);
   const [m2, b] = verticeEn(m1, q);
   if (a === b) return n;
-  const muro: Muro = virtual ? { id: nuevoId("m"), a, b, grosor: GROSOR_VIRTUAL, virtual: true } : { id: nuevoId("m"), a, b, grosor };
+  const c: ClaseMuro = clase === true ? "divisoria" : clase === false ? "muro" : clase;
+  const muro = muroDeClase({ id: nuevoId("m"), a, b }, c, grosor);
   const m3 = { ...m2, muros: [...m2.muros, muro] };
   return conEspacios(n, normalizar(m3));
 }
@@ -595,15 +613,18 @@ export function agregarMuro(n: Nivel, p: P, q: P, grosor = GROSOR_INICIAL, virtu
  * sus puertas y ventanas; al volverse físico toma el grosor indicado. Los espacios no cambian.
  */
 export function cambiarTipoMuro(n: Nivel, muroId: string, virtual: boolean, grosor = GROSOR_INICIAL): Nivel {
+  return cambiarClaseMuro(n, muroId, virtual ? "divisoria" : "muro", grosor);
+}
+
+/** Cambia un trazo entre muro físico, línea divisoria y barandal. Solo el muro físico conserva puertas y ventanas. */
+export function cambiarClaseMuro(n: Nivel, muroId: string, clase: ClaseMuro, grosor = GROSOR_INICIAL): Nivel {
   const muro = n.muros.find((m) => m.id === muroId);
-  if (!muro || !!muro.virtual === virtual) return n;
-  const nuevo: Muro = virtual
-    ? { id: muro.id, a: muro.a, b: muro.b, grosor: GROSOR_VIRTUAL, virtual: true }
-    : { id: muro.id, a: muro.a, b: muro.b, grosor: grosor > 0 ? grosor : GROSOR_INICIAL };
+  if (!muro || claseMuro(muro) === clase) return n;
+  const nuevo = muroDeClase({ id: muro.id, a: muro.a, b: muro.b }, clase, grosor);
   return {
     ...n,
     muros: n.muros.map((m) => (m.id === muroId ? nuevo : m)),
-    aberturas: virtual ? n.aberturas.filter((ab) => ab.muro !== muroId) : n.aberturas,
+    aberturas: clase !== "muro" ? n.aberturas.filter((ab) => ab.muro !== muroId) : n.aberturas,
   };
 }
 
@@ -649,7 +670,7 @@ export function fijarLargo(n: Nivel, muroId: string, largo: number): Nivel {
 
 export function cambiarGrosor(n: Nivel, muroId: string, grosor: number): Nivel {
   if (!(grosor > 0)) return n;
-  return { ...n, muros: n.muros.map((m) => (m.id === muroId && !m.virtual ? { ...m, grosor } : m)) };
+  return { ...n, muros: n.muros.map((m) => (m.id === muroId && claseMuro(m) === "muro" ? { ...m, grosor } : m)) };
 }
 
 /** Borra un muro: sus puertas y ventanas se van con él y, si dos espacios quedan unidos, se funden. */
@@ -681,7 +702,7 @@ export function acotarT(n: Nivel, muroId: string, t: number, ancho: number): num
 export const claseAbertura = (ab: Pick<Abertura, "tipo" | "subtipo">): ClaseAbertura =>
   ab.tipo === "ventana" || ab.tipo === "barandal" ? ab.tipo : ab.subtipo ?? "abatible";
 
-const esMuroFisico = (n: Nivel, muroId: string) => n.muros.some((m) => m.id === muroId && !m.virtual);
+const esMuroFisico = (n: Nivel, muroId: string) => n.muros.some((m) => m.id === muroId && claseMuro(m) === "muro");
 
 /** Ancho que cabe en el muro: el pedido, sin pasar del largo del muro (y no menos de 30 cm). */
 function anchoQueCabe(n: Nivel, muroId: string, ancho: number): number {
@@ -753,7 +774,7 @@ export function deslizarAbertura(n: Nivel, id: string, p: P, tol: number): Nivel
   const enPropio = propio ? proyectar(p, ...extremos(n, propio)) : null;
   let otro: { muro: Muro; t: number; d: number } | null = null;
   for (const m of n.muros) {
-    if (m.virtual || m.id === ab.muro || largoMuro(n, m) + EPS < ab.ancho) continue;
+    if (claseMuro(m) !== "muro" || m.id === ab.muro || largoMuro(n, m) + EPS < ab.ancho) continue;
     const pr = proyectar(p, ...extremos(n, m));
     if (pr.d < tol && (!otro || pr.d < otro.d)) otro = { muro: m, t: pr.t, d: pr.d };
   }
@@ -1111,7 +1132,7 @@ export function muroCercano(n: Nivel, p: P, tol: number, op?: { soloFisicos?: bo
   const vs = mapaVertices(n);
   let mejor: { muro: Muro; t: number; d: number } | null = null;
   for (const m of n.muros) {
-    if (op?.soloFisicos && m.virtual) continue;
+    if (op?.soloFisicos && claseMuro(m) !== "muro") continue;
     const pr = proyectar(p, vs.get(m.a)!, vs.get(m.b)!);
     if (pr.d < tol && (!mejor || pr.d < mejor.d)) mejor = { muro: m, t: pr.t, d: pr.d };
   }

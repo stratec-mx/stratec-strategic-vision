@@ -161,9 +161,12 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
     const b = vs.get(mu.b);
     if (!a || !b) continue;
     const virtual = (mu as { virtual?: boolean }).virtual;
+    const linea = `x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}"`;
     partes.push(
       virtual
-        ? `<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="#5E646E" stroke-width="2" stroke-dasharray="10 8"/>`
+        ? `<line ${linea} stroke="#5E646E" stroke-width="2" stroke-dasharray="10 8"/>`
+        : mu.barandal
+        ? `<line ${linea} stroke="#172333" stroke-width="5" stroke-dasharray="1.5 4.5"/><line ${linea} stroke="#172333" stroke-width="1.2"/>`
         : `<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="#172333" stroke-width="${Math.max(3, mu.grosor * k)}" stroke-linecap="square"/>`,
     );
     const L = largoMuro(n, mu);

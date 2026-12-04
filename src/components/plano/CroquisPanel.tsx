@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowUpDown, Copy, FlipHorizontal2, Plus, RotateCw, Trash2 } from "lucide-react";
 import {
   CLASES_ABERTURA, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
-  cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro, claseAbertura, escaleraInicial, fijarLargo, largoMuro,
+  cambiarEscalera, cambiarEspacio, cambiarClaseMuro, cambiarGrosor, claseAbertura, claseMuro, escaleraInicial, fijarLargo, largoMuro,
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
   TIPOS_ESPACIO, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
 } from "@/lib/plano/croquis";
@@ -256,7 +256,9 @@ function Propiedades(p: Props) {
   if (seleccion.k === "muro") {
     const m = nivel.muros.find((w) => w.id === seleccion.id);
     if (!m) return null;
-    const virtual = !!m.virtual;
+    const clase = claseMuro(m);
+    const virtual = clase === "divisoria";
+    const barandal = clase === "barandal";
     const conAberturas = nivel.aberturas.filter((ab) => ab.muro === m.id).length;
     const opcion = (activo: boolean, texto: string, alElegir: () => void) => (
       <button
@@ -270,29 +272,32 @@ function Propiedades(p: Props) {
     );
     return caja(
       <>
-        {titulo(virtual ? "Línea divisoria" : "Muro")}
+        {titulo(virtual ? "Línea divisoria" : barandal ? "Barandal" : "Muro")}
         <div className="mb-2 flex gap-1.5" role="group" aria-label="Tipo de trazo">
-          {opcion(!virtual, "Muro físico", () => aplicarNivel((n) => cambiarTipoMuro(n, m.id, false, p.grosor)))}
-          {opcion(virtual, "Línea divisoria", () => aplicarNivel((n) => cambiarTipoMuro(n, m.id, true)))}
+          {opcion(clase === "muro", "Muro", () => aplicarNivel((n) => cambiarClaseMuro(n, m.id, "muro", p.grosor)))}
+          {opcion(virtual, "Divisoria", () => aplicarNivel((n) => cambiarClaseMuro(n, m.id, "divisoria")))}
+          {opcion(barandal, "Barandal", () => aplicarNivel((n) => cambiarClaseMuro(n, m.id, "barandal")))}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <label>
             <span className={etiqueta}>Largo (cota)</span>
-            <Numero etiquetaAria={virtual ? "Largo de la línea en metros" : "Largo del muro en metros"} valor={largoMuro(nivel, m)} min={0.05} onCambio={(v) => aplicarNivel((n) => fijarLargo(n, m.id, v))} sufijo="m" />
+            <Numero etiquetaAria={virtual ? "Largo de la línea en metros" : barandal ? "Largo del barandal en metros" : "Largo del muro en metros"} valor={largoMuro(nivel, m)} min={0.05} onCambio={(v) => aplicarNivel((n) => fijarLargo(n, m.id, v))} sufijo="m" />
           </label>
-          {!virtual && (
+          {clase === "muro" && (
             <label>
               <span className={etiqueta}>Grosor</span>
               <Numero etiquetaAria="Grosor del muro en centímetros" valor={m.grosor * 100} min={1} onCambio={(v) => aplicarNivel((n) => cambiarGrosor(n, m.id, v / 100))} sufijo="cm" />
             </label>
           )}
         </div>
-        {virtual ? (
+        {barandal ? (
+          <p className="mt-2 text-[12px] text-pn-sub">Baranda de balcón, mezanine o cubo de escalera. Se mueve y se alarga como un muro y divide los espacios, pero no lleva puertas ni ventanas.</p>
+        ) : virtual ? (
           <p className="mt-2 text-[12px] text-pn-sub">Delimita pasillos, zonas o cajones donde no hay muro. Divide los espacios igual que un muro, pero no tiene grosor ni lleva puertas o ventanas.</p>
         ) : (
           <p className="mt-2 text-[12px] text-pn-sub">
             Al cambiar el largo se mueve la esquina y se ajustan los espacios que comparten el muro.
-            {conAberturas > 0 && ` Si lo cambias a línea divisoria se quitan sus ${conAberturas === 1 ? "puerta o ventana" : `${conAberturas} puertas o ventanas`}.`}
+            {conAberturas > 0 && ` Si lo cambias a divisoria o barandal se quitan sus ${conAberturas === 1 ? "puerta o ventana" : `${conAberturas} puertas o ventanas`}.`}
           </p>
         )}
       </>,

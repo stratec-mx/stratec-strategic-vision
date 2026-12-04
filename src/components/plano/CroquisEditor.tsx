@@ -53,12 +53,12 @@ const AYUDA: Record<string, string> = {
   divisoria: "Delimita pasillos, zonas o cajones de estacionamiento donde no hay muro. Se traza igual que un muro: toca en cada esquina. Divide los espacios, pero no lleva puertas ni ventanas.",
   puerta: "Elige el tipo de puerta junto al botón y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
   ventana: "Toca un muro para poner una ventana. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
-  barandal: "Toca un muro para poner un barandal (balcón, mezanine, cubo de escalera). Después ajusta su largo o haz que cubra todo el muro.",
+  barandal: "Traza el barandal igual que un muro: toca en cada esquina (balcón, mezanine, cubo de escalera). Puedes escribir el largo y pulsar Enter. Doble toque o Esc para terminar.",
   escalera: "Elige el tipo junto al botón y toca dónde va. Después gírala con el círculo azul y elige a qué nivel llega.",
   ruta: "Toca cada punto de la ruta de evacuación, en orden hacia la salida. Doble toque o “Terminar ruta” para cerrar.",
 };
 
-const dibujaTramos = (h: HerramientaCroquis) => h === "muro" || h === "divisoria";
+const dibujaTramos = (h: HerramientaCroquis) => h === "muro" || h === "divisoria" || h === "barandal";
 
 const ESPERA_ARRASTRE = 6; // píxeles
 const ESPERA_MANTENER = 450; // ms: mantener presionado un muro o esquina lo elige sin cambiar de herramienta
@@ -246,8 +246,8 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       // Al llegar a una esquina o a un muro que ya existe, el muro termina (cierra el recinto).
       const existia = nivel.vertices.some((v) => dist(v, p) < EPS) || !!muroCercano(nivel, p, EPS);
       const desde = cadena;
-      const virtual = herramienta === "divisoria";
-      aplicarNivel((n) => agregarMuro(n, desde, p, grosor, virtual));
+      const clase = herramienta === "divisoria" ? "divisoria" : herramienta === "barandal" ? "barandal" : "muro";
+      aplicarNivel((n) => agregarMuro(n, desde, p, grosor, clase));
       setLargo("");
       setCadena(existia ? null : p);
     },
@@ -272,19 +272,19 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
       if (!nivel) return;
       if (dibujaTramos(herramienta)) {
         colocarMuro(ajustar(raw, cadena).p);
-      } else if (herramienta === "puerta" || herramienta === "ventana" || herramienta === "barandal") {
+      } else if (herramienta === "puerta" || herramienta === "ventana") {
         const m = muroCercano(nivel, raw, 16 * esc, { soloFisicos: true });
         if (!m) {
           setAviso(
             muroCercano(nivel, raw, 16 * esc)
-              ? "Las líneas divisorias no llevan puertas, ventanas ni barandales. Cámbiala a muro físico si hace falta."
-              : "Toca sobre un muro: las puertas, ventanas y barandales van sobre un muro.",
+              ? "Las líneas divisorias y los barandales no llevan puertas ni ventanas. Cámbialo a muro físico si hace falta."
+              : "Toca sobre un muro: las puertas y ventanas van pegadas a un muro.",
           );
           return;
         }
         // La abertura nueva queda seleccionada en el siguiente render.
         pendienteAbertura.current = new Set(nivel.aberturas.map((a) => a.id));
-        const clase = herramienta === "ventana" || herramienta === "barandal" ? herramienta : clasePuerta;
+        const clase = herramienta === "ventana" ? "ventana" : clasePuerta;
         aplicarNivel((n) => agregarAbertura(n, m.muro.id, m.t, clase));
       } else if (herramienta === "escalera") {
         const p = ajustar(raw).p;
@@ -579,7 +579,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     if (ar.k === "tocado") {
       // Toque corto: con muro, puerta, ventana, barandal o ruta la herramienta actúa; con las demás se elige.
       if (ar.mantenido) return;
-      if (dibujaTramos(herramienta) || herramienta === "ruta" || herramienta === "puerta" || herramienta === "ventana" || herramienta === "barandal") colocar(aMundo(e.clientX, e.clientY));
+      if (dibujaTramos(herramienta) || herramienta === "ruta" || herramienta === "puerta" || herramienta === "ventana") colocar(aMundo(e.clientX, e.clientY));
       else setSeleccion({ k: ar.obj, id: ar.id });
       return;
     }
@@ -718,7 +718,12 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
             {/* Tramo en curso */}
             {previo && (
               <g pointerEvents="none">
-                {herramienta === "divisoria" ? (
+                {herramienta === "barandal" ? (
+                  <g>
+                    <line x1={previo.desde.x} y1={previo.desde.y} x2={previo.hasta.x} y2={previo.hasta.y} stroke="#1D4ED8" strokeWidth={Math.max(0.06, 6 * esc)} strokeOpacity={0.5} strokeDasharray={`${1.5 * esc} ${4 * esc}`} />
+                    <line x1={previo.desde.x} y1={previo.desde.y} x2={previo.hasta.x} y2={previo.hasta.y} stroke="#1D4ED8" strokeWidth={Math.max(0.012, 1 * esc)} />
+                  </g>
+                ) : herramienta === "divisoria" ? (
                   <line x1={previo.desde.x} y1={previo.desde.y} x2={previo.hasta.x} y2={previo.hasta.y} stroke="#1D4ED8" strokeWidth={Math.max(0.015, 1.6 * esc)} strokeDasharray={`${7 * esc} ${4 * esc}`} />
                 ) : (
                   <line x1={previo.desde.x} y1={previo.desde.y} x2={previo.hasta.x} y2={previo.hasta.y} stroke="#1D4ED8" strokeWidth={grosor} strokeOpacity={0.45} strokeLinecap="square" />
@@ -778,7 +783,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
                 m
               </label>
               <button type="button" onClick={colocarConLargo} className="rounded-md bg-pn-navy px-3 py-1.5 text-[13px] font-medium text-white">Poner tramo</button>
-              <button type="button" onClick={terminarCadena} className="rounded-md border border-pn-borde px-3 py-1.5 text-[13px]">{herramienta === "divisoria" ? "Terminar línea" : "Terminar muro"}</button>
+              <button type="button" onClick={terminarCadena} className="rounded-md border border-pn-borde px-3 py-1.5 text-[13px]">{herramienta === "divisoria" ? "Terminar línea" : herramienta === "barandal" ? "Terminar barandal" : "Terminar muro"}</button>
             </div>
           )}
           {herramienta === "ruta" && ruta.length > 0 && (

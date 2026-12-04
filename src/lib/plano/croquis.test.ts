@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ANCHO_ABERTURA, GROSOR_VIRTUAL, agregarAbertura, agregarEscalera, agregarMuro, anguloHacia, areaConSigno, borrarEscalera,
-  borrarMuro, cambiarAbertura, cambiarClaseAbertura, cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro,
+  borrarMuro, cambiarAbertura, cambiarClaseMuro, claseMuro, cambiarClaseAbertura, cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro,
   claseAbertura, deslizarAbertura, detectarCaras, dentro, escaleraAMundo, escaleraInicial, fijarLargo, giroConPaso, iman,
   largoMuro, manijaGiro, moverMuro, moverVertice, muroCercano, nivelVacio, normalizarGiro, poligonoEspacio,
   posicionAbertura, puntoInterior, replicarNivel, seSaleDelPredio, superficie, trazoEscalera,
@@ -142,6 +142,18 @@ describe("croquis: puertas y ventanas", () => {
     n = agregarAbertura(n, n.muros[0].id, 0.5, "ventana");
     n = borrarMuro(n, n.muros[0].id);
     expect(n.aberturas).toHaveLength(0);
+  });
+
+  it("barandal trazado como muro: divide espacios, no admite puertas y se puede volver muro", () => {
+    let n = cuarto();
+    const antes = n.espacios.length;
+    n = agregarMuro(n, { x: 0, y: 2 }, { x: 10, y: 2 }, 0.15, "barandal");
+    const b = n.muros.find((m) => m.barandal)!;
+    expect(claseMuro(b)).toBe("barandal");
+    expect(n.espacios.length).toBe(antes + 1);
+    expect(agregarAbertura(n, b.id, 0.5, "puerta").aberturas).toHaveLength(0);
+    n = cambiarClaseMuro(n, b.id, "muro", 0.15);
+    expect(claseMuro(n.muros.find((m) => m.id === b.id)!)).toBe("muro");
   });
 
   it("barandal: va sobre un muro, puede cubrirlo completo y cambiar a ventana", () => {
