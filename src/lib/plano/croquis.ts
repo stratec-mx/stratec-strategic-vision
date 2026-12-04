@@ -687,6 +687,34 @@ export function borrarMuro(n: Nivel, muroId: string): Nivel {
   return conEspacios(n, fusionarAlineados(m, [muro.a, muro.b]));
 }
 
+/** Lados de un espacio como pares de vértices. */
+const ladosEspacio = (e: Espacio): [string, string][] => e.vertices.map((v, i) => [v, e.vertices[(i + 1) % e.vertices.length]]);
+const mismoLado = (m: Muro, [a, b]: [string, string]) => (m.a === a && m.b === b) || (m.a === b && m.b === a);
+
+/**
+ * Muros que hay que quitar para que desaparezca un espacio: los que no comparte con otro espacio.
+ * Si todos los comparte (un cuarto rodeado de otros), los que comparte con su vecino más grande,
+ * con el que se une.
+ */
+export function murosParaBorrarEspacio(n: Nivel, id: string): Muro[] {
+  const e = n.espacios.find((x) => x.id === id);
+  if (!e) return [];
+  const propios = ladosEspacio(e)
+    .map((l) => n.muros.find((m) => mismoLado(m, l)))
+    .filter((m): m is Muro => !!m);
+  const otros = n.espacios.filter((x) => x.id !== id);
+  const de = (o: Espacio) => propios.filter((m) => ladosEspacio(o).some((l) => mismoLado(m, l)));
+  const exclusivos = propios.filter((m) => !otros.some((o) => de(o).includes(m)));
+  if (exclusivos.length) return exclusivos;
+  const vecinos = otros.filter((o) => de(o).length > 0).sort((a, b) => superficie(poligonoEspacio(n, b)) - superficie(poligonoEspacio(n, a)));
+  return vecinos.length ? de(vecinos[0]) : [];
+}
+
+/** Borra un espacio quitando sus muros (ver `murosParaBorrarEspacio`). Las puertas de esos muros se van con ellos. */
+export function borrarEspacio(n: Nivel, id: string): Nivel {
+  return murosParaBorrarEspacio(n, id).reduce((acc, m) => borrarMuro(acc, m.id), n);
+}
+
 // ───────────────────────── Puertas y ventanas ─────────────────────────
 
 /** Limita la posición para que la abertura quepa completa dentro del muro. */

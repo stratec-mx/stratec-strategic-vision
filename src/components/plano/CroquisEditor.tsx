@@ -7,7 +7,7 @@ import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
 import {
   EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
-  agregarMuro, anguloHacia, asentar, borrarAbertura, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
+  agregarMuro, anguloHacia, asentar, borrarAbertura, borrarEspacio, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
   escaleraInicial, giroConPaso, iman, moverVerticesLibre, muroCercano, nuevoId, predioACroquis,
   type Croquis, type Nivel, type P, type ResultadoIman, type SubtipoPuerta, type TipoEscalera,
 } from "@/lib/plano/croquis";
@@ -329,10 +329,7 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
     else if (k === "escalera") aplicarCroquis((cc) => borrarEscalera(cc, nivel.id, id));
     else if (k === "simbolo") aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.filter((s) => s.id !== id) }));
     else if (k === "ruta") aplicarNivel((n) => ({ ...n, rutas: n.rutas.filter((r) => r.id !== id) }));
-    else if (k === "espacio") {
-      setAviso("Un espacio se forma con sus muros: para quitarlo, borra uno de sus muros.");
-      return;
-    }
+    else if (k === "espacio") aplicarNivel((n) => borrarEspacio(n, id));
     setSeleccion(null);
   }, [seleccion, nivel, aplicarNivel, aplicarCroquis]);
 

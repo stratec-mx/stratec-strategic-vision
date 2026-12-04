@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ANCHO_ABERTURA, GROSOR_VIRTUAL, agregarAbertura, agregarEscalera, agregarMuro, anguloHacia, areaConSigno, borrarEscalera,
-  borrarMuro, cambiarAbertura, cambiarClaseMuro, claseMuro, cambiarClaseAbertura, cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro,
+  borrarEspacio, borrarMuro, cambiarAbertura, cambiarClaseMuro, claseMuro, cambiarClaseAbertura, cambiarEscalera, cambiarEspacio, cambiarGrosor, cambiarTipoMuro,
   claseAbertura, deslizarAbertura, detectarCaras, dentro, escaleraAMundo, escaleraInicial, fijarLargo, giroConPaso, iman,
   largoMuro, manijaGiro, moverMuro, moverVertice, muroCercano, nivelVacio, normalizarGiro, poligonoEspacio,
   posicionAbertura, puntoInterior, replicarNivel, seSaleDelPredio, superficie, trazoEscalera,
@@ -168,6 +168,34 @@ describe("croquis: puertas y ventanas", () => {
     expect(n.aberturas[0].ancho).toBeCloseTo(largoMuro(n, muro), 6);
     n = cambiarClaseAbertura(n, b.id, "ventana");
     expect(claseAbertura(n.aberturas[0])).toBe("ventana");
+  });
+});
+
+describe("croquis: borrar espacios", () => {
+  it("un cuarto solo: se van sus muros", () => {
+    const c = cuarto();
+    const r = borrarEspacio(c, c.espacios[0].id);
+    expect(r.espacios).toHaveLength(0);
+    expect(r.muros).toHaveLength(0);
+  });
+
+  it("dos cuartos: se borra uno y el muro compartido se queda", () => {
+    let n = cuarto();
+    n = agregarMuro(n, { x: 4, y: 0 }, { x: 4, y: 6 });
+    expect(n.espacios).toHaveLength(2);
+    const chico = [...n.espacios].sort((a, b) => superficie(poligonoEspacio(n, a)) - superficie(poligonoEspacio(n, b)))[0];
+    n = borrarEspacio(n, chico.id);
+    expect(n.espacios).toHaveLength(1);
+    expect(areas(n)).toEqual([36]);
+  });
+
+  it("un cuarto rodeado de otro: se une con su vecino", () => {
+    let n = cuarto();
+    n = cadena(n, [{ x: 3, y: 2 }, { x: 5, y: 2 }, { x: 5, y: 4 }, { x: 3, y: 4 }]);
+    const interior = n.espacios.find((e) => Math.abs(superficie(poligonoEspacio(n, e)) - 4) < 0.01)!;
+    expect(interior).toBeTruthy();
+    n = borrarEspacio(n, interior.id);
+    expect(n.espacios.some((e) => Math.abs(superficie(poligonoEspacio(n, e)) - 4) < 0.01)).toBe(false);
   });
 });
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowUpDown, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, RotateCw, Trash2 } from "lucide-react";
 import {
-  CLASES_ABERTURA, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
+  CLASES_ABERTURA, ETIQUETA_ABERTURA, borrarEspacio, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
   cambiarEscalera, cambiarEspacio, cambiarClaseMuro, cambiarGrosor, claseAbertura, claseMuro, escaleraInicial, fijarLargo, largoMuro,
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
   TIPOS_ESPACIO, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
@@ -228,11 +228,11 @@ export function CroquisPanel(p: Props) {
         ) : (
           <ul className="flex flex-col gap-1">
             {nivel.espacios.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => p.setSeleccion({ k: "espacio", id: e.id })}
-                  className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] ${seleccion?.k === "espacio" && seleccion.id === e.id ? "bg-[#DBE7FB]" : "hover:bg-pn-calido"}`}
+                  className={`flex min-w-0 flex-1 items-center justify-between rounded px-2 py-1.5 text-left text-[13px] ${seleccion?.k === "espacio" && seleccion.id === e.id ? "bg-[#DBE7FB]" : "hover:bg-pn-calido"}`}
                 >
                   <span>
                     {e.nombre}
@@ -240,6 +240,15 @@ export function CroquisPanel(p: Props) {
                   </span>
                   <span className="tnum text-pn-sub">≈ {fmt(superficie(poligonoEspacio(nivel, e)))} m²</span>
                 </button>
+                <BotonBorrar
+                  tamano="chico"
+                  etiqueta={`Borrar ${e.nombre}`}
+                  title={`Borrar ${e.nombre}: se quitan sus muros (los que comparte con otro espacio se quedan). Deshacer con Ctrl+Z`}
+                  onClick={() => {
+                    aplicarNivel((n) => borrarEspacio(n, e.id));
+                    if (seleccion?.k === "espacio" && seleccion.id === e.id) p.setSeleccion(null);
+                  }}
+                />
               </li>
             ))}
           </ul>
@@ -291,13 +300,11 @@ function Propiedades(p: Props) {
   if (!seleccion) return null;
   // Borrar: un solo botón rojo con papelera en el encabezado de lo seleccionado (también Supr o Retroceso).
   const etiquetaBorrar =
-    seleccion.k === "vertice" ? "Borrar los muros de esta esquina" : seleccion.k === "muro" ? "Borrar" : seleccion.k === "ruta" ? "Borrar ruta" : "Borrar";
+    seleccion.k === "vertice" ? "Borrar los muros de esta esquina" : seleccion.k === "muro" ? "Borrar" : seleccion.k === "ruta" ? "Borrar ruta" : seleccion.k === "espacio" ? "Borrar el espacio (quita sus muros)" : "Borrar";
   const titulo = (t: string) => (
     <div className="mb-2 flex items-center justify-between gap-2">
       <h3 className="text-[13px] font-semibold text-pn-texto">{t}</h3>
-      {seleccion.k !== "espacio" && (
-        <BotonBorrar etiqueta={etiquetaBorrar} title={`${etiquetaBorrar} (Supr) · Deshacer con Ctrl+Z`} onClick={p.borrarSeleccion} tamano="chico" />
-      )}
+      <BotonBorrar etiqueta={etiquetaBorrar} title={`${etiquetaBorrar} (Supr) · Deshacer con Ctrl+Z`} onClick={p.borrarSeleccion} tamano="chico" />
     </div>
   );
   const caja = (hijos: React.ReactNode) => <section className="rounded-md border-2 border-[#1D4ED8]/40 bg-white p-3" aria-label="Lo seleccionado">{hijos}</section>;
