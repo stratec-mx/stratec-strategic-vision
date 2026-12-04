@@ -358,7 +358,7 @@ export default function Inmuebles() {
 
   // Supr o Retroceso borran el vértice elegido del predio.
   useEffect(() => {
-    if (herramienta !== "editar" || verticeSel === null) return;
+    if ((herramienta !== "editar" && herramienta !== "navegar") || verticeSel === null) return;
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
@@ -774,7 +774,7 @@ export default function Inmuebles() {
           )}
 
           {/* Edición: borrar el vértice elegido */}
-          {herramienta === "editar" && verticeSel !== null && sel && (
+          {(herramienta === "editar" || herramienta === "navegar") && verticeSel !== null && sel && (
             <div className="absolute inset-x-2 bottom-8 flex items-center justify-between gap-2 rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[340px]">
               <span className="text-[13px] font-semibold text-pn-texto">
                 Vértice {verticeSel + 1} <span className="font-normal text-pn-sub">· Supr para borrarlo</span>
@@ -827,9 +827,10 @@ export default function Inmuebles() {
           }`}
         >
           <div className="lg:w-[360px]">
-          <div className="mb-2 hidden items-center justify-end gap-2 lg:flex">
-            <span className="text-[12px] text-pn-sub">Ocultar panel</span>
+          {/* A la izquierda: a la derecha quedaba bajo la barra de desplazamiento del panel. */}
+          <div className="mb-2 hidden items-center justify-start gap-2 lg:flex">
             <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
+            <span className="text-[12px] text-pn-sub">Ocultar panel</span>
           </div>
           {sel ? (
             <PanelExterior

@@ -132,6 +132,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       map.addLayer({ id: "gps-precision", type: "fill", source: "gps", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#2563EB", "fill-opacity": 0.12 } });
       map.addLayer({ id: "predio-relleno", type: "fill", source: "predio", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#0B1F3A", "fill-opacity": 0.1 } });
       map.addLayer({ id: "predio-borde", type: "line", source: "predio", paint: { "line-color": "#0B1F3A", "line-width": 3 } });
+      // Franja invisible y ancha sobre el borde: para tomar un lado con el dedo o el cursor y moverlo.
+      map.addLayer({ id: "predio-toque", type: "line", source: "predio", filter: ["!=", ["get", "lado"], true], paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 18 } });
       map.addLayer({ id: "predio-lado-sel", type: "line", source: "predio", filter: ["==", ["get", "lado"], true], paint: { "line-color": "#F59E0B", "line-width": 6 } });
       map.addLayer({ id: "conos-relleno", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], ["case", ["get", "sel"], 0.42, 0.3], ["case", ["get", "sel"], 0.28, 0.16]] } });
       map.addLayer({ id: "conos-borde", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.5, "line-opacity": 0.7 } });
@@ -178,11 +180,77 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     map.on("zoom", alZoom);
     alZoom();
 
+    // Arrastrar un lado del predio (sin entrar a "Mover vértices"): se mueven sus dos esquinas.
+    const empezarLado = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
+      const s = cb.current.sel;
+      const h = cb.current.herramienta;
+      if ((h !== "navegar" && h !== "editar") || !s || s.perimetro.length < 3) return;
+      const oe = e.originalEvent as MouseEvent | TouchEvent;
+      if ("touches" in oe && oe.touches.length > 1) return;
+      if ("button" in oe && oe.button !== 0) return;
+      const per = s.perimetro;
+      let lado = -1;
+      let mejor = Infinity;
+      per.forEach((v, i) => {
+        const w = per[(i + 1) % per.length];
+        const a = map.project([v.lng, v.lat]);
+        const b = map.project([w.lng, w.lat]);
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        const d = Math.hypot(e.point.x - (a.x + t * dx), e.point.y - (a.y + t * dy));
+        if (d < mejor) {
+          mejor = d;
+          lado = i;
+        }
+      });
+      if (lado < 0 || mejor > 14) return;
+      e.preventDefault(); // que el mapa no se desplace
+      const j = (lado + 1) % per.length;
+      const ini = e.lngLat;
+      const [o1, o2] = [per[lado], per[j]];
+      const lienzo = map.getCanvas();
+      let movio = false;
+      const mover = (ev: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+        const dl = ev.lngLat.lng - ini.lng;
+        const dt = ev.lngLat.lat - ini.lat;
+        if (!movio && Math.hypot(ev.point.x - e.point.x, ev.point.y - e.point.y) < 4) return;
+        movio = true;
+        lienzo.style.cursor = "grabbing";
+        cb.current.onMoverVertice(lado, [o1.lng + dl, o1.lat + dt]);
+        cb.current.onMoverVertice(j, [o2.lng + dl, o2.lat + dt]);
+      };
+      const soltar = () => {
+        map.off("mousemove", mover);
+        map.off("touchmove", mover);
+        map.off("mouseup", soltar);
+        map.off("touchend", soltar);
+        lienzo.style.cursor = "";
+        if (!movio) cb.current.onElegirLado(lado);
+      };
+      map.on("mousemove", mover);
+      map.on("touchmove", mover);
+      map.on("mouseup", soltar);
+      map.on("touchend", soltar);
+    };
+    map.on("mousedown", "predio-toque", empezarLado);
+    map.on("touchstart", "predio-toque", empezarLado);
+    map.on("mouseenter", "predio-toque", () => {
+      const h = cb.current.herramienta;
+      if (h === "navegar" || h === "editar") map.getCanvas().style.cursor = "move";
+    });
+    map.on("mouseleave", "predio-toque", () => {
+      map.getCanvas().style.cursor = "";
+    });
+
     map.on("click", (e) => {
       const h = cb.current.herramienta;
       if (h === "ubicar" || h === "vertices" || h === "medidas" || h === "hallazgo" || h.startsWith("simbolo:")) cb.current.onClicMapa([e.lngLat.lng, e.lngLat.lat]);
       else if (h === "editar" && e.originalEvent.target === map.getCanvas()) cb.current.onElegirVertice(null);
-      else if (h === "navegar" && e.originalEvent.target === map.getCanvas()) cb.current.onElegirElemento(null);
+      else if (h === "navegar" && e.originalEvent.target === map.getCanvas()) {
+        cb.current.onElegirElemento(null);
+        cb.current.onElegirVertice(null);
+      }
     });
 
     return () => {
@@ -413,8 +481,9 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       }
     }
 
-    // Edición del predio: un punto por vértice (arrastrar, o tocar para elegirlo) y un "+" a la mitad de cada lado.
-    if (sel && herramienta === "editar" && sel.perimetro.length >= 3) {
+    // Edición del predio: un punto por vértice (arrastrar, o tocar para elegirlo) y, con "Mover vértices",
+    // un "+" a la mitad de cada lado. Las esquinas se arrastran también sin entrar a ese modo.
+    if (sel && (herramienta === "editar" || herramienta === "navegar") && sel.perimetro.length >= 3) {
       const per = sel.perimetro;
       per.forEach((v, i) => {
         poner(
@@ -442,6 +511,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           },
         );
         const w = per[(i + 1) % per.length];
+        if (herramienta !== "editar") return;
         poner(
           `medio:${i}`,
           [(v.lng + w.lng) / 2, (v.lat + w.lat) / 2],

@@ -873,9 +873,10 @@ export function CroquisEditor({ croquis, onChange, predio, crearPersonal, onHall
         className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:overflow-hidden ${verLateral ? "lg:w-[330px] lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:opacity-0"}`}
       >
         <div className="lg:w-[330px]">
-        <div className="mb-2 hidden items-center justify-end gap-2 lg:flex">
-          <span className="text-[12px] text-pn-sub">Ocultar panel</span>
+        {/* A la izquierda: a la derecha quedaba bajo la barra de desplazamiento del panel. */}
+        <div className="mb-2 hidden items-center justify-start gap-2 lg:flex">
           <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
+          <span className="text-[12px] text-pn-sub">Ocultar panel</span>
         </div>
         <CroquisPanel
           onHallazgo={onHallazgo}
