@@ -532,8 +532,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       }
     }
 
-    // Edición del predio: un punto por vértice (arrastrar, o tocar para elegirlo) y, con "Mover vértices",
-    // un "+" a la mitad de cada lado. Las esquinas se arrastran también sin entrar a ese modo.
+    // Edición del predio: un punto por vértice (arrastrar, o tocar para elegirlo) y un "+" a la mitad
+    // de cada lado (con "Mover vértices" en todos; si no, en los lados del vértice elegido). Las esquinas se arrastran también sin entrar a ese modo.
     if (sel && (herramienta === "editar" || herramienta === "navegar") && sel.perimetro.length >= 3) {
       const per = sel.perimetro;
       per.forEach((v, i) => {
@@ -562,7 +562,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           },
         );
         const w = per[(i + 1) % per.length];
-        if (herramienta !== "editar") return;
+        // Sin "Mover vértices", el "+" aparece solo en los dos lados del vértice elegido.
+        if (herramienta !== "editar" && verticeSel !== i && verticeSel !== (i + 1) % per.length) return;
         poner(
           `medio:${i}`,
           [(v.lng + w.lng) / 2, (v.lat + w.lat) / 2],

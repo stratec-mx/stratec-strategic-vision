@@ -330,6 +330,17 @@ export default function Inmuebles() {
     setVerticeSel(k);
   };
 
+  /** Agrega un vértice a la mitad del lado anterior (-1) o siguiente (1) del vértice k, y lo elige. */
+  const agregarJunto = (k: number, lado: -1 | 1) => {
+    const per = sel?.perimetro ?? [];
+    const n = per.length;
+    if (n < 2) return;
+    const otro = per[(k + lado + n) % n];
+    const p: LngLat = [(per[k].lng + otro.lng) / 2, (per[k].lat + otro.lat) / 2];
+    // Antes del vértice 1 se agrega al final: es el mismo lugar y conserva la colindancia del último lado.
+    insertarVertice(lado === 1 ? k + 1 : k === 0 ? n : k, p);
+  };
+
   const borrarVertice = (k: number) => {
     cambiar((i) => {
       if (i.perimetro.length <= 3) return i;
@@ -702,7 +713,7 @@ export default function Inmuebles() {
 
           {/* Predio por medidas: cada lado con su largo y su rumbo (del plano del cliente o de cinta/distanciómetro) */}
           {herramienta === "medidas" && (
-            <div className="absolute inset-x-2 bottom-8 max-h-[70%] overflow-y-auto rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[380px]">
+            <div className="absolute inset-x-2 bottom-8 max-h-[70%] overflow-y-auto rounded-lg border border-pn-borde bg-white/95 p-3 shadow-lg sm:left-auto sm:w-[380px]">
               <div className="mb-1 text-[13px] font-semibold text-pn-texto">Predio por medidas</div>
               <p className="mb-2 text-[12px] text-pn-sub">Toca el mapa para mover el punto de inicio (esquina 1). Cada lado: largo y hacia dónde va. El último lado se cierra solo.</p>
               <ol className="flex flex-col gap-1.5">
@@ -766,7 +777,7 @@ export default function Inmuebles() {
 
           {/* Trazo a mano: los vértices se ponen tocando el mapa */}
           {herramienta === "vertices" && (
-            <div className="absolute inset-x-2 bottom-8 rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[340px]">
+            <div className="absolute inset-x-2 bottom-8 rounded-lg border border-pn-borde bg-white/95 p-3 shadow-lg sm:left-auto sm:w-[340px]">
               <div className="mb-2 text-[13px] font-semibold text-pn-texto">Vértices a mano · {recorrido.length}</div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setRecorrido((r) => r.slice(0, -1))} disabled={!recorrido.length} className="rounded-md border border-pn-borde py-2.5 text-[13px] disabled:opacity-50">
@@ -781,22 +792,40 @@ export default function Inmuebles() {
 
           {/* Edición: borrar el vértice elegido */}
           {(herramienta === "editar" || herramienta === "navegar") && verticeSel !== null && sel && (
-            <div className="absolute inset-x-2 bottom-8 flex items-center justify-between gap-2 rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[340px]">
+            <div className="absolute inset-x-2 bottom-16 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pn-borde bg-white/95 p-3 shadow-lg sm:left-auto sm:w-[340px] sm:max-w-[calc(100%-1rem)]">
               <span className="text-[13px] font-semibold text-pn-texto">
-                Vértice {verticeSel + 1} <span className="font-normal text-pn-sub">· Supr para borrarlo</span>
+                Vértice {verticeSel + 1} <span className="font-normal text-pn-sub">· Supr lo borra</span>
               </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => agregarJunto(verticeSel, -1)}
+                  title="Agrega un vértice a la mitad del lado anterior"
+                  className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12.5px] hover:bg-pn-calido"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Antes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => agregarJunto(verticeSel, 1)}
+                  title="Agrega un vértice a la mitad del lado siguiente"
+                  className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12.5px] hover:bg-pn-calido"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Después
+                </button>
               <BotonBorrar
                 etiqueta={`Borrar vértice ${verticeSel + 1}`}
                 title={sel.perimetro.length <= 3 ? "Un predio necesita al menos 3 vértices" : "Borrar vértice (Supr)"}
                 onClick={() => borrarVertice(verticeSel)}
                 disabled={sel.perimetro.length <= 3}
               />
+              </div>
             </div>
           )}
 
           {/* Recorrido GPS: botón grande para marcar cada vértice */}
           {herramienta === "recorrido" && (
-            <div className="absolute inset-x-2 bottom-8 rounded-lg border border-pn-borde bg-white/97 p-3 shadow-lg sm:left-auto sm:w-[340px]">
+            <div className="absolute inset-x-2 bottom-8 rounded-lg border border-pn-borde bg-white/95 p-3 shadow-lg sm:left-auto sm:w-[340px]">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-pn-texto">Recorrido GPS · {recorrido.length} vértices</span>
                 <button type="button" aria-label="Cancelar recorrido" onClick={() => cambiarHerramienta("navegar")} className="text-pn-sub">
