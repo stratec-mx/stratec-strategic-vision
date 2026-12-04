@@ -99,18 +99,26 @@ export function alcanceVisible(camara: DatosCamara, optica: Optica, modo: ModoVi
 
 type ConCamara = DatosElemento & { camara?: DatosCamara };
 
+/** Datos técnicos de la ficha de una cámara (los que llena un perfil). */
+const CLAVES_TECNICAS = [
+  "tipo_camara", "megapixeles", "lente", "lente_mm", "lente_mm_max", "sensor", "apertura_h", "vision_nocturna",
+  "alcance_ir_m", "alcance_identificacion_m", "alcance_reconocimiento_m", "ia", "lpr", "reconocimiento_facial",
+];
+
 /**
  * Aplica un cambio de la ficha a una cámara:
  * - si se eligió un perfil, llena los datos técnicos con él;
- * - si cambió la óptica, ajusta la apertura del cono y su alcance a la detección (máx. 60 m).
+ * - si cambió la óptica, ajusta la apertura del cono y su alcance a la detección (máx. 60 m);
+ *   con `conservarAlcance` (modelo elegido para lo dibujado) el alcance se queda como estaba.
  */
-export function aplicarFichaCamara<T extends ConCamara>(x: T, c: Partial<DatosElemento>): T {
+export function aplicarFichaCamara<T extends ConCamara>(x: T, c: Partial<DatosElemento>, opciones: { conservarAlcance?: boolean } = {}): T {
   const nuevo = { ...x, ...c } as T;
   if (!nuevo.camara || !c.ficha) return nuevo;
   let ficha = c.ficha;
   const perfil = perfilCamara(ficha.perfil);
   if (perfil && ficha.perfil !== x.ficha?.perfil) {
-    const limpia: Ficha = { perfil: ficha.perfil, apertura_h: undefined, alcance_identificacion_m: undefined, alcance_reconocimiento_m: undefined, lpr: undefined };
+    // Un perfil reemplaza todos los datos técnicos: nada del modelo anterior (p. ej. su sensor) se queda.
+    const limpia: Ficha = { perfil: ficha.perfil, ...Object.fromEntries(CLAVES_TECNICAS.map((k) => [k, undefined])) };
     ficha = { ...ficha, ...limpia, ...perfil.ficha };
     nuevo.ficha = ficha;
   }
@@ -121,7 +129,7 @@ export function aplicarFichaCamara<T extends ConCamara>(x: T, c: Partial<DatosEl
   const camara = { ...nuevo.camara };
   if (ahora.angulo !== undefined) camara.angulo = ahora.angulo;
   else if (antes.angulo === 360) camara.angulo = 90; // dejó de ser ojo de pez
-  if (ahora.distancias) camara.alcance = Math.min(ALCANCE_MAXIMO_DIBUJO, Math.max(2, Math.ceil(ahora.distancias.deteccion)));
+  if (ahora.distancias && !opciones.conservarAlcance) camara.alcance = Math.min(ALCANCE_MAXIMO_DIBUJO, Math.max(2, Math.ceil(ahora.distancias.deteccion)));
   nuevo.camara = camara;
   return nuevo;
 }
@@ -133,4 +141,98 @@ export function resumenOptica(o: Optica): string {
   if (o.distancias) for (const n of NIVELES_DORI) partes.push(`${n.etiqueta} ${o.distancias[n.nivel].toLocaleString("es-MX", { maximumFractionDigits: 1 })} m`);
   if (o.ir) partes.push(`IR ${o.ir} m`);
   return partes.join(" · ");
+}
+
+// ── Del cono dibujado al modelo ──
+// El consultor dibuja lo que necesita ver (apertura y distancia) y el nivel de detalle que pide el trabajo;
+// estas funciones dicen si el modelo actual lo cumple y qué modelos del catálogo sí.
+
+export const NIVEL_REQUERIDO_POR_OMISION: NivelDori = "reconocimiento";
+
+export const nivelRequerido = (ficha: Ficha | undefined): NivelDori =>
+  NIVELES_DORI.some((n) => n.nivel === ficha?.nivel_requerido) ? (ficha!.nivel_requerido as NivelDori) : NIVEL_REQUERIDO_POR_OMISION;
+
+export interface Requisito {
+  /** Apertura que debe cubrir, en grados. */
+  angulo: number;
+  /** Distancia a la que debe dar el nivel pedido, en metros. */
+  alcance: number;
+  nivel: NivelDori;
+}
+
+/** Holgura de apertura: 2° menos no se notan en campo. */
+const HOLGURA_ANGULO = 2;
+
+/** Qué le falta a una óptica para cumplir el requisito (vacío = cumple). */
+export function faltantes(o: Optica, req: Requisito): string[] {
+  if (!o.distancias || o.angulo === undefined) return ["faltan datos de resolución y lente"];
+  const f: string[] = [];
+  if (o.angulo + HOLGURA_ANGULO < req.angulo) f.push(`abre ${o.angulo}° y se necesitan ${Math.round(req.angulo)}°`);
+  const d = o.distancias[req.nivel];
+  if (d < req.alcance) {
+    const etiqueta = NIVELES_DORI.find((n) => n.nivel === req.nivel)!.etiqueta.toLowerCase();
+    f.push(`da ${etiqueta} hasta ${d.toLocaleString("es-MX", { maximumFractionDigits: 1 })} m y se necesitan ${req.alcance} m`);
+  }
+  return f;
+}
+
+/** Quita los datos del fabricante que valen solo en la posición más abierta del lente. */
+const SIN_DATOS_DE_GRAN_ANGULAR: Ficha = { apertura_h: undefined, alcance_identificacion_m: undefined, alcance_reconocimiento_m: undefined };
+
+/**
+ * Varifocal o PTZ: la focal más abierta que da el nivel pedido a la distancia pedida, si cabe en su rango.
+ * Devuelve la ficha con esa focal, o undefined si el lente no es de zoom o no alcanza.
+ */
+export function ajustarZoom(ficha: Ficha | undefined, req: Requisito): Ficha | undefined {
+  const f = ficha ?? {};
+  const min = num(f.lente_mm);
+  const max = num(f.lente_mm_max);
+  const px = pixelesDe(f.megapixeles);
+  if (!min || !max || max <= min || !px || f.tipo_camara === OJO_DE_PEZ) return undefined;
+  const sensor = SENSORES[String(f.sensor ?? SENSOR_POR_OMISION)] ?? SENSORES[SENSOR_POR_OMISION];
+  const ppm = NIVELES_DORI.find((n) => n.nivel === req.nivel)!.ppm;
+  // d = px·f / (ppm·sensor)  →  f = d·ppm·sensor / px
+  const focal = Math.ceil(((req.alcance * ppm * sensor) / px) * 10) / 10;
+  if (focal > max) return undefined;
+  if (focal <= min) return f; // ya cumple en la posición más abierta
+  return { ...f, ...SIN_DATOS_DE_GRAN_ANGULAR, lente_mm: focal };
+}
+
+export interface Sugerencia {
+  nombre: string;
+  optica: Optica;
+  /** Focal a la que hay que ajustar el zoom (solo varifocales y PTZ). */
+  lenteMm?: number;
+}
+
+/**
+ * Modelos que cumplen el requisito, del más justo al más sobrado: primero menos resolución
+ * (suele ser lo más económico) y luego la apertura más cercana a la pedida.
+ * Los varifocales y PTZ se evalúan con el zoom que haga falta. El ojo de pez solo se sugiere con más de 180°.
+ */
+export function sugerirModelos(req: Requisito, perfiles: { nombre: string; ficha: Ficha }[], maximo = 4): Sugerencia[] {
+  const lista: Sugerencia[] = [];
+  for (const p of perfiles) {
+    let optica = opticaCamara(p.ficha);
+    if (optica.angulo === undefined) continue;
+    if (optica.angulo >= 360 && req.angulo <= 180) continue;
+    let lenteMm: number | undefined;
+    if (faltantes(optica, req).length > 0) {
+      const z = ajustarZoom(p.ficha, req);
+      if (!z || z === p.ficha) continue;
+      optica = opticaCamara(z);
+      if (faltantes(optica, req).length > 0) continue;
+      lenteMm = Number(z.lente_mm);
+    }
+    lista.push({ nombre: p.nombre, optica, lenteMm });
+  }
+  lista.sort((a, b) => (a.optica.px ?? 0) - (b.optica.px ?? 0) || a.optica.angulo! - req.angulo - (b.optica.angulo! - req.angulo));
+  return lista.slice(0, maximo);
+}
+
+/** Pone un modelo (y, si hace falta, su zoom) en la cámara sin mover el alcance dibujado. */
+export function usarModelo<T extends ConCamara>(x: T, perfil: string | undefined, lenteMm?: number): T {
+  let r = perfil && perfil !== x.ficha?.perfil ? aplicarFichaCamara(x, { ficha: { ...x.ficha, perfil } }, { conservarAlcance: true }) : x;
+  if (lenteMm !== undefined) r = aplicarFichaCamara(r, { ficha: { ...r.ficha, ...SIN_DATOS_DE_GRAN_ANGULAR, lente_mm: lenteMm } }, { conservarAlcance: true });
+  return r;
 }

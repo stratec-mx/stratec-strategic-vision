@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Flag } from "lucide-react";
 import { FotosElemento } from "./FotosElemento";
+import { CatalogoCamaras, useCatalogoCamaras } from "./CatalogoCamaras";
 import {
   avisosElemento, CONDICION_INFO, CONDICIONES, defSimbolo, FICHAS, SITUACION_ETIQUETA, SITUACIONES,
   type Campo, type DatosElemento, type Ficha, type TipoSimbolo,
@@ -36,20 +37,41 @@ function CampoNumero({ valor, cambiar }: { valor?: number; cambiar: (v: number |
   );
 }
 
+/** Con muchas opciones (p. ej. un catálogo de cámaras) se puede filtrar escribiendo el modelo. */
+const OPCIONES_CON_BUSCADOR = 30;
+
+function CampoOpcion({ c, valor, cambiar }: { c: Extract<Campo, { tipo: "opcion" }>; valor: Ficha[string]; cambiar: (v: Ficha[string]) => void }) {
+  const [filtro, setFiltro] = useState("");
+  const actual = typeof valor === "string" ? valor : "";
+  const buscador = c.opciones.length > OPCIONES_CON_BUSCADOR;
+  const palabras = filtro.toLowerCase().split(/\s+/).filter(Boolean);
+  let opciones = palabras.length ? c.opciones.filter((o) => palabras.every((p) => o.toLowerCase().includes(p))) : c.opciones;
+  // Un valor guardado que ya no está en la lista (p. ej. catálogo no cargado en este equipo) se sigue mostrando.
+  if (actual && !opciones.includes(actual)) opciones = [actual, ...opciones];
+  return (
+    <label className="block">
+      <span className={etiqueta}>{c.etiqueta}</span>
+      {buscador && (
+        <input
+          value={filtro}
+          onChange={(e) => setFiltro(e.target.value)}
+          placeholder={`Buscar entre ${c.opciones.length} (modelo, MP, mm…)`}
+          aria-label={`Buscar ${c.etiqueta.toLowerCase()}`}
+          className={`${campo} mb-1`}
+        />
+      )}
+      <select value={actual} onChange={(e) => cambiar(e.target.value || undefined)} className={campo}>
+        <option value="">{palabras.length ? `${opciones.length - (actual ? 1 : 0)} coincidencias…` : "Elegir…"}</option>
+        {opciones.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function CampoFicha({ c, valor, cambiar }: { c: Campo; valor: Ficha[string]; cambiar: (v: Ficha[string]) => void }) {
-  if (c.tipo === "opcion") {
-    return (
-      <label className="block">
-        <span className={etiqueta}>{c.etiqueta}</span>
-        <select value={typeof valor === "string" ? valor : ""} onChange={(e) => cambiar(e.target.value || undefined)} className={campo}>
-          <option value="">Elegir…</option>
-          {c.opciones.map((o) => (
-            <option key={o} value={o}>{o}</option>
-          ))}
-        </select>
-      </label>
-    );
-  }
+  if (c.tipo === "opcion") return <CampoOpcion c={c} valor={valor} cambiar={cambiar} />;
   if (c.tipo === "numero") {
     return (
       <label className="block">
@@ -90,6 +112,7 @@ function CampoFicha({ c, valor, cambiar }: { c: Campo; valor: Ficha[string]; cam
 }
 
 export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: TipoSimbolo; datos: DatosElemento; cambiar: (c: Partial<DatosElemento>) => void; onHallazgo?: () => void }) {
+  useCatalogoCamaras(); // las opciones de perfil cambian al cargar un catálogo
   const campos = FICHAS[tipo] ?? [];
   const avisos = avisosElemento(tipo, datos, new Date());
   const ficha = datos.ficha ?? {};
@@ -139,6 +162,11 @@ export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: Tipo
           {campos.map((c) => (
             <div key={c.clave} className={c.tipo === "opcion" && c.opciones.some((o) => o.length > 14) ? "col-span-2" : ""}>
               <CampoFicha c={c} valor={ficha[c.clave]} cambiar={(v) => cambiar({ ficha: { ...ficha, [c.clave]: v } })} />
+              {tipo === "camara" && c.clave === "perfil" && (
+                <div className="mt-1.5">
+                  <CatalogoCamaras />
+                </div>
+              )}
             </div>
           ))}
         </div>

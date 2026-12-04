@@ -8,8 +8,9 @@ import {
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
   TIPOS_ESPACIO, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
 } from "@/lib/plano/croquis";
-import { aplicarFichaCamara, opticaCamara } from "@/lib/plano/camaraOptica";
+import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
+import { ModeloParaCono } from "./ModeloParaCono";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
 import { SIMBOLOS } from "@/lib/plano/simbolos";
 import type { Seleccion } from "./CroquisDibujo";
@@ -482,8 +483,8 @@ function Propiedades(p: Props) {
               <input type="range" min={0} max={359} value={cam.direccion} onChange={(e) => setCam({ direccion: Number(e.target.value) })} className="w-full" />
             </label>
             <label>
-              <span className={etiqueta}>Ángulo de visión: {cam.angulo}°{opticaCamara(s.ficha).angulo !== undefined ? " (lo da la ficha)" : ""}</span>
-              <input type="range" min={10} max={180} value={Math.min(180, cam.angulo)} disabled={opticaCamara(s.ficha).angulo !== undefined} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full disabled:opacity-50" />
+              <span className={etiqueta}>Ángulo de visión: {cam.angulo}°{opticaCamara(s.ficha).angulo !== undefined && opticaCamara(s.ficha).angulo !== cam.angulo ? ` (el modelo abre ${opticaCamara(s.ficha).angulo}°)` : ""}</span>
+              <input type="range" min={10} max={180} value={Math.min(180, cam.angulo)} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full" />
             </label>
             <label>
               <span className={etiqueta}>Alcance: {cam.alcance} m</span>
@@ -491,6 +492,14 @@ function Propiedades(p: Props) {
             </label>
             <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un muro o un obstáculo tapa la vista.</p>
             <LeyendaDori ficha={s.ficha} camara={cam} />
+            <ModeloParaCono
+              ficha={s.ficha}
+              camara={cam}
+              onNivel={(nivel) => aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.map((x) => (x.id === s.id ? { ...x, ficha: { ...x.ficha, nivel_requerido: nivel } } : x)) }))}
+              onElegir={(perfil, lenteMm) =>
+                aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.map((x) => (x.id === s.id ? usarModelo(x, perfil, lenteMm) : x)) }))
+              }
+            />
           </div>
         )}
         <div className="mt-2">

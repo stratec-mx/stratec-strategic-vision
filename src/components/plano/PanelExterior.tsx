@@ -15,8 +15,9 @@ import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type Dato
 import { SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
 import { nuevoId } from "@/lib/plano/croquis";
-import { aplicarFichaCamara, opticaCamara } from "@/lib/plano/camaraOptica";
+import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
+import { ModeloParaCono } from "./ModeloParaCono";
 
 export type VerSituacion = "todo" | "diagnostico" | "propuesta";
 import type { HerramientaMapa } from "./MapaInmuebles";
@@ -379,8 +380,8 @@ export function PanelExterior(p: Props) {
                   <input type="range" min={0} max={359} value={elSel.camara.direccion} onChange={(e) => setCamara({ direccion: Number(e.target.value) })} className="w-full" />
                 </label>
                 <label>
-                  <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°{opticaCamara(elSel.ficha).angulo !== undefined ? " (lo da la ficha)" : ""}</span>
-                  <input type="range" min={10} max={360} value={elSel.camara.angulo} disabled={opticaCamara(elSel.ficha).angulo !== undefined} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full disabled:opacity-50" />
+                  <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°{opticaCamara(elSel.ficha).angulo !== undefined && opticaCamara(elSel.ficha).angulo !== elSel.camara.angulo ? ` (el modelo abre ${opticaCamara(elSel.ficha).angulo}°)` : ""}</span>
+                  <input type="range" min={10} max={360} value={elSel.camara.angulo} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full" />
                 </label>
                 <label>
                   <span className={etiqueta}>Alcance: {elSel.camara.alcance} m</span>
@@ -388,6 +389,14 @@ export function PanelExterior(p: Props) {
                 </label>
                 <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un edificio o un árbol tapa la vista.</p>
                 <LeyendaDori ficha={elSel.ficha} camara={elSel.camara} />
+                <ModeloParaCono
+                  ficha={elSel.ficha}
+                  camara={elSel.camara}
+                  onNivel={(nivel) => cambiar((x) => ({ ...x, elementos: x.elementos.map((el) => (el.id === elSel.id ? { ...el, ficha: { ...el.ficha, nivel_requerido: nivel } } : el)) }))}
+                  onElegir={(perfil, lenteMm) =>
+                    cambiar((x) => ({ ...x, elementos: x.elementos.map((el) => (el.id === elSel.id ? usarModelo(el, perfil, lenteMm) : el)) }))
+                  }
+                />
               </div>
             )}
             <div className="mt-2">

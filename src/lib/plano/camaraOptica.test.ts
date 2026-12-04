@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aperturaHorizontal, aplicarFichaCamara, bandasCamara, opticaCamara, resumenOptica } from "./camaraOptica";
+import { ajustarZoom, aperturaHorizontal, aplicarFichaCamara, bandasCamara, faltantes, nivelRequerido, opticaCamara, resumenOptica, sugerirModelos, usarModelo } from "./camaraOptica";
 import { PERFILES_CAMARA } from "./camaraCatalogo";
 import { sectorAnular } from "./geo";
 import { sectorLocal } from "./croquis";
@@ -80,5 +80,65 @@ describe("óptica de cámaras", () => {
     expect(anillos[0][0]).toEqual(anillos[0][anillos[0].length - 1]);
     expect(sectorAnular([-99.2, 18.85], 0, 360, 5, 10)).toHaveLength(2);
     expect(sectorLocal({ x: 0, y: 0 }, 0, 360, 2, 4).match(/Z/g)).toHaveLength(2);
+  });
+
+  it("dice qué le falta al modelo para cubrir lo dibujado", () => {
+    const o = opticaCamara({ megapixeles: "4 MP", lente_mm: 2.8 }); // 90°, reconocimiento ≈ 10.2 m
+    expect(faltantes(o, { angulo: 90, alcance: 10, nivel: "reconocimiento" })).toEqual([]);
+    const f = faltantes(o, { angulo: 110, alcance: 20, nivel: "reconocimiento" });
+    expect(f).toHaveLength(2);
+    expect(f[0]).toMatch(/abre 90° y se necesitan 110°/);
+    expect(f[1]).toMatch(/reconocimiento hasta 10.2 m y se necesitan 20 m/);
+    expect(nivelRequerido({})).toBe("reconocimiento");
+    expect(nivelRequerido({ nivel_requerido: "identificacion" })).toBe("identificacion");
+  });
+
+  it("sugiere modelos que cumplen, del más justo al más sobrado", () => {
+    const s = sugerirModelos({ angulo: 40, alcance: 18, nivel: "reconocimiento" }, PERFILES_CAMARA);
+    expect(s.length).toBeGreaterThan(0);
+    for (const x of s) expect(faltantes(x.optica, { angulo: 40, alcance: 18, nivel: "reconocimiento" })).toEqual([]);
+    expect(s[0].optica.px!).toBeLessThanOrEqual(s[s.length - 1].optica.px!);
+    // El ojo de pez no se sugiere para un cono normal, sí para 360°.
+    expect(s.some((x) => x.optica.angulo === 360)).toBe(false);
+    expect(sugerirModelos({ angulo: 360, alcance: 3, nivel: "observacion" }, PERFILES_CAMARA)[0].optica.angulo).toBe(360);
+    // Imposible: nada cumple.
+    expect(sugerirModelos({ angulo: 120, alcance: 60, nivel: "identificacion" }, PERFILES_CAMARA)).toEqual([]);
+  });
+
+  it("al usar un modelo sugerido se conserva el alcance dibujado", () => {
+    const cam = { id: "c1", camara: { direccion: 0, angulo: 40, alcance: 18 }, ficha: { nivel_requerido: "reconocimiento" } as Ficha };
+    const r = aplicarFichaCamara(cam, { ficha: { ...cam.ficha, perfil: "Bullet 4 MP · 6 mm" } }, { conservarAlcance: true });
+    expect(r.camara!.alcance).toBe(18);
+    expect(r.camara!.angulo).toBe(opticaCamara(r.ficha).angulo);
+    expect(r.ficha!.nivel_requerido).toBe("reconocimiento");
+  });
+
+  it("en varifocales calcula el zoom que hace falta", () => {
+    const vari = { megapixeles: "4 MP", lente: "Varifocal", lente_mm: 2.8, lente_mm_max: 12, apertura_h: 100 } as Ficha;
+    const req = { angulo: 30, alcance: 25, nivel: "reconocimiento" as const };
+    const z = ajustarZoom(vari, req)!;
+    expect(Number(z.lente_mm)).toBeGreaterThan(2.8);
+    expect(z.apertura_h).toBeUndefined(); // el dato del fabricante es del gran angular
+    expect(opticaCamara(z).distancias!.reconocimiento).toBeGreaterThanOrEqual(25);
+    expect(faltantes(opticaCamara(z), req)).toEqual([]);
+    expect(ajustarZoom(vari, { ...req, alcance: 200 })).toBeUndefined(); // no le alcanza el zoom
+    expect(ajustarZoom({ megapixeles: "4 MP", lente_mm: 2.8 }, req)).toBeUndefined(); // lente fijo
+    const s = sugerirModelos({ angulo: 30, alcance: 40, nivel: "reconocimiento" }, PERFILES_CAMARA);
+    expect(s.some((x) => x.lenteMm !== undefined)).toBe(true);
+    const cam = { id: "c", camara: { direccion: 0, angulo: 30, alcance: 40 }, ficha: {} as Ficha };
+    const sug = s.find((x) => x.lenteMm !== undefined)!;
+    const r = usarModelo(cam, sug.nombre, sug.lenteMm);
+    expect(r.ficha!.lente_mm).toBe(sug.lenteMm);
+    expect(r.camara!.alcance).toBe(40);
+    expect(faltantes(opticaCamara(r.ficha), { angulo: 30, alcance: 40, nivel: "reconocimiento" })).toEqual([]);
+  });
+
+  it("cambiar de perfil no arrastra datos del modelo anterior", () => {
+    const cam = { id: "c", camara: { direccion: 0, angulo: 90, alcance: 20 }, ficha: { sensor: '1/1.8"', ia: true, lente_mm_max: 40, nivel_requerido: "identificacion" } as Ficha };
+    const r = aplicarFichaCamara(cam, { ficha: { ...cam.ficha, perfil: "Domo 4 MP · 2.8 mm" } });
+    expect(r.ficha!.sensor).toBe('1/2.8"');
+    expect(r.ficha!.ia).toBeUndefined();
+    expect(r.ficha!.lente_mm_max).toBeUndefined();
+    expect(r.ficha!.nivel_requerido).toBe("identificacion");
   });
 });
