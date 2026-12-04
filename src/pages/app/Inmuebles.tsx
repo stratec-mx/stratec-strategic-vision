@@ -2,7 +2,7 @@
 // guarda solo en este navegador, con inmuebles ficticios. No escribe en la base de datos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, Loader2, Map as MapaIcono, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Info, Loader2, Map as MapaIcono, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilRuler, Plus, RotateCcw, Sun, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
@@ -116,6 +116,7 @@ export default function Inmuebles() {
   // Paneles ocultables para dar más espacio al mapa (se recuerdan en este navegador).
   const [verLista, setVerLista] = usePreferencia("inmuebles.lista", true);
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
+  const [avisoCerrado, setAvisoCerrado] = usePreferencia("inmuebles.avisoPrototipoCerrado", false);
   const [ladoSel, setLadoSel] = useState<number | null>(null);
   const [recorrido, setRecorrido] = useState<VerticePredio[]>([]);
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
@@ -427,15 +428,24 @@ export default function Inmuebles() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#F3C98B] bg-[#FFF7E8] px-3 py-2 text-[12.5px] text-[#7A4B00]">
-        <span>
-          <b>Prototipo.</b> Lo que captures se guarda solo en este navegador, con inmuebles ficticios; no llega a la base de datos.
-          {guardado === "error" && " No se pudo guardar: el navegador no permite almacenamiento."}
-        </span>
-        <button type="button" onClick={restablecer} className="flex items-center gap-1 font-medium underline-offset-2 hover:underline">
-          <RotateCcw className="h-3.5 w-3.5" /> Volver a los datos de prueba
-        </button>
-      </div>
+      {/* Aviso de prototipo: una línea delgada que se puede cerrar; cerrado queda como chip en la barra. */}
+      {(!avisoCerrado || guardado === "error") && (
+        <div
+          className="flex items-center gap-2 rounded-md border border-[#F3C98B] bg-[#FFF7E8] px-2.5 py-1 text-[12px] text-[#7A4B00]"
+          title={TEXTO_PROTOTIPO}
+        >
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            <b>Prototipo:</b> {guardado === "error" ? "no se pudo guardar, el navegador no permite almacenamiento." : "se guarda solo en este navegador, con inmuebles ficticios."}
+          </span>
+          <button type="button" onClick={restablecer} className="flex shrink-0 items-center gap-1 font-medium underline-offset-2 hover:underline" title="Volver a los datos de prueba">
+            <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Datos de prueba</span>
+          </button>
+          <button type="button" onClick={() => setAvisoCerrado(true)} aria-label="Cerrar el aviso de prototipo" title="Cerrar aviso" className="-mr-1 shrink-0 rounded p-0.5 hover:bg-[#F3C98B]/40">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -457,6 +467,16 @@ export default function Inmuebles() {
             Inmuebles ({datos.inmuebles.length})
           </button>
           {migas}
+          {avisoCerrado && guardado !== "error" && (
+            <button
+              type="button"
+              onClick={() => setAvisoCerrado(false)}
+              title={TEXTO_PROTOTIPO}
+              className="flex items-center gap-1 rounded-full border border-[#F3C98B] bg-[#FFF7E8] px-2 py-0.5 text-[11.5px] font-medium text-[#7A4B00]"
+            >
+              <Info className="h-3 w-3" aria-hidden /> Prototipo
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -826,6 +846,8 @@ export default function Inmuebles() {
     </div>
   );
 }
+
+const TEXTO_PROTOTIPO = "Prototipo. Lo que captures se guarda solo en este navegador, con inmuebles ficticios; no llega a la base de datos.";
 
 /** Lista lateral de inmuebles: acceso directo a cada uno desde cualquier vista. */
 function ListaInmuebles({ datos, selId, elegir, agregar, compacta }: { datos: Datos; selId: string | null; elegir: (id: string) => void; agregar: () => void; compacta?: boolean }) {
