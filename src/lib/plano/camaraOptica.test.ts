@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ajustarZoom, aperturaHorizontal, aplicarFichaCamara, bandasCamara, faltantes, nivelRequerido, opticaCamara, resumenOptica, sugerirModelos, usarModelo } from "./camaraOptica";
-import { PERFILES_CAMARA } from "./camaraCatalogo";
+import { ajustarZoom, aperturaHorizontal, aplicarFichaCamara, bandasCamara, faltantes, necesidadCamara, nivelRequerido, opticaCamara, requisitoCamara, resumenOptica, sugerirModelos, usarModelo } from "./camaraOptica";
+import { PERFILES_CAMARA, PERFILES_GENERICOS } from "./camaraCatalogo";
 import { sectorAnular } from "./geo";
 import { sectorLocal } from "./croquis";
 import { CAMARA_INICIAL, type Ficha } from "./simbolos";
@@ -140,5 +140,43 @@ describe("óptica de cámaras", () => {
     expect(r.ficha!.ia).toBeUndefined();
     expect(r.ficha!.lente_mm_max).toBeUndefined();
     expect(r.ficha!.nivel_requerido).toBe("identificacion");
+  });
+});
+
+describe("lo que pide el mapa a una cámara", () => {
+  const cam = { x: 0, y: 0 };
+  // Cono hacia el sur (180°), 90° de apertura, 20 m.
+  const cono = { direccion: 180, angulo: 90, alcance: 20 };
+
+  it("un acceso vehicular dentro del cono pide leer placas a su distancia y ver de noche hasta ahí", () => {
+    const n = necesidadCamara(cam, cono, [{ tipo: "acceso_vehicular", etiqueta: "Acceso vehicular", x: 1, y: 12 }], true);
+    expect(n).toMatchObject({ nivel: "identificacion", lpr: true, ir: 12 });
+    expect(n.distancia).toBeCloseTo(12, 0);
+    expect(n.motivo).toContain("placas");
+  });
+
+  it("un torniquete pide identificar el rostro; lo que queda fuera del cono no cuenta", () => {
+    const n = necesidadCamara(cam, cono, [
+      { tipo: "torniquete", etiqueta: "Torniquete", x: 0, y: 6 },
+      { tipo: "acceso_vehicular", etiqueta: "Acceso vehicular", x: 0, y: -10 }, // detrás de la cámara
+    ], true);
+    expect(n).toMatchObject({ nivel: "identificacion", lpr: false, distancia: 6 });
+  });
+
+  it("sin accesos en el cono basta observar hasta el final; en interiores no se pide visión nocturna", () => {
+    expect(necesidadCamara(cam, cono, [], false)).toMatchObject({ nivel: "observacion", distancia: 20, ir: 0 });
+  });
+
+  it("la propuesta descarta cámaras que no ven de noche lo necesario o no leen placas", () => {
+    const req = { angulo: 30, alcance: 12, nivel: "identificacion" as const, ir: 12, lpr: true };
+    const sug = sugerirModelos(req, [...PERFILES_GENERICOS], 50);
+    expect(sug.length).toBeGreaterThan(0);
+    expect(sug.every((s) => s.optica.lpr && (s.optica.ir ?? 0) >= 12)).toBe(true);
+  });
+
+  it("el nivel que fija el consultor manda sobre el automático", () => {
+    const nec = necesidadCamara(cam, cono, [], true);
+    expect(requisitoCamara({ nivel_requerido: "deteccion" }, cono, nec).nivel).toBe("deteccion");
+    expect(requisitoCamara({}, cono, nec).nivel).toBe("observacion");
   });
 });

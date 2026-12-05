@@ -9,6 +9,7 @@ import {
   avisosElemento, CONDICION_INFO, CONDICIONES, defSimbolo, FICHAS, SITUACION_ETIQUETA, SITUACIONES,
   type Campo, type DatosElemento, type Ficha, type TipoSimbolo,
 } from "@/lib/plano/simbolos";
+import { opticaCamara, resumenOptica } from "@/lib/plano/camaraOptica";
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
 const etiqueta = "mb-1 block text-[12px] font-medium text-pn-sub";
@@ -113,7 +114,11 @@ function CampoFicha({ c, valor, cambiar }: { c: Campo; valor: Ficha[string]; cam
 
 export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: TipoSimbolo; datos: DatosElemento; cambiar: (c: Partial<DatosElemento>) => void; onHallazgo?: () => void }) {
   useCatalogoCamaras(); // las opciones de perfil cambian al cargar un catálogo
-  const campos = FICHAS[tipo] ?? [];
+  const todos = FICHAS[tipo] ?? [];
+  // Cámara: a la vista solo el modelo; los datos técnicos los llena el modelo y van plegados.
+  const esCamara = tipo === "camara";
+  const campos = esCamara ? todos.filter((c) => c.clave === "perfil") : todos;
+  const tecnicos = esCamara ? todos.filter((c) => c.clave !== "perfil") : [];
   const avisos = avisosElemento(tipo, datos, new Date());
   const ficha = datos.ficha ?? {};
   return (
@@ -162,7 +167,7 @@ export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: Tipo
           {campos.map((c) => (
             <div key={c.clave} className={c.tipo === "opcion" && c.opciones.some((o) => o.length > 14) ? "col-span-2" : ""}>
               <CampoFicha c={c} valor={ficha[c.clave]} cambiar={(v) => cambiar({ ficha: { ...ficha, [c.clave]: v } })} />
-              {tipo === "camara" && c.clave === "perfil" && (
+              {esCamara && c.clave === "perfil" && (
                 <div className="mt-1.5">
                   <CatalogoCamaras />
                 </div>
@@ -170,6 +175,21 @@ export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: Tipo
             </div>
           ))}
         </div>
+      )}
+      {tecnicos.length > 0 && (
+        <details className="rounded-md border border-pn-borde px-2.5 py-2">
+          <summary className="cursor-pointer text-[12.5px] text-pn-texto">
+            Datos técnicos <span className="text-pn-sub">{resumenOptica(opticaCamara(ficha)) ? `· ${resumenOptica(opticaCamara(ficha)).split(" · ").slice(0, 2).join(" · ")}` : "· se llenan al elegir el modelo"}</span>
+          </summary>
+          <p className="mb-2 mt-1.5 text-[11.5px] text-pn-sub">Solo cámbialos si la ficha del fabricante dice otra cosa.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {tecnicos.map((c) => (
+              <div key={c.clave} className={c.tipo === "opcion" && c.opciones.some((o) => o.length > 14) ? "col-span-2" : ""}>
+                <CampoFicha c={c} valor={ficha[c.clave]} cambiar={(v) => cambiar({ ficha: { ...ficha, [c.clave]: v } })} />
+              </div>
+            ))}
+          </div>
+        </details>
       )}
       <label className="block">
         <span className={etiqueta}>Nota</span>

@@ -53,6 +53,8 @@ const PERFILES_BASE: PerfilCamara[] = [
   P("Bullet 4 MP · 4 mm", "Bullet", "4 MP", 4, 40),
   P("Bullet 4 MP · 6 mm", "Bullet", "4 MP", 6, 50),
   P("Bullet 8 MP · 4 mm", "Bullet", "8 MP (4K)", 4, 40),
+  P("Bullet 4 MP · 8 mm", "Bullet", "4 MP", 8, 60),
+  P("Bullet varifocal 8 MP · 2.8–12 mm", "Bullet", "8 MP (4K)", 2.8, 60, { lente: "Varifocal", lente_mm_max: 12 }),
   P("Bullet varifocal 4 MP · 2.8–12 mm", "Bullet", "4 MP", 2.8, 60, { lente: "Varifocal", lente_mm_max: 12 }),
   P("Domo 2 MP · 2.8 mm", "Domo", "2 MP (1080p)", 2.8, 20),
   P("Domo 4 MP · 2.8 mm", "Domo", "4 MP", 2.8, 30),

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Link2, Unlink, Ruler, Crosshair, Loader2, LocateFixed, MapPin, Pencil, Route, Search, Trash2, Footprints, ZoomIn } from "lucide-react";
 import {
-  area, fmtM, fmtM2, lados, largoLinea, leerCoordenadas, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, ORIENTACIONES,
+  aLocal, area, fmtM, fmtM2, lados, largoLinea, leerCoordenadas, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, ORIENTACIONES,
   type LngLat, type Orientacion,
 } from "@/lib/plano/geo";
 import { etiquetaLados, gruposColindancias, unirMismaOrientacion,
@@ -17,7 +17,7 @@ import { PanelHallazgos } from "./PanelHallazgos";
 import { Apartado } from "./SeccionPlegable";
 import { BotonBorrar } from "./BotonesPanel";
 import { nuevoId } from "@/lib/plano/croquis";
-import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
+import { aplicarFichaCamara, necesidadCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
 import { ModeloParaCono } from "./ModeloParaCono";
 
@@ -434,28 +434,40 @@ export function PanelExterior(p: Props) {
             </div>
             {elSel.camara && (
               <div className="flex flex-col gap-2">
-                <label>
-                  <span className={etiqueta}>Dirección: {elSel.camara.direccion}°</span>
-                  <input type="range" min={0} max={359} value={elSel.camara.direccion} onChange={(e) => setCamara({ direccion: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>
-                  <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°{opticaCamara(elSel.ficha).angulo !== undefined && opticaCamara(elSel.ficha).angulo !== elSel.camara.angulo ? ` (el modelo abre ${opticaCamara(elSel.ficha).angulo}°)` : ""}</span>
-                  <input type="range" min={10} max={360} value={elSel.camara.angulo} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>
-                  <span className={etiqueta}>Alcance: {elSel.camara.alcance} m</span>
-                  <input type="range" min={2} max={80} step={0.5} value={elSel.camara.alcance} onChange={(e) => setCamara({ alcance: Number(e.target.value) })} className="w-full" />
-                </label>
-                <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un edificio o un árbol tapa la vista.</p>
-                <LeyendaDori ficha={elSel.ficha} camara={elSel.camara} />
                 <ModeloParaCono
                   ficha={elSel.ficha}
                   camara={elSel.camara}
+                  necesidad={necesidadCamara(
+                    { x: 0, y: 0 },
+                    elSel.camara,
+                    inm.elementos.filter((e) => e.id !== elSel.id).map((e) => ({ tipo: e.tipo, etiqueta: SIMBOLOS[e.tipo]?.etiqueta ?? "el elemento", ...aLocal([elSel.lng, elSel.lat], [e.lng, e.lat]) })),
+                    true,
+                  )}
                   onNivel={(nivel) => cambiar((x) => ({ ...x, elementos: x.elementos.map((el) => (el.id === elSel.id ? { ...el, ficha: { ...el.ficha, nivel_requerido: nivel } } : el)) }))}
                   onElegir={(perfil, lenteMm) =>
                     cambiar((x) => ({ ...x, elementos: x.elementos.map((el) => (el.id === elSel.id ? usarModelo(el, perfil, lenteMm) : el)) }))
                   }
                 />
+                <LeyendaDori ficha={elSel.ficha} camara={elSel.camara} />
+                <details className="rounded-md border border-pn-borde px-2.5 py-2">
+                  <summary className="cursor-pointer text-[12.5px] text-pn-texto">
+                    Cono: {elSel.camara.direccion}° · abre {elSel.camara.angulo}° · {elSel.camara.alcance} m <span className="text-pn-sub">(o arrástralo en el mapa)</span>
+                  </summary>
+                  <div className="mt-2 flex flex-col gap-2">
+                    <label>
+                      <span className={etiqueta}>Dirección: {elSel.camara.direccion}°</span>
+                      <input type="range" min={0} max={359} value={elSel.camara.direccion} onChange={(e) => setCamara({ direccion: Number(e.target.value) })} className="w-full" />
+                    </label>
+                    <label>
+                      <span className={etiqueta}>Ángulo de visión: {elSel.camara.angulo}°{opticaCamara(elSel.ficha).angulo !== undefined && opticaCamara(elSel.ficha).angulo !== elSel.camara.angulo ? ` (el modelo abre ${opticaCamara(elSel.ficha).angulo}°)` : ""}</span>
+                      <input type="range" min={10} max={360} value={elSel.camara.angulo} onChange={(e) => setCamara({ angulo: Number(e.target.value) })} className="w-full" />
+                    </label>
+                    <label>
+                      <span className={etiqueta}>Alcance: {elSel.camara.alcance} m</span>
+                      <input type="range" min={2} max={80} step={0.5} value={elSel.camara.alcance} onChange={(e) => setCamara({ alcance: Number(e.target.value) })} className="w-full" />
+                    </label>
+                  </div>
+                </details>
               </div>
             )}
             <div className="mt-2">

@@ -42,6 +42,8 @@ export interface Optica {
   distancias?: Record<NivelDori, number>;
   /** Alcance del infrarrojo; 0 = sin visión nocturna. */
   ir?: number;
+  /** Lee placas (LPR). */
+  lpr?: boolean;
 }
 
 export function opticaCamara(ficha: Ficha | undefined): Optica {
@@ -63,7 +65,7 @@ export function opticaCamara(ficha: Ficha | undefined): Optica {
     if (rec) distancias.reconocimiento = rec;
   }
   const ir = f.vision_nocturna === false ? 0 : num(f.alcance_ir_m);
-  return { angulo: angulo !== undefined ? Math.round(angulo) : undefined, origenAngulo, px, distancias, ir };
+  return { angulo: angulo !== undefined ? Math.round(angulo) : undefined, origenAngulo, px, distancias, ir, lpr: f.lpr === true };
 }
 
 export interface Banda {
@@ -158,6 +160,10 @@ export interface Requisito {
   /** Distancia a la que debe dar el nivel pedido, en metros. */
   alcance: number;
   nivel: NivelDori;
+  /** Alcance mínimo de visión nocturna, en metros (0 o sin valor = no se pide). */
+  ir?: number;
+  /** Debe leer placas. */
+  lpr?: boolean;
 }
 
 /** Holgura de apertura: 2° menos no se notan en campo. */
@@ -173,6 +179,8 @@ export function faltantes(o: Optica, req: Requisito): string[] {
     const etiqueta = NIVELES_DORI.find((n) => n.nivel === req.nivel)!.etiqueta.toLowerCase();
     f.push(`da ${etiqueta} hasta ${d.toLocaleString("es-MX", { maximumFractionDigits: 1 })} m y se necesitan ${req.alcance} m`);
   }
+  if (req.ir && (o.ir ?? 0) < req.ir) f.push(o.ir ? `de noche ve hasta ${o.ir} m y se necesitan ${req.ir} m` : "no ve de noche");
+  if (req.lpr && !o.lpr) f.push("no lee placas");
   return f;
 }
 
@@ -226,7 +234,9 @@ export function sugerirModelos(req: Requisito, perfiles: { nombre: string; ficha
     }
     lista.push({ nombre: p.nombre, optica, lenteMm });
   }
-  lista.sort((a, b) => (a.optica.px ?? 0) - (b.optica.px ?? 0) || a.optica.angulo! - req.angulo - (b.optica.angulo! - req.angulo));
+  // Una lectora de placas es especializada: si no se piden placas, va al final.
+  const especial = (x: Sugerencia) => (!req.lpr && x.optica.lpr ? 1 : 0);
+  lista.sort((a, b) => especial(a) - especial(b) || (a.optica.px ?? 0) - (b.optica.px ?? 0) || a.optica.angulo! - req.angulo - (b.optica.angulo! - req.angulo));
   return lista.slice(0, maximo);
 }
 
@@ -235,4 +245,67 @@ export function usarModelo<T extends ConCamara>(x: T, perfil: string | undefined
   let r = perfil && perfil !== x.ficha?.perfil ? aplicarFichaCamara(x, { ficha: { ...x.ficha, perfil } }, { conservarAlcance: true }) : x;
   if (lenteMm !== undefined) r = aplicarFichaCamara(r, { ficha: { ...r.ficha, ...SIN_DATOS_DE_GRAN_ANGULAR, lente_mm: lenteMm } }, { conservarAlcance: true });
   return r;
+}
+
+// ── Lo que pide el mapa ──
+// La necesidad sale de lo que queda dentro del cono: un acceso vehicular o una pluma piden leer placas;
+// un acceso peatonal, un torniquete o un lector piden identificar el rostro; si no hay nada de eso,
+// basta con observar la zona. En el exterior, además, ver de noche hasta esa distancia.
+
+/** Algo del plano que puede quedar dentro del cono (en metros, x al oriente, y al sur). */
+export interface ObjetivoPlano {
+  tipo: string;
+  etiqueta: string;
+  x: number;
+  y: number;
+}
+
+export interface Necesidad {
+  nivel: NivelDori;
+  /** Distancia a la que se necesita ese nivel (al objetivo o al final del cono). */
+  distancia: number;
+  lpr: boolean;
+  /** Visión nocturna mínima (0 = no se pide). */
+  ir: number;
+  /** Por qué, en palabras: "leer las placas en Acceso vehicular a 12 m". */
+  motivo: string;
+}
+
+const PIDE_PLACAS = new Set(["acceso_vehicular", "pluma_vehicular"]);
+const PIDE_ROSTRO = new Set(["acceso_peatonal", "torniquete", "control_acceso", "caseta_vigilancia"]);
+
+/** Objetivos que caen dentro del cono, con su distancia a la cámara. */
+export function dentroDelCono(cam: { x: number; y: number }, c: DatosCamara, objetivos: ObjetivoPlano[]) {
+  return objetivos.flatMap((o) => {
+    const dx = o.x - cam.x;
+    const dy = o.y - cam.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.3 || d > c.alcance + 0.5) return [];
+    if (c.angulo < 360) {
+      const rumbo = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+      const dif = Math.abs(((rumbo - c.direccion + 540) % 360) - 180);
+      if (dif > c.angulo / 2 + 3) return [];
+    }
+    return [{ ...o, distancia: Math.round(d * 10) / 10 }];
+  });
+}
+
+/** Qué debe lograr la cámara según lo que está dibujado dentro de su cono. */
+export function necesidadCamara(cam: { x: number; y: number }, c: DatosCamara, objetivos: ObjetivoPlano[], exterior: boolean): Necesidad {
+  const dentro = dentroDelCono(cam, c, objetivos);
+  const placas = dentro.filter((o) => PIDE_PLACAS.has(o.tipo)).sort((a, b) => b.distancia - a.distancia)[0];
+  const rostro = dentro.filter((o) => PIDE_ROSTRO.has(o.tipo)).sort((a, b) => b.distancia - a.distancia)[0];
+  const alcance = Math.round(c.alcance * 10) / 10;
+  const m = (n: number) => `${n.toLocaleString("es-MX", { maximumFractionDigits: 1 })} m`;
+  let n: Omit<Necesidad, "ir">;
+  if (placas) n = { nivel: "identificacion", distancia: Math.max(1, placas.distancia), lpr: true, motivo: `leer las placas en ${placas.etiqueta} a ${m(placas.distancia)}` };
+  else if (rostro) n = { nivel: "identificacion", distancia: Math.max(1, rostro.distancia), lpr: false, motivo: `identificar a quien pasa por ${rostro.etiqueta} a ${m(rostro.distancia)}` };
+  else n = { nivel: "observacion", distancia: alcance, lpr: false, motivo: `ver qué pasa en la zona hasta ${m(alcance)}` };
+  return { ...n, ir: exterior ? Math.min(ALCANCE_MAXIMO_DIBUJO, Math.ceil(n.distancia)) : 0 };
+}
+
+/** Requisito de la cámara: lo que pide el mapa, con el nivel que haya fijado el consultor (si lo fijó). */
+export function requisitoCamara(ficha: Ficha | undefined, c: DatosCamara, nec: Necesidad): Requisito {
+  const fijado = NIVELES_DORI.some((n) => n.nivel === ficha?.nivel_requerido) ? (ficha!.nivel_requerido as NivelDori) : undefined;
+  return { angulo: c.angulo, alcance: nec.distancia, nivel: fijado ?? nec.nivel, ir: nec.ir || undefined, lpr: nec.lpr };
 }

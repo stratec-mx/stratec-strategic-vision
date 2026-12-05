@@ -8,7 +8,7 @@ import {
   medidasEscalera, nivelVacio, poligonoEspacio, replicarNivel, seSaleDelPredio, superficie, TIPO_ESPACIO_ETIQUETA,
   TIPOS_EXTERIOR, TIPOS_INTERIOR, type ClaseAbertura, type Croquis, type Nivel, type P, type TipoEscalera, type TipoEspacio,
 } from "@/lib/plano/croquis";
-import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
+import { aplicarFichaCamara, necesidadCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
 import { Apartado } from "./SeccionPlegable";
 import type { SeccionCroquis } from "./secciones";
@@ -612,28 +612,40 @@ function Propiedades(p: Props) {
         {titulo(SIMBOLOS[s.tipo].etiqueta)}
         {cam && (
           <div className="flex flex-col gap-2">
-            <label>
-              <span className={etiqueta}>Dirección: {cam.direccion}°</span>
-              <input type="range" min={0} max={359} value={cam.direccion} onChange={(e) => setCam({ direccion: Number(e.target.value) })} className="w-full" />
-            </label>
-            <label>
-              <span className={etiqueta}>Ángulo de visión: {cam.angulo}°{opticaCamara(s.ficha).angulo !== undefined && opticaCamara(s.ficha).angulo !== cam.angulo ? ` (el modelo abre ${opticaCamara(s.ficha).angulo}°)` : ""}</span>
-              <input type="range" min={10} max={180} value={Math.min(180, cam.angulo)} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full" />
-            </label>
-            <label>
-              <span className={etiqueta}>Alcance: {cam.alcance} m</span>
-              <input type="range" min={1} max={60} step={0.5} value={cam.alcance} onChange={(e) => setCam({ alcance: Number(e.target.value) })} className="w-full" />
-            </label>
-            <p className="text-[12px] text-pn-sub">También puedes arrastrar el punto blanco de la punta del cono. Acorta el alcance donde un muro o un obstáculo tapa la vista.</p>
-            <LeyendaDori ficha={s.ficha} camara={cam} />
             <ModeloParaCono
               ficha={s.ficha}
               camara={cam}
-              onNivel={(nivel) => aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.map((x) => (x.id === s.id ? { ...x, ficha: { ...x.ficha, nivel_requerido: nivel } } : x)) }))}
+              necesidad={necesidadCamara(
+                s,
+                cam,
+                nivel.simbolos.filter((x) => x.id !== s.id).map((x) => ({ tipo: x.tipo, etiqueta: SIMBOLOS[x.tipo]?.etiqueta ?? "el elemento", x: x.x, y: x.y })),
+                false,
+              )}
+              onNivel={(nv) => aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.map((x) => (x.id === s.id ? { ...x, ficha: { ...x.ficha, nivel_requerido: nv } } : x)) }))}
               onElegir={(perfil, lenteMm) =>
                 aplicarNivel((n) => ({ ...n, simbolos: n.simbolos.map((x) => (x.id === s.id ? usarModelo(x, perfil, lenteMm) : x)) }))
               }
             />
+            <LeyendaDori ficha={s.ficha} camara={cam} />
+            <details className="rounded-md border border-pn-borde px-2.5 py-2">
+              <summary className="cursor-pointer text-[12.5px] text-pn-texto">
+                Cono: {cam.direccion}° · abre {cam.angulo}° · {cam.alcance} m <span className="text-pn-sub">(o arrástralo en el croquis)</span>
+              </summary>
+              <div className="mt-2 flex flex-col gap-2">
+                <label>
+                  <span className={etiqueta}>Dirección: {cam.direccion}°</span>
+                  <input type="range" min={0} max={359} value={cam.direccion} onChange={(e) => setCam({ direccion: Number(e.target.value) })} className="w-full" />
+                </label>
+                <label>
+                  <span className={etiqueta}>Ángulo de visión: {cam.angulo}°{opticaCamara(s.ficha).angulo !== undefined && opticaCamara(s.ficha).angulo !== cam.angulo ? ` (el modelo abre ${opticaCamara(s.ficha).angulo}°)` : ""}</span>
+                  <input type="range" min={10} max={180} value={Math.min(180, cam.angulo)} onChange={(e) => setCam({ angulo: Number(e.target.value) })} className="w-full" />
+                </label>
+                <label>
+                  <span className={etiqueta}>Alcance: {cam.alcance} m</span>
+                  <input type="range" min={1} max={60} step={0.5} value={cam.alcance} onChange={(e) => setCam({ alcance: Number(e.target.value) })} className="w-full" />
+                </label>
+              </div>
+            </details>
           </div>
         )}
         <div className="mt-2">

@@ -167,7 +167,7 @@ export const FICHAS: Partial<Record<string, Campo[]>> = {
     { clave: "libre", etiqueta: "Libre de obstáculos", tipo: "sino" },
   ],
   camara: [
-    { clave: "perfil", etiqueta: "Perfil (llena los datos técnicos)", tipo: "opcion", opciones: OPCIONES_PERFIL },
+    { clave: "perfil", etiqueta: "Modelo (llena los datos técnicos)", tipo: "opcion", opciones: OPCIONES_PERFIL },
     { clave: "tipo_camara", etiqueta: "Tipo de cámara", tipo: "opcion", opciones: ["Bullet", "Domo", "Ojo de pez (360°)", "PTZ (motorizada)", "Turret", "Caja (box)"] },
     { clave: "megapixeles", etiqueta: "Resolución", tipo: "opcion", opciones: RESOLUCIONES.map((r) => r.etiqueta) },
     { clave: "lente", etiqueta: "Lente", tipo: "opcion", opciones: ["Fija", "Varifocal"] },

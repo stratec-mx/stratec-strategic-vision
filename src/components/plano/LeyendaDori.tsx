@@ -9,7 +9,7 @@ export function LeyendaDori({ ficha, camara }: { ficha?: Ficha; camara: DatosCam
   if (!o.distancias)
     return (
       <p className="rounded-md bg-pn-calido px-2.5 py-2 text-[12px] text-pn-sub">
-        Elige un perfil, o captura resolución y lente (o la apertura del fabricante), y el cono se pinta con las zonas de identificación, reconocimiento, observación y detección.
+        Al elegir el modelo, el cono se pinta con las zonas de detalle (identificación, reconocimiento, observación y detección).
       </p>
     );
   return (
