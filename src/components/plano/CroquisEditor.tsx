@@ -17,7 +17,8 @@ import { CroquisDibujo, type Seleccion } from "./CroquisDibujo";
 import { CroquisPanel } from "./CroquisPanel";
 import { usePreferencia } from "@/hooks/usePreferencia";
 import { useBarraDesplazable } from "@/hooks/useBarraDesplazable";
-import { BotonPanel } from "./BotonesPanel";
+import { FilaPestanas, RielPestanas } from "./RielPestanas";
+import { SECCIONES_CROQUIS, type SeccionCroquis } from "./secciones";
 import { ATRIBUCION_ESRI, teselasLocales } from "@/lib/plano/satelite";
 import type { LngLat } from "@/lib/plano/geo";
 
@@ -87,6 +88,11 @@ interface PropsEditor {
 
 export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPersonal, onHallazgo }: PropsEditor) {
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
+  const [seccion, setSeccion] = usePreferencia<SeccionCroquis>("croquis.pestana", "niveles");
+  const abrirSeccion = useCallback((s: SeccionCroquis) => {
+    setSeccion(s);
+    setVerLateral(true);
+  }, [setSeccion, setVerLateral]);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
   const barra = useBarraDesplazable<HTMLDivElement>();
   const hist = useHistorial(croquis, onChange);
@@ -107,6 +113,11 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     setVariosEspacios(s?.k === "espacio" ? [s.id] : []);
     setMovibles([]);
   }, []);
+  // Al elegir algo en el croquis, el panel pasa a "Lo elegido".
+  const hayEleccion = !!seleccion;
+  useEffect(() => {
+    if (hayEleccion) setSeccion("seleccion");
+  }, [hayEleccion, setSeccion]);
   const ultimoToque = useRef<{ t: number; id: string } | null>(null);
   const [grosor, setGrosor] = useState(GROSOR_INICIAL);
   const [angulos, setAngulos] = useState(true);
@@ -840,9 +851,6 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
         )}
 
         <div ref={cajaRef} className="relative h-[62vh] min-h-[360px] overflow-hidden rounded-md border border-pn-borde bg-white lg:h-[calc(100dvh-300px)]">
-          {!verLateral && (
-            <BotonPanel direccion="izquierda" etiqueta="Mostrar el panel derecho" onClick={() => setVerLateral(true)} className="absolute bottom-3 right-3 z-10 hidden lg:flex" />
-          )}
           <svg
             ref={svgRef}
             className="absolute inset-0 h-full w-full touch-none select-none"
@@ -974,18 +982,18 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
         </p>
       </div>
 
+      <RielPestanas pestanas={SECCIONES_CROQUIS} activa={seccion} abierto={verLateral} elegir={abrirSeccion} alternar={setVerLateral} />
+
       <aside
         aria-hidden={!verLateral || undefined}
         ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
         className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:overflow-hidden ${verLateral ? "lg:w-[330px] lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:opacity-0"}`}
       >
         <div className="lg:w-[330px]">
-        {/* A la izquierda: a la derecha quedaba bajo la barra de desplazamiento del panel. */}
-        <div className="mb-2 hidden items-center justify-start gap-2 lg:flex">
-          <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
-          <span className="text-[12px] text-pn-sub">Ocultar panel</span>
-        </div>
+        <h2 className="mb-2 hidden px-0.5 text-[13px] font-semibold text-pn-texto lg:block">{SECCIONES_CROQUIS.find((x) => x.id === seccion)?.etiqueta}</h2>
+        <div className="mb-2"><FilaPestanas pestanas={SECCIONES_CROQUIS} activa={seccion} elegir={abrirSeccion} /></div>
         <CroquisPanel
+          seccion={seccion}
           onHallazgo={onHallazgo}
           croquis={c}
           nivel={nivel}

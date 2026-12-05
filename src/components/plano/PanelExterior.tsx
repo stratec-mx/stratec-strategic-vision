@@ -22,18 +22,10 @@ import { LeyendaDori } from "./LeyendaDori";
 import { ModeloParaCono } from "./ModeloParaCono";
 
 export type VerSituacion = "todo" | "diagnostico" | "propuesta";
-/** Pestañas del panel: se ve una a la vez para no tener que desplazarse. */
-export type SeccionExterior = "datos" | "ubicacion" | "predio" | "colindancias" | "elementos" | "hallazgos";
-export const SECCIONES_EXTERIOR: { id: SeccionExterior; etiqueta: string }[] = [
-  { id: "datos", etiqueta: "Datos" },
-  { id: "ubicacion", etiqueta: "Ubicación" },
-  { id: "predio", etiqueta: "Predio" },
-  { id: "colindancias", etiqueta: "Colindancias" },
-  { id: "elementos", etiqueta: "Elementos" },
-  { id: "hallazgos", etiqueta: "Hallazgos" },
-];
+export type { SeccionExterior } from "./secciones";
 import type { HerramientaMapa } from "./MapaInmuebles";
 import { FichaElemento } from "./FichaElemento";
+import type { SeccionExterior } from "./secciones";
 import { nombreProyecto, type ProyectoPlano } from "@/lib/plano/nube";
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";

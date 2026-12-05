@@ -20,7 +20,9 @@ import { CAMARA_INICIAL, registrarPersonalizados, SIMBOLOS, type SimboloPersonal
 import { nuevoId, type Croquis, type P } from "@/lib/plano/croquis";
 import { MapaInmuebles, type HerramientaMapa, type MapaHandle } from "@/components/plano/MapaInmuebles";
 import { fondosDisponibles, type Fondo } from "@/lib/plano/fondos";
-import { PanelExterior, SECCIONES_EXTERIOR, type Cliente, type SeccionExterior, type VerSituacion } from "@/components/plano/PanelExterior";
+import { PanelExterior, type Cliente, type VerSituacion } from "@/components/plano/PanelExterior";
+import { SECCIONES_EXTERIOR, type SeccionExterior } from "@/components/plano/secciones";
+import { FilaPestanas, RielPestanas } from "@/components/plano/RielPestanas";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PdfPreviewDialog, type PdfPreview } from "@/components/app/PdfPreviewDialog";
@@ -539,6 +541,11 @@ export default function Inmuebles() {
     if (hallazgoSel) abrirPestana("hallazgos");
   }, [hallazgoSel, abrirPestana]);
 
+  const pestanasExt = SECCIONES_EXTERIOR.map((s) => ({
+    ...s,
+    cuenta: !sel ? 0 : s.id === "elementos" ? sel.elementos.length + sel.rutas.length : s.id === "hallazgos" ? (sel.hallazgos ?? []).length : 0,
+  }));
+
   // Estado del guardado, para la barra.
   const estadoGuardado: { icono: typeof Cloud; texto: string; detalle: string; alerta?: boolean } =
     guardado === "error"
@@ -704,29 +711,8 @@ export default function Inmuebles() {
         </SheetContent>
       </Sheet>
 
-      {/* Pestañas del panel: una sección a la vez. Tocar la pestaña abierta oculta el panel. */}
-      {vista === "mapa" && sel && (
-        <div role="tablist" aria-label="Secciones del inmueble" className="-mb-1 flex gap-1 overflow-x-auto rounded-md border border-pn-borde bg-white p-1">
-          {SECCIONES_EXTERIOR.map((s) => {
-            const activa = pestana === s.id && verLateral;
-            const cuenta = s.id === "elementos" ? sel.elementos.length + sel.rutas.length : s.id === "hallazgos" ? (sel.hallazgos ?? []).length : s.id === "colindancias" ? (sel.perimetro.length >= 3 ? sel.perimetro.length : 0) : 0;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={activa}
-                onClick={() => (activa ? setVerLateral(false) : abrirPestana(s.id))}
-                title={activa ? "Ocultar el panel" : undefined}
-                className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${activa ? "bg-pn-navy text-white" : "text-pn-texto hover:bg-pn-calido"}`}
-              >
-                {s.etiqueta}
-                {cuenta > 0 && <span className={`rounded-full px-1.5 text-[11px] tnum ${activa ? "bg-white/20" : "bg-pn-calido text-pn-sub"}`}>{cuenta}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* En teléfono, las pestañas van en una fila con nombre; en computadora, en la columna junto al panel. */}
+      {vista === "mapa" && sel && <FilaPestanas pestanas={pestanasExt} activa={pestana} elegir={abrirPestana} />}
 
       <div className={vista === "mapa" ? "flex flex-col gap-3 lg:flex-row" : "hidden"}>
         <aside
@@ -748,9 +734,6 @@ export default function Inmuebles() {
         <div className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
           {!verLista && (
             <BotonPanel direccion="derecha" etiqueta="Mostrar la lista de inmuebles" onClick={() => setVerLista(true)} className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
-          )}
-          {!verLateral && (
-            <BotonPanel direccion="izquierda" etiqueta="Mostrar el panel derecho" onClick={() => setVerLateral(true)} className="absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
           )}
           <MapaInmuebles
             ref={mapa}
@@ -971,6 +954,12 @@ export default function Inmuebles() {
           )}
         </div>
 
+        {sel ? (
+          <RielPestanas pestanas={pestanasExt} activa={pestana} abierto={verLateral} elegir={abrirPestana} alternar={setVerLateral} />
+        ) : (
+          <RielPestanas pestanas={[{ id: "cartera", etiqueta: "Cartera", icono: Building2 }]} activa="cartera" abierto={verLateral} elegir={() => setVerLateral(true)} alternar={setVerLateral} />
+        )}
+
         <aside
           aria-hidden={!verLateral || undefined}
           ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
@@ -979,11 +968,7 @@ export default function Inmuebles() {
           }`}
         >
           <div className="lg:w-[320px]">
-          {/* A la izquierda: a la derecha quedaba bajo la barra de desplazamiento del panel. */}
-          <div className="mb-2 hidden items-center justify-start gap-2 lg:flex">
-            <BotonPanel direccion="derecha" etiqueta="Ocultar el panel derecho" onClick={() => setVerLateral(false)} />
-            <span className="text-[12.5px] font-semibold text-pn-texto">{sel ? SECCIONES_EXTERIOR.find((s) => s.id === pestana)?.etiqueta : "Cartera"}</span>
-          </div>
+          <h2 className="mb-2 hidden px-0.5 text-[13px] font-semibold text-pn-texto lg:block">{sel ? SECCIONES_EXTERIOR.find((s) => s.id === pestana)?.etiqueta : "Cartera"}</h2>
           {sel ? (
             <PanelExterior
               inm={sel}

@@ -10,7 +10,8 @@ import {
 } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
-import { SeccionPlegable } from "./SeccionPlegable";
+import { Apartado } from "./SeccionPlegable";
+import type { SeccionCroquis } from "./secciones";
 import { BotonBorrar } from "./BotonesPanel";
 import { ModeloParaCono } from "./ModeloParaCono";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
@@ -99,6 +100,8 @@ function Numero({ valor, onCambio, paso = 0.01, min, max, salto, sufijo, etiquet
 }
 
 interface Props {
+  /** Sección a la vista (una a la vez). */
+  seccion: SeccionCroquis;
   croquis: Croquis;
   nivel: Nivel;
   setNivelId: (id: string) => void;
@@ -169,10 +172,9 @@ export function CroquisPanel(p: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Niveles */}
-      <SeccionPlegable
-        id="cro-niveles"
-        titulo="Niveles"
+      {p.seccion === "niveles" && (
+      <Apartado
+        titulo={`${croquis.niveles.length} ${croquis.niveles.length === 1 ? "nivel" : "niveles"}`}
         acciones={
             <div className="flex gap-1">
               <button type="button" onClick={agregarNivel} className="flex items-center gap-1 rounded-md border border-pn-borde px-2 py-1.5 text-[12px]" title="Agregar nivel">
@@ -219,7 +221,8 @@ export function CroquisPanel(p: Props) {
             <Trash2 className="h-3.5 w-3.5" /> Borrar este nivel
           </button>
         )}
-      </SeccionPlegable>
+      </Apartado>
+      )}
 
       {fuera && (
         <div className="flex gap-2 rounded-md border border-[#F3C98B] bg-[#FFF7E8] p-3 text-[13px] text-[#7A4B00]" role="alert">
@@ -229,10 +232,17 @@ export function CroquisPanel(p: Props) {
       )}
 
       {/* Lo seleccionado */}
-      {seleccion && <Propiedades {...p} />}
+      {p.seccion === "seleccion" &&
+        (seleccion ? (
+          <Propiedades {...p} />
+        ) : (
+          <Apartado>
+            <p className="text-[13px] text-pn-sub">Toca un muro, un espacio, una puerta, una escalera o un símbolo del croquis para ver y cambiar sus datos aquí.</p>
+          </Apartado>
+        ))}
 
-      {/* Espacios */}
-      <SeccionPlegable id="cro-espacios" titulo={`Espacios de ${nivel.nombre}`}>
+      {p.seccion === "espacios" && (
+      <Apartado titulo={`Espacios de ${nivel.nombre}`}>
         {nivel.espacios.length === 0 ? (
           <p className="text-[13px] text-pn-sub">Todavía no hay espacios. Se forman solos cuando los muros cierran un recinto.</p>
         ) : (
@@ -264,10 +274,11 @@ export function CroquisPanel(p: Props) {
           </ul>
         )}
         {nivel.espacios.length > 0 && <p className="mt-2 border-t border-pn-borde pt-2 text-[13px] text-pn-texto">Total del nivel: ≈ {fmt(total)} m² (a ejes de muro)</p>}
-      </SeccionPlegable>
+      </Apartado>
+      )}
 
-      {/* Opciones de dibujo */}
-      <SeccionPlegable id="cro-opciones" titulo="Opciones de dibujo">
+      {p.seccion === "opciones" && (
+      <Apartado>
         <label className="mb-2 block">
           <span className={etiqueta}>Grosor de muros nuevos</span>
           <Numero etiquetaAria="Grosor de muros nuevos en centímetros" valor={p.grosor * 100} min={1} onCambio={(v) => p.setGrosor(v / 100)} sufijo="cm" />
@@ -326,9 +337,9 @@ export function CroquisPanel(p: Props) {
             </label>
           </div>
         </details>
-      </SeccionPlegable>
-
-      <p className="text-[11.5px] leading-snug text-pn-sub">{LEYENDA_MEDIDAS}</p>
+        <p className="mt-3 text-[11.5px] leading-snug text-pn-sub">{LEYENDA_MEDIDAS}</p>
+      </Apartado>
+      )}
     </div>
   );
 }
