@@ -8,10 +8,9 @@ describe("menú del panel", () => {
       "Análisis de riesgos", "Planes de tratamiento", "Cotizaciones", "Documentos", "Agenda", "Analítica", "Conversaciones", "Configuración",
     ]);
   });
-  it("los módulos M-DESR explican qué harán", () => {
-    expect(MODULOS.filter((m) => m.enPreparacion).map((m) => m.to)).toEqual(
-      ["/app/inspecciones", "/app/riesgos", "/app/tratamiento"],
-    );
+  it("ningún módulo queda \"En preparación\": los tres de M-DESR ya abren su pantalla", () => {
+    expect(MODULOS.filter((m) => "enPreparacion" in m)).toEqual([]);
+    expect(MODULOS.map((m) => m.to)).toEqual(expect.arrayContaining(["/app/inspecciones", "/app/riesgos", "/app/tratamiento"]));
   });
   it("Conversaciones solo aparece para el Administrador", () => {
     expect(MODULOS.filter((m) => m.soloAdmin).map((m) => m.to)).toEqual(["/app/conversaciones"]);

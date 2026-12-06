@@ -9,7 +9,10 @@ import {
   type DocumentData, type DocumentTemplate, type RiskLevel,
   SEVERITY_LABEL, PRIORITY_LABEL, TERM_LABEL, VERDICT_LABEL, RISK_LEVEL_LABEL, LEVEL_RGB, SEVERITY_TO_LEVEL,
   PROBABILITY_LABEL, IMPACT_LABEL, riskScore, riskLevel,
+  type Action, type Block, type Finding, type Risk,
+  bloqueVisible, numeraEnTitulo, numerarApartados,
 } from "@/lib/documentTemplates";
+import { AVISO_OBSERVACION, AVISO_PESTEL, CIRCULACION, DIMENSIONES_PESTEL, GIROS, MODULOS_INTEGRALES, TIPOS_DATO, INCERTIDUMBRES } from "@/lib/mdesr/catalogos";
 import { PIPC_TEMPLATE_ID } from "@/lib/pipc/plantilla";
 
 type RGB = [number, number, number];
@@ -26,6 +29,80 @@ export interface DocumentPdfInput {
 
 export const documentFileName = (i: Pick<DocumentPdfInput, "template" | "folio" | "client">) =>
   [slug(i.template.name), slug(i.folio) || "SIN-FOLIO", slug(i.client.name) || "Cliente"].join("_") + ".pdf";
+
+/** Nombre corto del módulo de origen para columnas angostas. */
+const MODULO_CORTO: Record<string, string> = {
+  tronco: "Tronco común",
+  vulnerabilidades_controles: "Vulnerabilidades",
+  prevencion_perdidas: "Pérdidas",
+  percepcion_cultura: "Percepción",
+  proteccion_civil: "Protección Civil",
+};
+
+const fechaCorta = (iso?: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+};
+
+/** Sin responsable o sin fecha, la acción del plan de mejora se imprime como observación. */
+export const accionEsObservacion = (a: Pick<Action, "responsible" | "dueDate">) => !a.responsible?.trim() || !a.dueDate;
+
+/** Plazo del plan de mejora: inmediatas, corto plazo o seguimiento (mediano y largo). */
+export const grupoDeAccion = (a: Pick<Action, "term">): "inmediatas" | "corto" | "seguimiento" =>
+  a.term === "inmediato" ? "inmediatas" : a.term === "corto" ? "corto" : "seguimiento";
+
+const tieneContenido = (b: Block, data: DocumentData) => {
+  if (b.type === "text") return (data.sections[b.key] ?? "").trim().length > 0;
+  if (b.type === "findings") return data.findings.length > 0;
+  if (b.type === "risks" || b.type === "heatmap") return data.risks.length > 0;
+  if (b.type === "actions") return data.actions.length > 0;
+  if (b.type === "pestel") return (data.integral?.pestel.length ?? 0) > 0;
+  if (b.type === "ficha_integral") return false; // va en la ficha del documento
+  return true;
+};
+
+export interface ApartadoImpreso {
+  b: Block;
+  /** Número del índice; null en subapartados. */
+  numero: number | null;
+  titulo: string;
+  sub: boolean;
+  /** Tiene contenido propio (un apartado puede imprimirse solo por su título si sus subapartados lo tienen). */
+  conContenido: boolean;
+}
+
+/**
+ * Apartados que se imprimen, en orden y numerados sin huecos. Omite los bloques
+ * que no cumplen bloqueVisible (módulos o giros no elegidos) y los vacíos.
+ */
+export function apartadosImpresos(template: DocumentTemplate, data: DocumentData): ApartadoImpreso[] {
+  const visibles = template.blocks.filter((b) => b.type !== "ficha_integral" && bloqueVisible(b, data));
+  if (!numeraEnTitulo(template)) {
+    return visibles
+      .filter((b) => tieneContenido(b, data))
+      .map((b, i) => ({ b, numero: i + 1, titulo: "title" in b ? b.title : "", sub: false, conContenido: true }));
+  }
+  const nums = numerarApartados(visibles);
+  const items = visibles.map((b, i) => ({ b, ...nums[i], conContenido: tieneContenido(b, data) }));
+  const out: ApartadoImpreso[] = [];
+  let i = 0;
+  let n = 0;
+  while (i < items.length) {
+    const cabeza = items[i];
+    let j = i + 1;
+    while (j < items.length && items[j].sub) j++;
+    const subs = items.slice(i + 1, j);
+    if (cabeza.sub || cabeza.numero === null) {
+      // Subapartado sin apartado anterior: se imprime como apartado propio.
+      if (cabeza.conContenido) out.push({ ...cabeza, numero: ++n, sub: false });
+    } else if (cabeza.conContenido || subs.some((x) => x.conContenido)) {
+      out.push({ ...cabeza, numero: ++n });
+      for (const x of subs) if (x.conContenido) out.push({ ...x, numero: null, sub: true });
+    }
+    i = j;
+  }
+  return out;
+}
 
 const VERDICT_RGB: Record<string, RGB> = {
   favorable: LEVEL_RGB.bajo,
@@ -154,31 +231,44 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
 
   newPage();
 
-  // Índice: se numera cada bloque que se va a imprimir
-  const printable = template.blocks.filter((b) => {
-    if (b.type === "text") return (data.sections[b.key] ?? "").trim().length > 0;
-    if (b.type === "findings") return data.findings.length > 0;
-    if (b.type === "risks" || b.type === "heatmap") return data.risks.length > 0;
-    if (b.type === "actions") return data.actions.length > 0;
-    return true;
-  });
+  // Índice: se numera cada apartado que se va a imprimir (los subapartados no van en el índice)
+  const printable = apartadosImpresos(template, data);
 
   font("helvetica", "bold", 8);
   color(NAVY);
   doc.text("CONTENIDO", M, y, { charSpace: 2 });
   y += 20;
-  printable.forEach((b, i) => {
+  printable.filter((a) => a.numero !== null).forEach((a) => {
     font("times", "normal", 12);
     color(GOLD);
-    doc.text(String(i + 1).padStart(2, "0"), M, y);
+    doc.text(String(a.numero).padStart(2, "0"), M, y);
     color(NAVY);
-    doc.text(b.title, M + 30, y);
+    doc.text(a.titulo, M + 30, y);
     draw(RULE);
     doc.setLineWidth(0.4);
     doc.line(M, y + 7, W - M, y + 7);
     y += 22;
   });
   y += 16;
+
+  // Ficha técnica del Diagnóstico Integral (giro, módulos, periodo, versión, circulación y alcance)
+  function fichaIntegral(): [string, string][] {
+    const fi = template.blocks.find((b) => b.type === "ficha_integral");
+    const it = data.integral;
+    if (!fi || !it) return [];
+    const f = it.ficha;
+    const periodo = [fechaCorta(f.periodFrom), fechaCorta(f.periodTo)].filter(Boolean).join(" a ");
+    return [
+      ["Giro", it.giro ? GIROS.label(it.giro) : ""],
+      ["Módulos", it.modulos.length ? ["Tronco común", ...it.modulos.map((m) => MODULOS_INTEGRALES.label(m))].join(", ") : "Tronco común"],
+      ["Periodo evaluado", periodo],
+      ["Responsable", f.responsible ?? ""],
+      ["Versión", f.version ?? ""],
+      ["Circulación", f.circulation ? CIRCULACION.label(f.circulation) : ""],
+      ["Qué se revisó", f.scopeIncluded ?? ""],
+      ["Qué quedó fuera", f.scopeExcluded ?? ""],
+    ];
+  }
 
   // Ficha del documento
   const ficha: [string, string][] = [
@@ -188,6 +278,7 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
     ["Fecha de inspección", data.meta.visitDate ? formatLongDate(parseLocalDate(data.meta.visitDate)) : ""],
     ["Fecha de emisión", formatLongDate(issue)],
     ["Elaboró", data.meta.consultant || STRATEC_CONTACT.legalName],
+    ...fichaIntegral(),
   ].filter(([, v]) => v) as [string, string][];
   font("helvetica", "normal", 8.6);
   const fichaH = ficha.reduce((s, [, v]) => s + (doc.splitTextToSize(v, CW - 150) as string[]).length * 12 + 6, 0) + 22;
@@ -210,6 +301,25 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
   y += fichaH + 10;
 
   // ── Utilidades de contenido ──
+  const subTitle = (title: string, minContent = 40) => {
+    ensure(40 + minContent);
+    y += 8;
+    font("times", "normal", 13.5);
+    color(NAVY);
+    const tl: string[] = doc.splitTextToSize(title, CW - 36);
+    doc.text(tl, M + 36, y);
+    y += (tl.length - 1) * 16 + 14;
+  };
+
+  const nota = (texto: string) => {
+    font("helvetica", "italic", 7.8);
+    color(STEEL);
+    const l: string[] = doc.splitTextToSize(texto, CW);
+    ensure(l.length * 10 + 6);
+    l.forEach((line, li) => drawJustified(doc, line, M, y + li * 10, CW, li < l.length - 1));
+    y += l.length * 10 + 10;
+  };
+
   const sectionTitle = (n: number, title: string, minContent = 40) => {
     ensure(70 + minContent);
     y += 18;
@@ -406,7 +516,7 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
     doc.text("NIVEL DE RIESGO", lx, ly, { charSpace: 1.4 });
     ly += 16;
     (["critico", "alto", "medio", "bajo"] as RiskLevel[]).forEach((lvl) => {
-      const count = data.risks.filter((r) => riskLevel(riskScore(r)) === lvl).length;
+      const count = data.risks.filter((r) => riskScore(r) > 0 && riskLevel(riskScore(r)) === lvl).length;
       fill(LEVEL_RGB[lvl]);
       doc.rect(lx, ly - 8, 11, 11, "F");
       font("helvetica", "normal", 8.4);
@@ -420,11 +530,159 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
     y = gy + totalH;
   };
 
+  // ── Diagnóstico Integral ──
+  const prioridadPill = (f: Finding) => {
+    const lvl = (f.level || SEVERITY_TO_LEVEL[f.severity]) as RiskLevel;
+    return levelPill(lvl);
+  };
+
+  const tablaPestel = () => {
+    const filas = [...(data.integral?.pestel ?? [])].sort(
+      (a, b) => DIMENSIONES_PESTEL.findIndex((d) => d.id === a.dimension) - DIMENSIONES_PESTEL.findIndex((d) => d.id === b.dimension),
+    );
+    table(
+      [
+        { header: "Dimensión", width: 64, bold: true, text: (r) => `${DIMENSIONES_PESTEL.find((d) => d.id === r.dimension)?.letra ?? ""} · ${DIMENSIONES_PESTEL.label(r.dimension)}` },
+        { header: "Factor", width: 92, bold: true, text: (r) => r.factor },
+        { header: "Evidencia o fuente", width: 98, text: (r) => r.evidence },
+        { header: "Efecto posible", width: 98, text: (r) => r.effect },
+        { header: "Incertidumbre", width: 56, align: "center", text: (r) => (r.uncertainty ? INCERTIDUMBRES.label(r.uncertainty) : "") },
+        { header: "Implicación", width: CW - 64 - 92 - 98 - 98 - 56, text: (r) => r.implication },
+      ],
+      filas,
+    );
+    // La "Lectura del contexto" trae el aviso por omisión: no se imprime dos veces.
+    if (!(data.sections.pestel_nota ?? "").includes(AVISO_PESTEL)) nota(AVISO_PESTEL);
+  };
+
+  const hallazgosIntegrales = (rows: Finding[]) => {
+    table(
+      [
+        { header: "Código", width: 44, bold: true, text: (r, i) => r.code || `H-${String(i + 1).padStart(2, "0")}` },
+        { header: "Área o proceso", width: 72, text: (r) => r.area },
+        {
+          header: "Condición observada",
+          width: 120,
+          text: (r) => r.description,
+          sub: (r) => [
+            r.threat && `Amenaza: ${r.threat}`,
+            r.pestelDimension && `PESTEL: ${DIMENSIONES_PESTEL.label(r.pestelDimension)}`,
+            r.module && `Módulo: ${MODULO_CORTO[r.module] ?? r.module}`,
+            r.dataKind && `Tipo de dato: ${TIPOS_DATO.label(r.dataKind)}`,
+          ].filter(Boolean).join("\n"),
+        },
+        { header: "Control existente", width: 84, text: (r) => r.controls ?? "" },
+        { header: "Evidencia", width: 68, text: (r) => r.evidence ?? "" },
+        { header: "Brecha", width: 66, text: (r) => r.gap ?? "" },
+        { header: "Prioridad", width: CW - 44 - 72 - 120 - 84 - 68 - 66, align: "center", text: () => "", pill: prioridadPill },
+      ],
+      rows,
+    );
+    const ampliada = rows.filter((r) => r.vulnerability || r.action || r.responsible || r.dueDate || r.indicator);
+    if (!ampliada.length) return;
+    subTitle("Ficha ampliada de los hallazgos", 60);
+    table(
+      [
+        { header: "Código", width: 44, bold: true, text: (r) => r.code || "" },
+        { header: "Vulnerabilidad", width: 100, text: (r) => r.vulnerability ?? "" },
+        { header: "Acción", width: 120, text: (r) => r.action ?? "" },
+        { header: "Responsable", width: 84, text: (r) => r.responsible ?? "" },
+        { header: "Plazo", width: 58, align: "center", text: (r) => fechaCorta(r.dueDate) },
+        { header: "Indicador", width: CW - 44 - 100 - 120 - 84 - 58, text: (r) => r.indicator ?? "" },
+      ],
+      ampliada,
+    );
+  };
+
+  const residualTexto = (r: Risk) => {
+    const p = r.residualProbability ?? 0;
+    const i = r.residualImpact ?? 0;
+    return p > 0 && i > 0 ? `${p} × ${i} · ${RISK_LEVEL_LABEL[riskLevel(p * i)]}` : "—";
+  };
+
+  const riesgosIntegrales = (rows: Risk[]) => {
+    nota("Escala definida antes de valorar: probabilidad e impacto de 1 a 5; nivel = probabilidad × impacto: Bajo (1–4), Medio (5–9), Alto (10–15) o Crítico (16–25). El residual considera los controles existentes.");
+    table(
+      [
+        { header: "ID", width: 34, bold: true, text: (_r, i) => riskId(i) },
+        { header: "Hallazgo", width: 46, text: (r) => r.findingCode ?? "" },
+        {
+          header: "Escenario",
+          width: 112,
+          bold: true,
+          text: (r) => r.scenario || r.name,
+          sub: (r) => [
+            r.cause && `Causa: ${r.cause}`,
+            r.consequence && `Consecuencia: ${r.consequence}`,
+            r.noProbabilityData && "Sin datos suficientes para estimar la probabilidad: se estimó por criterio profesional.",
+          ].filter(Boolean).join("\n"),
+        },
+        { header: "P", width: 22, align: "center", text: (r) => (r.probability ? String(r.probability) : "—") },
+        { header: "I", width: 22, align: "center", text: (r) => (r.impact ? String(r.impact) : "—") },
+        { header: "Control actual", width: 96, text: (r) => r.controls, sub: (r) => (r.treatment ? `Tratamiento: ${r.treatment}` : "") },
+        {
+          header: "Prioridad",
+          width: 62,
+          align: "center",
+          text: () => "",
+          pill: (r) => (riskScore(r) > 0 ? levelPill(riskLevel(riskScore(r))) : { label: "Sin valorar", rgb: STEEL }),
+        },
+        { header: "Residual", width: 58, align: "center", text: residualTexto },
+        { header: "Módulo", width: CW - 34 - 46 - 112 - 22 - 22 - 96 - 62 - 58, text: (r) => (r.module ? MODULO_CORTO[r.module] ?? r.module : "") },
+      ],
+      rows,
+    );
+  };
+
+  const planDeMejora = (rows: Action[]) => {
+    const grupos: [ReturnType<typeof grupoDeAccion>, string][] = [
+      ["inmediatas", "Inmediatas"],
+      ["corto", "Corto plazo"],
+      ["seguimiento", "Seguimiento"],
+    ];
+    let k = 0;
+    grupos.forEach(([g, etiqueta]) => {
+      const filas = rows.filter((a) => grupoDeAccion(a) === g);
+      if (!filas.length) return;
+      subTitle(etiqueta, 60);
+      const base = k;
+      k += filas.length;
+      table(
+        [
+          { header: "#", width: 26, text: (_r, i) => String(base + i + 1).padStart(2, "0") },
+          {
+            header: "Acción",
+            width: 128,
+            bold: true,
+            text: (r) => r.action,
+            sub: (r) => (accionEsObservacion(r) ? AVISO_OBSERVACION : ""),
+          },
+          { header: "Responsable", width: 80, text: (r) => (accionEsObservacion(r) ? "Observación" : r.responsible), sub: (r) => (accionEsObservacion(r) && r.responsible ? r.responsible : "") },
+          { header: "Plazo", width: 62, align: "center", text: (r) => fechaCorta(r.dueDate) || TERM_LABEL[r.term].split(" (")[0] },
+          { header: "Recurso", width: 66, text: (r) => r.resource ?? "" },
+          { header: "Indicador", width: 70, text: (r) => r.indicator ?? "" },
+          { header: "Evidencia de cierre", width: CW - 26 - 128 - 80 - 62 - 66 - 70, text: (r) => r.closureEvidence ?? "" },
+        ],
+        filas,
+      );
+    });
+  };
+
   // ── Bloques ──
-  printable.forEach((b, idx) => {
+  printable.forEach(({ b, numero, titulo, sub, conContenido }) => {
     const need = b.type === "heatmap" ? 300 : b.type === "text" ? 30 : b.type === "verdict" ? 60 : 70;
-    sectionTitle(idx + 1, b.title, need);
-    if (b.type === "text") {
+    if (sub) subTitle(titulo, need);
+    else sectionTitle(numero ?? 0, titulo, need);
+    if (!conContenido) return;
+    if (b.type === "findings" && b.integral) {
+      hallazgosIntegrales(data.findings);
+    } else if (b.type === "risks" && b.integral) {
+      riesgosIntegrales(data.risks);
+    } else if (b.type === "actions" && b.integral) {
+      planDeMejora(data.actions);
+    } else if (b.type === "pestel") {
+      tablaPestel();
+    } else if (b.type === "text") {
       richText(data.sections[b.key] ?? "");
     } else if (b.type === "findings") {
       table(
@@ -506,7 +764,7 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
     `Confidencialidad. Este documento contiene información sensible sobre la seguridad de ${client.name} y es para su uso exclusivo. Queda prohibida su reproducción, distribución o divulgación total o parcial sin autorización por escrito de ${STRATEC_CONTACT.legalName}. Se recomienda restringir su consulta al personal que lo requiera.`,
     `Alcance. Las conclusiones reflejan las condiciones observadas en la fecha de inspección y la información proporcionada por el cliente. Cambios posteriores en las instalaciones, la operación o el entorno pueden modificar el nivel de riesgo.`,
     ...(template.blocks.some((b) => b.type === "verdict")
-      ? [`Naturaleza del documento. La determinación técnica contenida en este dictamen es una opinión profesional de ${STRATEC_CONTACT.legalName} basada en la evidencia recabada. No sustituye las resoluciones, autorizaciones o vistos buenos que corresponde emitir a la autoridad competente.`]
+      ? [`Naturaleza del documento. La determinación contenida en esta opinión técnica refleja el criterio profesional de ${STRATEC_CONTACT.legalName} basado en la evidencia recabada. No sustituye las resoluciones, autorizaciones o vistos buenos que corresponde emitir a la autoridad competente.`]
       : []),
     `Aviso de privacidad. Los datos personales recabados para la elaboración de este documento se tratan conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares. Consulte el aviso integral en ${STRATEC_CONTACT.privacyUrl} o escriba a ${STRATEC_CONTACT.email}.`,
   ];

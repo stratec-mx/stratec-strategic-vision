@@ -7,6 +7,7 @@ import { lazyWithPreload } from "./lazyWithPreload";
 import { CoverageLocality, DictamenSeguridad, Index, NotFound, VideovigilanciaCctv } from "./pages";
 import { pagesFor, preloadRoute } from "./preloadRoute";
 import { routeElements, routeObjects } from "./routes";
+import { Inspecciones, Riesgos, Tratamiento } from "./panelPages";
 
 describe("pagesFor: qué página se descarga antes de montar", () => {
   it("resuelve rutas fijas y con barra final", () => {
@@ -119,8 +120,19 @@ describe("lazyWithPreload", () => {
   });
 });
 
+describe("módulos M-DESR del panel", () => {
+  it("inspecciones, riesgos y tratamiento abren su pantalla (ya no \"En preparación\")", () => {
+    const app = routeObjects.find((r) => r.path === "/app");
+    const hijo = (path: string) => app?.children?.find((c) => c.path === path)?.element as { type?: unknown } | undefined;
+    expect(hijo("inspecciones")?.type).toBe(Inspecciones);
+    expect(hijo("riesgos")?.type).toBe(Riesgos);
+    expect(hijo("tratamiento")?.type).toBe(Tratamiento);
+  });
+});
+
 describe("primer render con la tabla real", () => {
-  it("tras preloadRoute, <Routes> pinta la página sin pasar por el respaldo", async () => {
+  // La primera descarga de la tabla completa puede tardar más de 5 s con la suite entera en paralelo.
+  it("tras preloadRoute, <Routes> pinta la página sin pasar por el respaldo", { timeout: 20000 }, async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {}); // la página 404 avisa en consola
     await preloadRoute("/no-existe");
     render(

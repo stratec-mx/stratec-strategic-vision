@@ -16,7 +16,7 @@ import { describeDbError } from "@/lib/dbErrors";
 import { ArrowLeft, Eye, FilePlus2, FileStack, Loader2, Plus, Trash2, Check, AlertTriangle, Pencil, MapPinned } from "lucide-react";
 import {
   DOCUMENT_TEMPLATES, findTemplate, emptyDocumentData, normalizeDocumentData,
-  newFinding, newRisk, newAction, riskScore, riskLevel,
+  newFinding, newRisk, newAction, riskScore, riskLevel, bloqueVisible, numeraEnTitulo, numerarApartados,
   SEVERITY_LABEL, PRIORITY_LABEL, TERM_LABEL, VERDICT_LABEL, RISK_LEVEL_LABEL, LEVEL_RGB, PROBABILITY_LABEL, IMPACT_LABEL,
   type DocumentData, type DocumentTemplate, type Finding, type Risk, type Action, type Severity, type Priority, type Term, type Verdict,
 } from "@/lib/documentTemplates";
@@ -25,6 +25,9 @@ import { cargar as cargarInmuebles } from "@/lib/plano/inmuebles";
 import { descripcionDesdePlano, fusionarHallazgos, hallazgosDesdePlano, tipoPlanoPara, ubicacionDesdePlano } from "@/lib/plano/aDocumento";
 import { agregarAnexoPlano } from "@/lib/plano/planoPdf";
 import { PipcBloque, PipcDatos } from "@/components/app/pipc/PipcEditor";
+import {
+  AccionIntegralCampos, FichaIntegralEditor, HallazgoIntegral, PestelEditor, RiesgoIntegralCampos, TraerDelDiagnostico,
+} from "@/components/app/documentos/DiagnosticoIntegral";
 import { OpcionesConOtro } from "@/components/app/OpcionesConOtro";
 import { useUsuariosConRol } from "@/components/app/Responsable";
 import { ESTRATEGIAS_TRATAMIENTO, RESPONSABLES, RIESGOS_CATALOGO, areasParaHallazgos, separarTratamiento, unirTratamiento, type EstrategiaTratamiento } from "@/lib/documentCatalogos";
@@ -149,7 +152,7 @@ export const DocumentsList = () => {
     <div>
       <PageHeader
         title="Documentos"
-        description="Diagnósticos, análisis de riesgo, dictámenes y demás documentos que se entregan al cliente."
+        description="Diagnósticos, análisis de riesgo, opiniones técnicas y demás documentos que se entregan al cliente."
         actions={
           isAdmin ? (
             <Button onClick={() => setOpen(true)} disabled={missing} className="rounded-none bg-navy hover:bg-navy-deep text-smoke text-xs uppercase tracking-wider h-10">
@@ -393,6 +396,10 @@ export const DocumentEditor = () => {
   if (notFound) return <div><BackLink /><p className="text-steel">No se encontró el documento.</p></div>;
   if (!data || !template || !row) return <div className="p-16 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-steel" /></div>;
 
+  // Bloques que se muestran (el Diagnóstico Integral oculta los de módulos no elegidos)
+  const visibles = template.blocks.filter((b) => bloqueVisible(b, data));
+  const numerados = numeraEnTitulo(template) ? numerarApartados(visibles) : null;
+
   return (
     <div className="pb-24">
       <BackLink />
@@ -466,12 +473,52 @@ export const DocumentEditor = () => {
 
         {data.pipc && <PipcDatos template={template} data={data} patch={patch} />}
 
-        {template.blocks.map((b, i) => {
+        {visibles.map((b, i) => {
           if (b.type === "apartado" || b.type === "plano") return <PipcBloque key={b.key} block={b} data={data} patch={patch} />;
-          const n = ("code" in b && b.code) || String(i + 1).padStart(2, "0");
+          // El Diagnóstico Integral numera en el título y renumera sin huecos al ocultar módulos.
+          const num = numerados?.[i];
+          const n = num ? (num.numero !== null ? String(num.numero).padStart(2, "0") : undefined) : ("code" in b && b.code) || String(i + 1).padStart(2, "0");
+          const titulo = num ? num.titulo : "title" in b ? b.title : "";
+          if (b.type === "ficha_integral")
+            return (
+              <Card key="ficha_integral" title={b.title} hint={b.hint}>
+                {isAdmin && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-secondary/30 px-3 py-2">
+                    <p className="text-xs text-steel">Si el diagnóstico se levantó en el panel (Inspecciones y diagnósticos), trae aquí su ficha, PESTEL, hallazgos, riesgos y plan de mejora.</p>
+                    <TraerDelDiagnostico
+                      data={data}
+                      onAplicar={(nuevo, aviso) => { patch(() => nuevo); toast({ title: "Datos traídos del diagnóstico", description: aviso }); }}
+                    />
+                  </div>
+                )}
+                <FichaIntegralEditor data={data} patch={patch} />
+              </Card>
+            );
+          if (b.type === "pestel")
+            return (
+              <Card key="pestel" n={n} title={titulo} hint={b.hint}>
+                <PestelEditor data={data} patch={patch} />
+              </Card>
+            );
+          if (b.type === "findings" && b.integral)
+            return (
+              <Card key="findings" n={n} title={titulo} hint={b.hint} onAdd={findingsOps.add} addLabel="Agregar hallazgo">
+                {data.findings.length === 0 && <p className="text-xs text-steel">Sin hallazgos. Agrégalos aquí o usa «Traer del diagnóstico» en la ficha técnica.</p>}
+                {data.findings.map((f, k) => (
+                  <HallazgoIntegral
+                    key={f.id}
+                    f={f}
+                    index={k}
+                    onChange={(p) => findingsOps.update(k, p)}
+                    onRemove={() => findingsOps.remove(k)}
+                    areaCampo={<OpcionesConOtro valor={f.area} opciones={areas} placeholder="Área o proceso" etiqueta="Área o proceso" onCambio={(v) => findingsOps.update(k, { area: v })} />}
+                  />
+                ))}
+              </Card>
+            );
           if (b.type === "text")
             return (
-              <Card key={b.key} n={n} title={b.title} hint={b.hint}>
+              <Card key={b.key} n={n} title={titulo} hint={b.hint}>
                 <Textarea
                   className="rounded-none min-h-[160px] text-sm leading-relaxed"
                   value={data.sections[b.key] ?? ""}
@@ -482,7 +529,7 @@ export const DocumentEditor = () => {
             );
           if (b.type === "findings")
             return (
-              <Card key="findings" n={n} title={b.title} hint={b.hint} onAdd={findingsOps.add} addLabel="Agregar hallazgo">
+              <Card key="findings" n={n} title={titulo} hint={b.hint} onAdd={findingsOps.add} addLabel="Agregar hallazgo">
                 {data.findings.map((f, k) => (
                   <RowBox key={f.id} index={k} onRemove={() => findingsOps.remove(k)}>
                     <div className="grid sm:grid-cols-12 gap-2">
@@ -501,21 +548,23 @@ export const DocumentEditor = () => {
             );
           if (b.type === "risks")
             return (
-              <Card key="risks" n={n} title={b.title} hint={b.hint} onAdd={risksOps.add} addLabel="Agregar riesgo">
+              <Card key="risks" n={n} title={titulo} hint={b.hint} onAdd={risksOps.add} addLabel="Agregar riesgo">
                 {data.risks.map((r, k) => (
-                  <RiskRow key={r.id} risk={r} index={k} onChange={(p) => risksOps.update(k, p)} onRemove={() => risksOps.remove(k)} />
+                  <RiskRow key={r.id} risk={r} index={k} onChange={(p) => risksOps.update(k, p)} onRemove={() => risksOps.remove(k)}>
+                    {b.integral && <RiesgoIntegralCampos r={r} onChange={(p) => risksOps.update(k, p)} />}
+                  </RiskRow>
                 ))}
               </Card>
             );
           if (b.type === "heatmap")
             return (
-              <Card key="heatmap" n={n} title={b.title} hint="Se genera solo a partir de la matriz de riesgos.">
+              <Card key="heatmap" n={n} title={titulo} hint="Se genera solo a partir de la matriz de riesgos.">
                 <HeatmapPreview risks={data.risks} />
               </Card>
             );
           if (b.type === "actions")
             return (
-              <Card key="actions" n={n} title={b.title} hint={b.hint} onAdd={actionsOps.add} addLabel="Agregar acción">
+              <Card key="actions" n={n} title={titulo} hint={b.hint} onAdd={actionsOps.add} addLabel="Agregar acción">
                 {data.actions.map((a, k) => (
                   <RowBox key={a.id} index={k} onRemove={() => actionsOps.remove(k)}>
                     <div className="grid sm:grid-cols-12 gap-2">
@@ -534,13 +583,14 @@ export const DocumentEditor = () => {
                       </div>
                       <OpcionesConOtro className="sm:col-span-5" valor={a.responsible} opciones={RESPONSABLES} placeholder="Elegir responsable" etiqueta="Responsable" onCambio={(v) => actionsOps.update(k, { responsible: v })} />
                     </div>
+                    {b.integral && <AccionIntegralCampos a={a} onChange={(p) => actionsOps.update(k, p)} />}
                   </RowBox>
                 ))}
               </Card>
             );
           if (b.type === "verdict")
             return (
-              <Card key="verdict" n={n} title={b.title} hint={b.hint}>
+              <Card key="verdict" n={n} title={titulo} hint={b.hint}>
                 <div className="grid sm:grid-cols-3 gap-2">
                   {(Object.keys(VERDICT_LABEL) as Verdict[]).map((v) => (
                     <button
@@ -627,7 +677,7 @@ const LevelBadge = ({ score }: { score: number }) => {
   );
 };
 
-const RiskRow = ({ risk: r, index, onChange, onRemove }: { risk: Risk; index: number; onChange: (p: Partial<Risk>) => void; onRemove: () => void }) => (
+const RiskRow = ({ risk: r, index, onChange, onRemove, children }: { risk: Risk; index: number; onChange: (p: Partial<Risk>) => void; onRemove: () => void; children?: React.ReactNode }) => (
   <RowBox index={index} onRemove={onRemove}>
     <div className="grid sm:grid-cols-12 gap-2">
       <OpcionesConOtro className="sm:col-span-12" valor={r.name} grupos={RIESGOS_CATALOGO} placeholder={`R-${String(index + 1).padStart(2, "0")} · Elegir riesgo`} etiqueta="Riesgo" onCambio={(v) => onChange({ name: v })} />
@@ -636,19 +686,20 @@ const RiskRow = ({ risk: r, index, onChange, onRemove }: { risk: Risk; index: nu
       <div className="sm:col-span-4">
         <Select value={String(r.probability)} onValueChange={(v) => onChange({ probability: Number(v) })}>
           <SelectTrigger className="rounded-none"><SelectValue /></SelectTrigger>
-          <SelectContent>{[1, 2, 3, 4, 5].map((p) => <SelectItem key={p} value={String(p)}>Probabilidad {p} · {PROBABILITY_LABEL[p]}</SelectItem>)}</SelectContent>
+          <SelectContent>{!r.probability && <SelectItem value="0"><span className="text-steel">Probabilidad sin valorar</span></SelectItem>}{[1, 2, 3, 4, 5].map((p) => <SelectItem key={p} value={String(p)}>Probabilidad {p} · {PROBABILITY_LABEL[p]}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div className="sm:col-span-4">
         <Select value={String(r.impact)} onValueChange={(v) => onChange({ impact: Number(v) })}>
           <SelectTrigger className="rounded-none"><SelectValue /></SelectTrigger>
-          <SelectContent>{[1, 2, 3, 4, 5].map((p) => <SelectItem key={p} value={String(p)}>Impacto {p} · {IMPACT_LABEL[p]}</SelectItem>)}</SelectContent>
+          <SelectContent>{!r.impact && <SelectItem value="0"><span className="text-steel">Impacto sin valorar</span></SelectItem>}{[1, 2, 3, 4, 5].map((p) => <SelectItem key={p} value={String(p)}>Impacto {p} · {IMPACT_LABEL[p]}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      <div className="sm:col-span-4"><LevelBadge score={riskScore(r)} /></div>
+      <div className="sm:col-span-4">{riskScore(r) > 0 ? <LevelBadge score={riskScore(r)} /> : <span className="inline-flex items-center justify-center px-2 h-9 text-[11px] text-steel border border-dashed border-border w-full">Sin valorar</span>}</div>
       <Input className="rounded-none sm:col-span-6" placeholder="Controles existentes" value={r.controls} onChange={(e) => onChange({ controls: e.target.value })} />
       <Tratamiento valor={r.treatment} onCambio={(v) => onChange({ treatment: v })} />
     </div>
+    {children}
   </RowBox>
 );
 
@@ -693,7 +744,7 @@ const HeatmapPreview = ({ risks }: { risks: Risk[] }) => (
       {(["critico", "alto", "medio", "bajo"] as const).map((l) => (
         <div key={l} className="flex items-center gap-2">
           <span className="h-3 w-3 inline-block" style={{ background: rgb(LEVEL_RGB[l]) }} />
-          {RISK_LEVEL_LABEL[l]}: <b className="text-navy">{risks.filter((r) => riskLevel(riskScore(r)) === l).length}</b>
+          {RISK_LEVEL_LABEL[l]}: <b className="text-navy">{risks.filter((r) => riskScore(r) > 0 && riskLevel(riskScore(r)) === l).length}</b>
         </div>
       ))}
     </div>

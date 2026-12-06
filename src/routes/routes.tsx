@@ -54,7 +54,9 @@ import {
   Quotes,
   RequireAccess,
   Settings,
-  EnPreparacion,
+  Inspecciones,
+  Riesgos,
+  Tratamiento,
   Inmuebles,
   Conversaciones,
   Proyectos,
@@ -128,10 +130,10 @@ export const routeElements = (
       {/* Proyectos M-DESR: tablas del script 10; la RLS limita a los asignados. */}
       <Route path="proyectos" element={<Proyectos />} />
       <Route path="proyectos/:id" element={<ProyectoDetalle />} />
-      {/* Módulos M-DESR: sus tablas están en diseño (Documento 02). */}
-      {["inspecciones", "riesgos", "tratamiento"].map((p) => (
-        <Route key={p} path={p} element={<EnPreparacion />} />
-      ))}
+      {/* Módulos M-DESR: tablas del 10 y biblioteca del 15; la RLS limita a los asignados. */}
+      <Route path="inspecciones" element={<Inspecciones />} />
+      <Route path="riesgos" element={<Riesgos />} />
+      <Route path="tratamiento" element={<Tratamiento />} />
     </Route>
     <Route path="/admin/leads" element={<Navigate to="/app/leads" replace />} />
     <Route path="*" element={<NotFound />} />

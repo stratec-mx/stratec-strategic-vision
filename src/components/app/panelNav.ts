@@ -13,8 +13,6 @@ export type ModuloNav = {
   contador?: "leadsNuevos" | "cotizacionesSinRespuesta";
   /** Solo lo ve el Administrador (datos de visitantes: IP, mensajes). */
   soloAdmin?: boolean;
-  /** Módulos de M-DESR cuyas tablas aún están en diseño: abren "En preparación". */
-  enPreparacion?: string;
 };
 
 export const MODULOS: ModuloNav[] = [
@@ -29,15 +27,12 @@ export const MODULOS: ModuloNav[] = [
   },
   {
     to: "/app/inspecciones", label: "Inspecciones y diagnósticos", d: "M9 3h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 14l2 2 4-4",
-    enPreparacion: "Guardará las visitas de inspección y los diagnósticos de cada sede, con sus hallazgos y evidencias.",
   },
   {
     to: "/app/riesgos", label: "Análisis de riesgos", d: "M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM12 8v5M12 16h.01",
-    enPreparacion: "Evaluará los riesgos de cada sede con la metodología M-DESR y los ordenará por nivel de atención.",
   },
   {
     to: "/app/tratamiento", label: "Planes de tratamiento", d: "M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
-    enPreparacion: "Definirá las medidas para atender cada riesgo, con responsable, plazo y seguimiento.",
   },
   { to: "/app/quotes", label: "Cotizaciones", resource: "quotes", contador: "cotizacionesSinRespuesta", d: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4" },
   { to: "/app/documents", label: "Documentos", resource: "documents", d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" },

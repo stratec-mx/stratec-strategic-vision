@@ -3,6 +3,13 @@
 // El editor del dashboard y el generador de PDF leen esta misma definición.
 
 import { PIPC_MORELOS, normalizePipc, pipcInicial, type PipcBlock, type PipcData } from "./pipc/plantilla";
+// Catálogos y tipos del Diagnóstico Integral (M-DESR). Se importan del archivo
+// de catálogos y no del barril @/lib/mdesr para no cargar el cliente de la base
+// en el generador de PDF.
+import { AVISO_ETICA, AVISO_PESTEL, AVISO_PRIVACIDAD_PERCEPCION, AVISO_PERCEPCION_RESULTADOS } from "./mdesr/catalogos";
+import type { DimensionPestel, Giro, ModuloIntegral, ModuloOrigen, TipoDato } from "./mdesr/tipos";
+
+export type { DimensionPestel, Giro, ModuloIntegral, ModuloOrigen, TipoDato };
 
 export type Severity = "baja" | "media" | "alta" | "critica";
 export type Priority = "alta" | "media" | "baja";
@@ -14,6 +21,22 @@ export interface Finding {
   area: string;
   description: string;
   severity: Severity;
+  // ── Ficha ampliada del Diagnóstico Integral (opcionales) ──
+  code?: string;
+  threat?: string;
+  evidence?: string;
+  pestelDimension?: DimensionPestel | "";
+  controls?: string;
+  /** Brecha entre lo que existe y lo que haría falta. */
+  gap?: string;
+  vulnerability?: string;
+  level?: RiskLevel | "";
+  action?: string;
+  responsible?: string;
+  dueDate?: string; // YYYY-MM-DD
+  indicator?: string;
+  module?: ModuloOrigen | "";
+  dataKind?: TipoDato | "";
 }
 
 export interface Risk {
@@ -25,6 +48,16 @@ export interface Risk {
   impact: number; // 1-5
   controls: string;
   treatment: string;
+  // ── Diagnóstico Integral (opcionales) ──
+  /** Código o códigos de los hallazgos que originan el riesgo (H-01, H-03). */
+  findingCode?: string;
+  module?: ModuloOrigen | "";
+  /** Escenario concreto, p. ej. "Intrusión fuera del horario". */
+  scenario?: string;
+  residualProbability?: number; // 1-5, 0 o ausente = sin residual
+  residualImpact?: number;
+  /** No hay datos suficientes para estimar la probabilidad: se dice en el documento. */
+  noProbabilityData?: boolean;
 }
 
 export interface Action {
@@ -33,6 +66,40 @@ export interface Action {
   priority: Priority;
   term: Term;
   responsible: string;
+  // ── Plan de mejora del Diagnóstico Integral (opcionales) ──
+  dueDate?: string; // YYYY-MM-DD
+  resource?: string;
+  indicator?: string;
+  closureEvidence?: string;
+}
+
+/** Renglón del contexto PESTEL. */
+export interface PestelRow {
+  id: string;
+  dimension: DimensionPestel;
+  factor: string;
+  evidence: string;
+  effect: string;
+  uncertainty: "" | "baja" | "media" | "alta";
+  implication: string;
+}
+
+/** Datos propios del Diagnóstico Integral de Seguridad. */
+export interface IntegralData {
+  giro: Giro | "";
+  modulos: ModuloIntegral[];
+  ficha: {
+    periodFrom?: string;
+    periodTo?: string;
+    responsible?: string;
+    version?: string;
+    circulation?: "restringida" | "interna" | "amplia";
+    scopeIncluded?: string;
+    scopeExcluded?: string;
+  };
+  pestel: PestelRow[];
+  /** Diagnóstico del panel del que se trajeron los datos (si se usó "Traer del diagnóstico"). */
+  assessmentId?: string;
 }
 
 export interface DocumentMeta {
@@ -56,16 +123,27 @@ export interface DocumentData {
   verdict?: Verdict;
   /** Datos propios del Programa Interno (solo en esa plantilla). */
   pipc?: PipcData;
+  /** Datos del Diagnóstico Integral (solo en las plantillas con ficha integral o PESTEL). */
+  integral?: IntegralData;
 }
 
-export type Block =
+/** Condición para mostrar un bloque: si se indica, el bloque solo aparece con alguno de esos módulos o giros. */
+export interface CondicionBloque {
+  modulos?: ModuloIntegral[];
+  giros?: Giro[];
+}
+
+export type Block = (
   | { type: "text"; key: string; title: string; hint: string; defaultText?: string }
-  | { type: "findings"; title: string; hint: string }
-  | { type: "risks"; title: string; hint: string; code?: string }
+  | { type: "findings"; title: string; hint: string; integral?: true }
+  | { type: "risks"; title: string; hint: string; code?: string; integral?: true }
   | { type: "heatmap"; title: string; code?: string }
-  | { type: "actions"; title: string; hint: string; code?: string }
+  | { type: "actions"; title: string; hint: string; code?: string; integral?: true }
   | { type: "verdict"; title: string; hint: string }
-  | PipcBlock;
+  | { type: "ficha_integral"; title: string; hint: string }
+  | { type: "pestel"; title: string; hint: string }
+  | PipcBlock
+) & CondicionBloque;
 
 export interface DocumentTemplate {
   id: string;
@@ -86,6 +164,58 @@ const METODOLOGIA_ISO31000 =
 
 const CONCLUSIONES_HINT = "Síntesis del estado general, riesgos prioritarios y próximos pasos recomendados.";
 const RESUMEN_HINT = "Una página como máximo: objetivo, principales hallazgos, nivel de riesgo general y recomendaciones clave.";
+
+// ─── Diagnóstico Integral de Seguridad ──────────────────────────────────────
+
+export const DIAGNOSTICO_INTEGRAL_ID = "diagnostico-integral";
+
+const METODO_INTEGRAL =
+  "El diagnóstico sigue el proceso de gestión del riesgo de la norma ISO 31000:2018: establecimiento del contexto, identificación, análisis y valoración de los riesgos, y definición de su tratamiento.\n\n" +
+  "Técnicas de levantamiento:\n- Recorrido por las instalaciones y su entorno inmediato\n- Revisión documental\n- Entrevistas con personal clave\n- Encuesta de percepción\n- Observación directa\n- Análisis de incidentes registrados\n\n" +
+  "Cada escenario se valora por su probabilidad y su impacto sobre las personas, los bienes y la operación, en una escala de 1 a 5 que se define antes de valorar. El nivel resulta del producto de ambos factores: Bajo (1–4), Medio (5–9), Alto (10–15) o Crítico (16–25). Cuando no hay datos suficientes para estimar la probabilidad, se indica en el escenario. El riesgo residual considera los controles existentes y su eficacia observada.\n\n" +
+  "El análisis PESTEL da contexto; no sustituye la inspección ni la valoración de riesgos.";
+
+const PERDIDAS_INTEGRAL =
+  "Se revisaron los procesos donde pueden originarse pérdidas, con datos agregados:\n" +
+  "- Recepción y almacenamiento\n- Traslados, conteos e inventarios\n- Devoluciones, cancelaciones y descuentos\n- Manejo de efectivo y cierre\n- Accesos de personal, proveedores y contratistas\n- Registro e investigación de diferencias\n\n" +
+  "Se revisan procesos y datos agregados. No se señala ni acusa a personas.";
+
+const PERCEPCION_INTEGRAL =
+  "Resumen agregado del cuestionario de percepción y cultura de seguridad; el cuestionario completo va en los anexos. Se reportan el número de respuestas, la tasa de respuesta, el método y las fechas de aplicación.\n\n" +
+  `${AVISO_PRIVACIDAD_PERCEPCION}\n\n${AVISO_PERCEPCION_RESULTADOS}`;
+
+const PROTECCION_CIVIL_INTEGRAL =
+  "Registra lo observado y lo que queda por validar. Clasificación según la normativa de Protección Civil del Estado de Morelos (riesgo ordinario o alto), por validar con la autoridad. No es una resolución de la autoridad ni sustituye los trámites que correspondan.\n\n" +
+  "- Riesgos internos y externos\n- Organización (Unidad Interna o brigadas)\n- Equipos: extintores y detección de humo conforme a la NOM-002-STPS-2010, botiquín\n- Rutas de evacuación, salidas de emergencia y señalización\n- Capacitación y simulacros\n- Procedimientos de emergencia";
+
+function DIAGNOSTICO_INTEGRAL_PLANTILLA(): DocumentTemplate {
+  return {
+    id: DIAGNOSTICO_INTEGRAL_ID,
+    serviceCode: "STR-01",
+    folioPrefix: "DINT",
+    name: "Diagnóstico Integral de Seguridad",
+    description:
+      "Documento principal con contexto PESTEL, amenazas y escenarios, vulnerabilidades y controles, percepción y plan de mejora; agrega los módulos de prevención de pérdidas, percepción y Protección Civil según el giro.",
+    blocks: [
+      { type: "ficha_integral", title: "Portada y ficha técnica", hint: "Giro, módulos, periodo evaluado, responsable, versión, nivel de circulación y nota de alcance: qué se revisó y qué quedó fuera." },
+      { type: "text", key: "resumen", title: "1. Resumen ejecutivo", hint: "De 3 a 5 prioridades, riesgos de atención inmediata, fortalezas, acciones y plazos, y limitaciones." },
+      { type: "text", key: "alcance_metodo", title: "2. Alcance y método", hint: "Áreas, fechas, técnicas, fuentes y limitaciones.", defaultText: METODO_INTEGRAL },
+      { type: "text", key: "perfil", title: "3. Perfil del inmueble y su entorno", hint: "Giro, horarios, aforo, áreas críticas, turnos, accesos y población usuaria. Registra lo observado; no conviertas impresiones en hechos." },
+      { type: "pestel", title: "4. Contexto PESTEL", hint: "Factor, evidencia o fuente, efecto posible, incertidumbre e implicación, por dimensión." },
+      { type: "text", key: "pestel_nota", title: "Lectura del contexto", hint: "Conclusiones del PESTEL para el inmueble.", defaultText: AVISO_PESTEL },
+      { type: "text", key: "amenazas", title: "5. Incidentes, amenazas y escenarios", hint: "Separa el incidente registrado, el testimonio, la percepción y la hipótesis. Escenarios concretos, p. ej. «Intrusión fuera del horario» o «Conato de incendio en cocina»." },
+      { type: "text", key: "criminologico", title: "Enfoque criminológico (oportunidad y CPTED)", hint: "Oportunidad (blanco, agresor motivado, falta de guardián); CPTED: vigilancia natural, control de accesos, refuerzo territorial y mantenimiento; patrones de incidentes con su fuente.", defaultText: AVISO_ETICA },
+      { type: "findings", integral: true, title: "6. Evaluación de vulnerabilidades y controles", hint: "Área o proceso, condición observada, control existente, evidencia, brecha y prioridad. Cada hallazgo aparece una sola vez con su módulo de origen." },
+      { type: "text", key: "perdidas", modulos: ["prevencion_perdidas"], title: "7. Prevención de pérdidas", hint: "Procesos y datos agregados; nunca se acusa a personas.", defaultText: PERDIDAS_INTEGRAL },
+      { type: "text", key: "percepcion", modulos: ["percepcion_cultura"], title: "8. Percepción y cultura de seguridad", hint: "Resumen agregado por dimensión; el cuestionario va en los anexos.", defaultText: PERCEPCION_INTEGRAL },
+      { type: "text", key: "proteccion_civil", modulos: ["proteccion_civil"], title: "9. Protección Civil", hint: "Indica lo observado y lo que queda por validar.", defaultText: PROTECCION_CIVIL_INTEGRAL },
+      { type: "risks", integral: true, title: "10. Valoración y priorización", hint: "Hallazgo, escenario, probabilidad, impacto, control actual, prioridad y módulo de origen. Agrega el riesgo residual si se valoró, y marca cuando no hay datos para estimar la probabilidad." },
+      { type: "heatmap", title: "Mapa de calor" },
+      { type: "actions", integral: true, title: "11. Plan de mejora", hint: "Acción, responsable, plazo, recurso, indicador y evidencia de cierre. Se agrupa en inmediatas, corto plazo y seguimiento. Sin responsable y fecha, queda como observación." },
+      { type: "text", key: "anexos", title: "12. Anexos", hint: "Instrumentos, evidencia autorizada, mapas, listas, escalas, fuentes y limitaciones. Protege los datos personales." },
+    ],
+  };
+}
 
 // ─── Plantillas ─────────────────────────────────────────────────────────────
 
@@ -108,6 +238,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
       { type: "text", key: "conclusiones", title: "Conclusiones", hint: CONCLUSIONES_HINT },
     ],
   },
+  DIAGNOSTICO_INTEGRAL_PLANTILLA(),
   {
     id: "analisis-riesgo",
     serviceCode: "STR-01.1",
@@ -143,11 +274,12 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     id: "dictamen-seguridad",
     serviceCode: "STR-01.3",
-    folioPrefix: "DICT",
-    name: "Dictamen de Seguridad",
-    description: "Evaluación técnica de un inmueble o instalación con su determinación técnica: condiciones adecuadas, con observaciones o no adecuadas. No sustituye la resolución de la autoridad.",
+    // Mismo id para no romper documentos guardados; los folios DICT ya emitidos no cambian.
+    folioPrefix: "OTS",
+    name: "Opinión técnica de seguridad",
+    description: "Evaluación técnica de un inmueble o instalación con la opinión profesional de STRATEC: condiciones adecuadas, con observaciones o no adecuadas. No sustituye la resolución de la autoridad.",
     blocks: [
-      { type: "text", key: "objeto", title: "Objeto del dictamen", hint: "Qué se dictamina y a solicitud de quién." },
+      { type: "text", key: "objeto", title: "Objeto de la opinión técnica", hint: "Qué se evalúa y a solicitud de quién." },
       { type: "text", key: "fundamento", title: "Fundamento y criterios", hint: "Normatividad, estándares y criterios técnicos aplicados." },
       { type: "text", key: "descripcion", title: "Descripción del inmueble o instalación", hint: "Ubicación, uso, características constructivas y de operación relevantes." },
       { type: "findings", title: "Observaciones", hint: "Condiciones verificadas durante la inspección." },
@@ -304,6 +436,87 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export const newFinding = (): Finding => ({ id: uid(), area: "", description: "", severity: "media" });
 export const newRisk = (): Risk => ({ id: uid(), name: "", cause: "", consequence: "", probability: 3, impact: 3, controls: "", treatment: "" });
 export const newAction = (): Action => ({ id: uid(), action: "", priority: "media", term: "corto", responsible: "" });
+export const newPestelRow = (dimension: DimensionPestel): PestelRow => ({
+  id: uid(), dimension, factor: "", evidence: "", effect: "", uncertainty: "", implication: "",
+});
+
+/** La plantilla lleva datos del Diagnóstico Integral (ficha integral o PESTEL). */
+export const usaIntegral = (t: Pick<DocumentTemplate, "blocks">) => t.blocks.some((b) => b.type === "ficha_integral" || b.type === "pestel");
+
+export const integralInicial = (): IntegralData => ({ giro: "", modulos: [], ficha: {}, pestel: [] });
+
+const DIMENSIONES_VALIDAS: readonly string[] = ["politico", "economico", "social", "tecnologico", "ecologico", "legal"];
+const MODULOS_VALIDOS: readonly string[] = ["vulnerabilidades_controles", "prevencion_perdidas", "percepcion_cultura", "proteccion_civil"];
+const GIROS_VALIDOS: readonly string[] = ["comercio", "restaurante_hotel", "bodega_almacen", "plaza_comercial", "empresa_oficina", "instalacion_critica"];
+
+/** Completa los datos integrales guardados (documentos viejos o con campos que falten). */
+export function normalizeIntegral(raw: unknown): IntegralData {
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<IntegralData>;
+  return {
+    giro: typeof d.giro === "string" && GIROS_VALIDOS.includes(d.giro) ? d.giro : "",
+    modulos: Array.isArray(d.modulos) ? (d.modulos.filter((m) => MODULOS_VALIDOS.includes(m)) as ModuloIntegral[]) : [],
+    ficha: d.ficha && typeof d.ficha === "object" ? { ...d.ficha } : {},
+    pestel: Array.isArray(d.pestel)
+      ? d.pestel
+          .filter((r): r is PestelRow => !!r && typeof r === "object" && DIMENSIONES_VALIDAS.includes((r as PestelRow).dimension))
+          .map((r) => ({ ...newPestelRow(r.dimension), ...r }))
+      : [],
+    ...(typeof d.assessmentId === "string" && d.assessmentId ? { assessmentId: d.assessmentId } : {}),
+  };
+}
+
+/**
+ * Si el bloque se muestra con los datos actuales: sin condición, siempre; con
+ * módulos o giros, cuando alguno está elegido en la ficha integral.
+ */
+export function bloqueVisible(b: Block, d: Pick<DocumentData, "integral">): boolean {
+  const mods = b.modulos ?? [];
+  const giros = b.giros ?? [];
+  if (!mods.length && !giros.length) return true;
+  const elegidos = d.integral?.modulos ?? [];
+  const giro = d.integral?.giro ?? "";
+  return mods.some((m) => elegidos.includes(m)) || (!!giro && giros.includes(giro));
+}
+
+/** Título con número propio, p. ej. "4. Contexto PESTEL" → { n: 4, titulo: "Contexto PESTEL" }. */
+export function separarNumero(title: string): { n: number | null; titulo: string } {
+  const m = /^\s*(\d+)\.\s+([\s\S]*)$/.exec(title);
+  return m ? { n: Number(m[1]), titulo: m[2] } : { n: null, titulo: title };
+}
+
+/** La plantilla numera sus apartados en el título (Diagnóstico Integral). */
+export const numeraEnTitulo = (t: Pick<DocumentTemplate, "blocks">) =>
+  t.blocks.some((b) => "title" in b && separarNumero(b.title).n !== null);
+
+export interface ApartadoNumerado {
+  /** Número que se imprime (consecutivo entre los visibles) o null si es un subapartado o la ficha. */
+  numero: number | null;
+  titulo: string;
+  /** Subapartado del apartado numerado anterior (se imprime sin número). */
+  sub: boolean;
+}
+
+/**
+ * Numeración de una plantilla que numera en el título: los apartados con número
+ * se renumeran en orden (si se ocultan módulos no quedan huecos); los demás son
+ * subapartados del anterior. La ficha integral no lleva número. Recibe solo los
+ * bloques que se van a mostrar.
+ */
+export function numerarApartados(blocks: Block[]): ApartadoNumerado[] {
+  let n = 0;
+  let hayPadre = false;
+  return blocks.map((b) => {
+    const titulo = "title" in b ? b.title : "";
+    if (b.type === "ficha_integral") return { numero: null, titulo, sub: false };
+    const s = separarNumero(titulo);
+    if (s.n !== null) {
+      n += 1;
+      hayPadre = true;
+      return { numero: n, titulo: s.titulo, sub: false };
+    }
+    return { numero: null, titulo, sub: hayPadre };
+  });
+}
 
 export function emptyDocumentData(t: DocumentTemplate): DocumentData {
   const sections: Record<string, string> = {};
@@ -318,6 +531,7 @@ export function emptyDocumentData(t: DocumentTemplate): DocumentData {
     actions: [],
     verdict: t.blocks.some((b) => b.type === "verdict") ? "condicionado" : undefined,
     ...(t.blocks.some((b) => b.type === "apartado") ? { pipc: pipcInicial() } : {}),
+    ...(usaIntegral(t) ? { integral: integralInicial() } : {}),
   };
 }
 
@@ -333,5 +547,6 @@ export function normalizeDocumentData(t: DocumentTemplate, raw: unknown): Docume
     actions: Array.isArray(d.actions) ? d.actions : [],
     verdict: d.verdict ?? base.verdict,
     ...(base.pipc ? { pipc: normalizePipc(d.pipc) } : {}),
+    ...(base.integral ? { integral: normalizeIntegral(d.integral) } : {}),
   };
 }

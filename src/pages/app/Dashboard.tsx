@@ -225,7 +225,6 @@ const Dashboard = () => {
           id="t-proy"
           titulo="Proyectos en curso"
           className="flex-[999_1_620px]"
-          extra={<span className="text-xs text-pn-sub">Módulo en preparación</span>}
         >
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
@@ -237,13 +236,13 @@ const Dashboard = () => {
             </table>
           </div>
           <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
-            <span className="text-[13px] font-medium text-pn-texto">Todavía no hay proyectos registrados.</span>
+            <span className="text-[13px] font-medium text-pn-texto">Los proyectos se consultan en su módulo.</span>
             <span className="max-w-md text-xs text-pn-sub">
-              Aquí aparecerán los servicios contratados con su etapa, riesgo, avance y fecha de entrega cuando se habilite el módulo de Proyectos.
+              En Proyectos ves cada servicio contratado con su etapa, responsable y fechas; sus diagnósticos, riesgos y planes de mejora están en Inspecciones, Riesgos y Tratamiento.
             </span>
           </div>
           <div className="flex items-center justify-between px-4 py-2.5 text-xs text-pn-sub">
-            <span className="tnum">0 activos</span>
+            <span />
             <Link to="/app/proyectos" className="font-semibold text-pn-navy">Ver todos los proyectos</Link>
           </div>
         </Seccion>

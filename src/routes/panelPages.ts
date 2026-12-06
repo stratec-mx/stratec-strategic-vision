@@ -19,5 +19,7 @@ export const Conversaciones = lazy(() => import("../pages/app/Conversaciones.tsx
 export const Proyectos = lazy(() => import("../pages/app/Proyectos.tsx"));
 export const ProyectoDetalle = lazy(() => import("../pages/app/Proyectos.tsx").then((m) => ({ default: m.ProyectoDetalle })));
 export const Inmuebles = lazy(() => import("../pages/app/Inmuebles.tsx"));
-export const EnPreparacion = lazy(() => import("../pages/app/EnPreparacion.tsx"));
+export const Inspecciones = lazy(() => import("../pages/app/Inspecciones.tsx"));
+export const Riesgos = lazy(() => import("../pages/app/Riesgos.tsx"));
+export const Tratamiento = lazy(() => import("../pages/app/Tratamiento.tsx"));
 export const MapaDemo = lazy(() => import("../pages/MapaDemo.tsx"));
