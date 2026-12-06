@@ -5,9 +5,10 @@ import * as maplibregl from "maplibre-gl";
 import urlWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { cono, lados, sectorAnular, type LngLat } from "./geo";
 import { alcanceVisible, bandasCamara, NIVELES_DORI, opticaCamara, type ModoVision } from "./camaraOptica";
-import { CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO, claseAbertura, conoLocal, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, sectorLocal, superficie, type Nivel, type P } from "./croquis";
+import { CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO, claseAbertura, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, superficie, type Nivel, type P } from "./croquis";
 import type { ElementoMapa, Inmueble } from "./inmuebles";
 import { COLOR_RUTA, defSimbolo } from "./simbolos";
+import { bandaVisible, obstaculosNivel, rayosVisibles, trazoAnillos } from "./visibilidad";
 
 // Documentos arma el anexo sin abrir el mapa: el motor necesita su worker también aquí.
 maplibregl.setWorkerUrl(urlWorker);
@@ -41,8 +42,22 @@ export interface LaminaExterior extends Imagen {
   metrosPorPx: number;
 }
 
-/** "elementos": predio y todos los elementos numerados, sin conos. "camaras": cobertura de las cámaras. */
-export type ModoLamina = "elementos" | "camaras";
+/**
+ * Capas del entregable, para no saturar un solo mapa: protección civil (equipo y rutas), lo que ya está
+ * instalado con lo que cubre, y la propuesta con lo que cubriría. Sin capa: todo junto y sin conos.
+ */
+export type CapaLamina = "pc" | "existente" | "propuesta";
+export const CAPAS_LAMINA: { id: CapaLamina; titulo: string }[] = [
+  { id: "pc", titulo: "Protección civil: equipo y rutas de evacuación" },
+  { id: "existente", titulo: "Lo instalado y su cobertura" },
+  { id: "propuesta", titulo: "Propuesta y su cobertura" },
+];
+
+/** Capa de un elemento: el equipo de protección civil va aparte; lo demás, según esté o se proponga. */
+export function capaDe(e: { tipo: string; situacion?: string }): CapaLamina {
+  if (defSimbolo(e.tipo).categoria === "proteccion_civil") return "pc";
+  return e.situacion === "propuesto" ? "propuesta" : "existente";
+}
 
 const esperar = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, mal) => setTimeout(() => mal(new Error("tiempo agotado")), ms))]);
 
@@ -106,14 +121,16 @@ function aquietarMapaBase(map: maplibregl.Map) {
  * Dibuja el exterior en un mapa oculto y devuelve la imagen (JPEG). `elementos` ya viene filtrado (sensibles);
  * el número de cada marcador es su lugar en esa lista (igual que el inventario).
  */
-export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], modo: ModoLamina = "elementos", ancho = 1400, alto = 1000): Promise<LaminaExterior> {
+export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], capa?: CapaLamina, ancho = 1400, alto = 1000): Promise<LaminaExterior> {
   const caja = document.createElement("div");
   caja.style.cssText = `position:fixed;left:-20000px;top:0;width:${ancho}px;height:${alto}px;`;
   document.body.appendChild(caja);
   const per: LngLat[] = inm.perimetro.map((v) => [v.lng, v.lat]);
-  const conos = modo === "camaras" ? featuresConos(elementos, "dia") : [];
-  // Encuadre: el predio manda; en la lámina de cámaras también entran los conos.
-  const pts: LngLat[] = [...per, ...elementos.map((e) => [e.lng, e.lat] as LngLat), ...inm.rutas.flatMap((r) => r.coords)];
+  const visibles = elementos.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => !capa || capaDe(e) === capa);
+  const conRutas = !capa || capa === "pc";
+  const conos = capa && capa !== "pc" ? featuresConos(visibles.map((v) => v.e), "dia") : [];
+  // Encuadre: el predio, lo que sale en la capa y lo que cubren sus cámaras.
+  const pts: LngLat[] = [...per, ...visibles.map(({ e }) => [e.lng, e.lat] as LngLat), ...(conRutas ? inm.rutas.flatMap((r) => r.coords) : [])];
   for (const f of conos) if (f.geometry.type === "Polygon") pts.push(...(f.geometry.coordinates[0] as LngLat[]));
   if (!pts.length && inm.ubicacion) pts.push([inm.ubicacion.lng, inm.ubicacion.lat]);
   const map = new maplibregl.Map({
@@ -139,7 +156,7 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], m
       map.addLayer({ id: "conos", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], 0.22, 0.14] } });
       map.addLayer({ id: "conos-l", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.6, "line-opacity": 0.85 } });
     }
-    if (modo === "elementos") {
+    if (conRutas) {
       map.addSource("rutas", { type: "geojson", data: fc(inm.rutas.map((r) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }))) });
       map.addLayer({ id: "rutas", type: "line", source: "rutas", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_RUTA, "line-width": 5 } });
     }
@@ -163,7 +180,6 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], m
     lienzo.height = alto;
     const g = lienzo.getContext("2d")!;
     g.drawImage(map.getCanvas(), 0, 0, ancho, alto);
-    const visibles = elementos.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => modo === "elementos" || e.camara);
     const R = 16;
     const marcas = separarMarcas(
       visibles.map(({ e }) => map.project([e.lng, e.lat])),
@@ -217,8 +233,11 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], m
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Croquis de un nivel como SVG (texto). `incluirSensibles` = false quita cámaras, accesos, etc. */
-export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; ancho: number; alto: number } {
+export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamina): { svg: string; ancho: number; alto: number } {
   const simbolos = n.simbolos.filter((s) => incluirSensibles || !defSimbolo(s.tipo).sensible);
+  // Lo que sale en esta capa, con su número del inventario del nivel. El encuadre es el mismo en todas las capas.
+  const enCapa = simbolos.map((s, i) => ({ s, i })).filter(({ s }) => !capa || capaDe(s) === capa);
+  const obstaculos = obstaculosNivel(n);
   const todos: P[] = [...n.vertices, ...simbolos, ...n.escaleras, ...n.rutas.flatMap((r) => r.puntos)];
   if (!todos.length) todos.push({ x: 0, y: 0 }, { x: 10, y: 10 });
   const m = 2;
@@ -254,16 +273,19 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
   // Van debajo de muros y símbolos; lo que sale del cuadro se recorta solo.
   let conBandas = false;
   const conos: string[] = [];
-  for (const s of simbolos) {
+  for (const { s } of capa === "pc" ? [] : enCapa) {
     if (!s.camara) continue;
     const cam = s.camara;
     const bandas = bandasCamara(cam, opticaCamara(s.ficha), "dia");
     if (bandas.length) conBandas = true;
-    for (const b of bandas) conos.push(`<path d="${sectorLocal(s, cam.direccion, cam.angulo, b.desde, b.hasta)}" fill="${b.color}" fill-opacity="0.3" fill-rule="evenodd"/>`);
-    conos.push(`<path d="${conoLocal(s, cam.direccion, cam.angulo, cam.alcance)}" fill="${bandas.length ? "none" : "#1D4ED8"}" fill-opacity="0.16" stroke="#1D4ED8" stroke-opacity="0.7" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+    // Como una luz: los muros cortan la vista.
+    const completo = cam.angulo >= 360;
+    const rayos = rayosVisibles(s, cam.direccion, cam.angulo, Math.max(cam.alcance, ...bandas.map((b) => b.hasta)), obstaculos);
+    for (const b of bandas) conos.push(`<path d="${trazoAnillos(bandaVisible(s, rayos, b.desde, b.hasta, completo))}" fill="${b.color}" fill-opacity="0.3" fill-rule="evenodd"/>`);
+    conos.push(`<path d="${trazoAnillos(bandaVisible(s, rayos, 0, cam.alcance, completo))}" fill-rule="evenodd" fill="${bandas.length ? "none" : "#1D4ED8"}" fill-opacity="0.16" stroke="#1D4ED8" stroke-opacity="0.7" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
   }
   if (conos.length) partes.push(`<g transform="translate(${(-x0 * k).toFixed(1)} ${(-y0 * k).toFixed(1)}) scale(${k.toFixed(4)})">${conos.join("")}</g>`);
-  for (const r of n.rutas) {
+  for (const r of !capa || capa === "pc" ? n.rutas : []) {
     partes.push(`<polyline points="${r.puntos.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")}" fill="none" stroke="${COLOR_RUTA}" stroke-width="${Math.max(5, k * 0.12)}" stroke-linejoin="round" opacity="0.9"/>`);
   }
   for (const mu of n.muros) {
@@ -310,7 +332,7 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean): { svg: string; 
       `<g transform="translate(${X(s.x)} ${Y(s.y)}) rotate(${s.giro})"><rect x="${-ancho2 / 2}" y="${-largo2 / 2}" width="${ancho2}" height="${largo2}" fill="#FFFFFF" stroke="#172333" stroke-width="2"/><line x1="0" y1="${largo2 / 2 - 8}" x2="0" y2="${-largo2 / 2 + 8}" stroke="#172333" stroke-width="2"/></g>`,
     );
   }
-  simbolos.forEach((s, i) => {
+  enCapa.forEach(({ s, i }) => {
     const d = defSimbolo(s.tipo);
     const r = 26;
     const borde = s.situacion === "propuesto" ? "#C4A04A" : s.situacion === "retirar" ? "#B42318" : "#FFFFFF";

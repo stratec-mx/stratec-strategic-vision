@@ -10,10 +10,10 @@ import {
 import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
 import { esExterior, poligonoEspacio, superficie, superficiePorTipo, TIPO_ESPACIO_ETIQUETA, type Nivel } from "./croquis";
 import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
-import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosElemento, type TipoSimbolo } from "./simbolos";
+import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosCamara, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
-import { NIVELES_DORI } from "./camaraOptica";
-import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen, type LaminaExterior } from "./laminas";
+import { bandasCamara, NIVELES_DORI, opticaCamara } from "./camaraOptica";
+import { aJpeg, CAPAS_LAMINA, capaDe, laminaExterior, svgADataUrl, svgCroquis, type CapaLamina, type Imagen, type LaminaExterior } from "./laminas";
 
 type RGB = [number, number, number];
 
@@ -80,8 +80,19 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
   const { elementos, niveles, hallazgos } = contenidoDocumento(inm, tipo);
 
   const [jsPDF, mark] = await Promise.all([loadJsPdf(), loadImageDataUrl("/brand/stratec-mark-white.png")]);
-  const exterior = inm.perimetro.length >= 3 || elementos.length ? await laminaExterior(inm, elementos, "elementos").catch(() => null) : null;
-  const coberturaCamaras = elementos.some((e) => e.camara) ? await laminaExterior(inm, elementos, "camaras").catch(() => null) : null;
+  // Exterior por capas (protección civil, lo instalado, la propuesta): solo las que tienen algo.
+  // Sin elementos pero con predio: una sola lámina con el predio y sus lados.
+  const capasExterior = CAPAS_LAMINA.filter((c) => elementos.some((e) => capaDe(e) === c.id) || (c.id === "pc" && inm.rutas.length > 0));
+  const exteriores: { titulo: string; capa?: CapaLamina; img: LaminaExterior }[] = [];
+  if (capasExterior.length) {
+    for (const c of capasExterior) {
+      const img = await laminaExterior(inm, elementos, c.id).catch(() => null);
+      if (img) exteriores.push({ titulo: c.titulo, capa: c.id, img });
+    }
+  } else if (inm.perimetro.length >= 3) {
+    const img = await laminaExterior(inm, elementos).catch(() => null);
+    if (img) exteriores.push({ titulo: "Predio y colindancias", img });
+  }
 
   const doc = anexo?.doc ?? new jsPDF({ unit: "pt", format: "letter", compress: true });
   // La fuente estándar del PDF no trae "≈" ni subíndices: se cambian por texto equivalente.
@@ -378,19 +389,10 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     });
     y += filas * 13 + 4;
   };
-  let lamina = 1;
-  if (exterior) {
-    tituloConImagen(`Lámina ${lamina++} · Exterior: predio, colindancias y elementos`, exterior, BOTTOM - 64 - 60);
-    const caja = imagen(exterior, BOTTOM - 64 - 60);
-    const escala = rosaYEscala(exterior, caja);
-    simbologia(elementos);
-    leyenda(`Escala gráfica aproximada (${escala} en esta hoja). Cada círculo lleva el número del elemento en el inventario; si varios quedan juntos, se apartan y una línea los une con su lugar real. L1, L2… = lados del predio. Borde dorado = propuesto; borde rojo = retirar; borde blanco = existente.${coberturaCamaras ? " Las zonas que ve cada cámara van en la lámina siguiente." : ""} Cartografía base: © colaboradores de OpenStreetMap.`);
-  }
-  if (coberturaCamaras) {
-    tituloConImagen(`Lámina ${lamina++} · Exterior: cobertura de las cámaras`, coberturaCamaras, BOTTOM - 64 - 60);
-    const caja = imagen(coberturaCamaras, BOTTOM - 64 - 60);
-    const escala = rosaYEscala(coberturaCamaras, caja);
-    const bandas = NIVELES_DORI.map((n) => n.etiqueta);
+  /** La cámara tiene modelo y por eso se pintan sus franjas de detalle. */
+  const conFranjas = (e: { camara?: DatosCamara; ficha?: DatosElemento["ficha"] }) => !!e.camara && bandasCamara(e.camara, opticaCamara(e.ficha)).length > 0;
+  /** Franjas de detalle de las cámaras (identificación, reconocimiento…). */
+  const franjasDori = () => {
     ensure(14);
     font("helvetica", "normal", 7.5);
     NIVELES_DORI.forEach((n, i) => {
@@ -402,7 +404,24 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
       doc.text(n.etiqueta, cx + 14, y);
     });
     y += 10;
-    leyenda(`Escala gráfica aproximada (${escala} en esta hoja). Solo se marcan las cámaras, con su número del inventario. Las franjas de color indican hasta dónde se logra cada nivel de detalle de día (${bandas.join(", ").toLowerCase()}); la línea azul es el alcance de la cámara. Cartografía base: © colaboradores de OpenStreetMap.`);
+  };
+  const textoCobertura = "Las franjas de color indican hasta dónde se logra cada nivel de detalle de día; la línea azul es el alcance de la cámara.";
+  let lamina = 1;
+  for (const { titulo, capa, img } of exteriores) {
+    tituloConImagen(`Lámina ${lamina++} · Exterior: ${titulo}`, img, BOTTOM - 64 - 60);
+    const caja = imagen(img, BOTTOM - 64 - 60);
+    const escala = rosaYEscala(img, caja);
+    const enCapa = elementos.filter((e) => !capa || capaDe(e) === capa);
+    simbologia(enCapa);
+    const conCamaras = capa !== "pc" && enCapa.some(conFranjas);
+    if (conCamaras) franjasDori();
+    leyenda(
+      `Escala gráfica aproximada (${escala} en esta hoja). Cada círculo lleva el número del elemento en el inventario; si varios quedan juntos, se apartan y una línea los une con su lugar real. L1, L2… = lados del predio. ` +
+        (capa === "pc" ? "Línea verde = ruta de evacuación. " : "") +
+        (capa === "existente" ? "Borde blanco = existente; borde rojo = retirar. " : capa === "propuesta" ? "Borde dorado = propuesto. " : "Borde dorado = propuesto; borde rojo = retirar. ") +
+        (conCamaras ? textoCobertura + " " : "") +
+        "Cartografía base: © colaboradores de OpenStreetMap.",
+    );
   }
 
   // ── Colindancias ──
@@ -434,11 +453,22 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
   // ── Croquis por nivel ──
   for (const n of niveles) {
     if (!n.muros.length && !n.simbolos.length) continue;
-    const { svg } = svgCroquis(n, true);
-    const img = await aJpeg(svgADataUrl(svg), 1600);
-    tituloConImagen(`Lámina ${lamina++} · Croquis ${n.nombre} (nivel de piso ${n.nivelPiso >= 0 ? "+" : ""}${n.nivelPiso.toFixed(2)} m)`, img, 420);
-    if (img) imagen(img, 420);
-    leyenda("Croquis sin escala, con medidas aproximadas a ejes de muro. C1, C2… = elementos del inventario del nivel; línea verde = ruta de evacuación.");
+    // Una lámina por capa con algo que mostrar; si el nivel no tiene elementos ni rutas, una sola.
+    const capasNivel = CAPAS_LAMINA.filter((c) => n.simbolos.some((x) => capaDe(x) === c.id) || (c.id === "pc" && n.rutas.length > 0));
+    const piso = `nivel de piso ${n.nivelPiso >= 0 ? "+" : ""}${n.nivelPiso.toFixed(2)} m`;
+    for (const c of capasNivel.length ? capasNivel : [undefined]) {
+      const { svg } = svgCroquis(n, true, c?.id);
+      const img = await aJpeg(svgADataUrl(svg), 1600);
+      tituloConImagen(`Lámina ${lamina++} · Croquis ${n.nombre} (${piso})${c ? ` · ${c.titulo}` : ""}`, img, 420);
+      if (img) imagen(img, 420);
+      const conCamaras = !!c && c.id !== "pc" && n.simbolos.some((x) => capaDe(x) === c.id && conFranjas(x));
+      if (conCamaras) franjasDori();
+      leyenda(
+        "Croquis sin escala, con medidas aproximadas a ejes de muro. C1, C2… = elementos del inventario del nivel." +
+          (!c || c.id === "pc" ? " Línea verde = ruta de evacuación." : "") +
+          (conCamaras ? " " + textoCobertura + " Los muros cortan la vista; las ventanas y los barandales dejan ver." : ""),
+      );
+    }
     if (n.espacios.length) {
       tabla(
         [{ t: "Espacio", w: 4 }, { t: "Tipo", w: 3 }, { t: "Superficie", w: 2 }],

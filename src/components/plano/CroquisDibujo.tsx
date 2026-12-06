@@ -3,12 +3,13 @@
 
 import { memo } from "react";
 import {
-  claseAbertura, conoLocal, dist, escaleraAMundo, largoMuro, manijaGiro, medidasEscalera, polar, poligonoEspacio,
+  claseAbertura, dist, escaleraAMundo, largoMuro, manijaGiro, medidasEscalera, polar, poligonoEspacio,
   posicionAbertura, puntoInterior, superficie, trazoEscalera,
   type Abertura, type Escalera, type Nivel, type P, type SimboloCroquis,
-  sectorLocal, CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO,
+  CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO,
 } from "@/lib/plano/croquis";
 import { alcanceVisible, bandasCamara, opticaCamara, type ModoVision } from "@/lib/plano/camaraOptica";
+import { bandaVisible, obstaculosNivel, rayosVisibles, trazoAnillos, type Segmento } from "@/lib/plano/visibilidad";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS } from "@/lib/plano/simbolos";
 
 export type Seleccion = { k: "muro" | "vertice" | "abertura" | "espacio" | "escalera" | "simbolo" | "ruta"; id: string } | null;
@@ -246,7 +247,7 @@ function ManijaGiro({ s, esc }: { s: Escalera; esc: number }) {
   );
 }
 
-function SimboloSvg({ s, sel, esc, vision }: { s: SimboloCroquis; sel: boolean; esc: number; vision: ModoVision }) {
+function SimboloSvg({ s, sel, esc, vision, obstaculos }: { s: SimboloCroquis; sel: boolean; esc: number; vision: ModoVision; obstaculos: Segmento[] }) {
   const def = SIMBOLOS[s.tipo];
   const r = Math.max(0.25, 10 * esc);
   return (
@@ -258,12 +259,15 @@ function SimboloSvg({ s, sel, esc, vision }: { s: SimboloCroquis; sel: boolean; 
             const o = opticaCamara(s.ficha);
             const bandas = bandasCamara(cam, o, vision);
             const alcance = alcanceVisible(cam, o, vision);
+            // Como una luz: el cono se corta donde topa con un muro.
+            const completo = cam.angulo >= 360;
+            const rayos = rayosVisibles(s, cam.direccion, cam.angulo, Math.max(alcance, ...bandas.map((b) => b.hasta)), obstaculos);
             return (
               <>
                 {bandas.map((b) => (
-                  <path key={b.nivel} d={sectorLocal(s, cam.direccion, cam.angulo, b.desde, b.hasta)} fill={b.color} fillOpacity={sel ? 0.4 : 0.3} fillRule="evenodd" pointerEvents="none" />
+                  <path key={b.nivel} d={trazoAnillos(bandaVisible(s, rayos, b.desde, b.hasta, completo))} fill={b.color} fillOpacity={sel ? 0.4 : 0.3} fillRule="evenodd" pointerEvents="none" />
                 ))}
-                {alcance > 0 && <path d={conoLocal(s, cam.direccion, cam.angulo, alcance)} fill={bandas.length ? "none" : AZUL} fillOpacity={0.14} stroke={AZUL} strokeOpacity={0.6} strokeWidth={Math.max(0.01, 1 * esc)} pointerEvents="none" />}
+                {alcance > 0 && <path d={trazoAnillos(bandaVisible(s, rayos, 0, alcance, completo))} fillRule="evenodd" fill={bandas.length ? "none" : AZUL} fillOpacity={0.14} stroke={AZUL} strokeOpacity={0.6} strokeWidth={Math.max(0.01, 1 * esc)} pointerEvents="none" />}
               </>
             );
           })()}
@@ -304,6 +308,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
   const fs = 12 * esc;
   const cursorDe = (id: string) => ({ cursor: movibles?.includes(id) ? "move" : "pointer" });
   const vs = new Map(nivel.vertices.map((v) => [v.id, v]));
+  const obstaculos = nivel.simbolos.some((s) => s.camara) ? obstaculosNivel(nivel) : [];
   const escaleraSel = seleccion?.k === "escalera" ? nivel.escaleras.find((s) => s.id === seleccion.id) : undefined;
   return (
     <g>
@@ -452,7 +457,7 @@ export const CroquisDibujo = memo(function CroquisDibujo({ nivel, nombresNivel, 
       ))}
 
       {nivel.simbolos.map((s) => (
-        <SimboloSvg key={s.id} s={s} sel={es("simbolo", s.id)} esc={esc} vision={vision} />
+        <SimboloSvg key={s.id} s={s} sel={es("simbolo", s.id)} esc={esc} vision={vision} obstaculos={obstaculos} />
       ))}
 
       {mostrarVertices &&
