@@ -1,6 +1,7 @@
 import { ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldAlert, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Menu, Search, ShieldAlert, Settings } from "lucide-react";
+import { DORADO } from "@/components/plano/BotonesPanel";
 import { useAuth, type Role } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import mark from "@/assets/stratec-mark.png";
@@ -85,9 +86,16 @@ const MenuLateral = ({ contadores, onNavigate, compacto = false, alternar }: { c
             onClick={alternar}
             aria-label={compacto ? "Expandir el menú" : "Contraer el menú"}
             title={compacto ? "Expandir el menú" : "Contraer el menú (solo iconos)"}
-            className="mb-1 flex items-center gap-3 rounded-md px-3 py-2 text-[12.5px] text-pn-menu transition-colors hover:bg-[rgba(247,247,245,0.08)] hover:text-pn-calido"
+            className="group mb-1 flex items-center gap-3 rounded-md px-1.5 py-1.5 text-[12.5px] text-pn-menu transition-colors hover:bg-[rgba(247,247,245,0.08)] hover:text-pn-calido"
           >
-            {compacto ? <PanelLeftOpen className="h-[18px] w-[18px] shrink-0" /> : <PanelLeftClose className="h-[18px] w-[18px] shrink-0" />}
+            {/* Mismo botón dorado con flecha blanca que los paneles del mapa: apunta hacia donde se moverá. */}
+            <span
+              style={{ background: DORADO }}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-md ring-2 ring-white/80 transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none"
+              aria-hidden
+            >
+              {compacto ? <ChevronRight className="h-5 w-5" strokeWidth={2.75} /> : <ChevronLeft className="h-5 w-5" strokeWidth={2.75} />}
+            </span>
             <span className={`whitespace-nowrap ${oculto}`}>Contraer menú</span>
           </button>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { svgCroquis } from "./laminas";
+import { separarMarcas, svgCroquis } from "./laminas";
 import { ejemploTemixco } from "./ejemplos";
 import { aplicarFichaCamara } from "./camaraOptica";
 import { CAMARA_INICIAL } from "./simbolos";
@@ -30,5 +30,24 @@ describe("croquis del PDF", () => {
     const { svg } = svgCroquis(sola, true);
     expect(svg).toContain('fill="#1D4ED8"');
     expect(svg).not.toContain("Identificación");
+  });
+});
+
+describe("marcadores de la lámina exterior", () => {
+  it("aparta los marcadores que se enciman y deja en su lugar los que no chocan", () => {
+    const m = separarMarcas([{ x: 100, y: 100 }, { x: 104, y: 100 }, { x: 100, y: 100 }, { x: 400, y: 400 }], 38, 800, 600);
+    for (let i = 0; i < m.length; i++)
+      for (let j = i + 1; j < m.length; j++) expect(Math.hypot(m[i].cx - m[j].cx, m[i].cy - m[j].cy)).toBeGreaterThanOrEqual(37);
+    expect(m[3]).toMatchObject({ cx: 400, cy: 400 });
+    // El punto real no se mueve: solo el círculo.
+    expect(m[1]).toMatchObject({ x: 104, y: 100 });
+  });
+
+  it("no saca los marcadores del cuadro", () => {
+    const m = separarMarcas([{ x: 5, y: 5 }, { x: 6, y: 5 }], 38, 800, 600, 20);
+    for (const k of m) {
+      expect(k.cx).toBeGreaterThanOrEqual(20);
+      expect(k.cy).toBeGreaterThanOrEqual(20);
+    }
   });
 });

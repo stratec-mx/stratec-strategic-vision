@@ -41,15 +41,80 @@ export interface LaminaExterior extends Imagen {
   metrosPorPx: number;
 }
 
+/** "elementos": predio y todos los elementos numerados, sin conos. "camaras": cobertura de las cámaras. */
+export type ModoLamina = "elementos" | "camaras";
+
 const esperar = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, mal) => setTimeout(() => mal(new Error("tiempo agotado")), ms))]);
 
-/** Dibuja el exterior en un mapa oculto y devuelve la imagen (JPEG). `elementos` ya viene filtrado (sensibles). */
-export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], ancho = 1400, alto = 1000): Promise<LaminaExterior> {
+/** Marcador ya colocado en la imagen: dónde está el elemento y dónde quedó su círculo. */
+export interface Marca {
+  x: number;
+  y: number;
+  /** Centro del círculo (se aparta si choca con otro). */
+  cx: number;
+  cy: number;
+}
+
+/**
+ * Separa los marcadores que se enciman: los empuja entre sí hasta que quedan a `distancia` o más,
+ * sin salir del cuadro. El elemento sigue marcado en su lugar real y una línea lo une con su círculo.
+ */
+export function separarMarcas(puntos: { x: number; y: number }[], distancia: number, ancho: number, alto: number, margen = 20): Marca[] {
+  const m: Marca[] = puntos.map((p) => ({ x: p.x, y: p.y, cx: p.x, cy: p.y }));
+  for (let vuelta = 0; vuelta < 200; vuelta++) {
+    let movio = false;
+    for (let i = 0; i < m.length; i++) {
+      for (let j = i + 1; j < m.length; j++) {
+        let dx = m[j].cx - m[i].cx;
+        let dy = m[j].cy - m[i].cy;
+        let d = Math.hypot(dx, dy);
+        if (d >= distancia - 0.01) continue;
+        if (d < 0.01) {
+          // Mismo lugar: se abren en abanico según el orden.
+          const a = (j * 2.399963) % (2 * Math.PI);
+          dx = Math.cos(a);
+          dy = Math.sin(a);
+          d = 1;
+        }
+        const empuje = (distancia - d) / 2 + 0.5;
+        m[i].cx -= (dx / d) * empuje;
+        m[i].cy -= (dy / d) * empuje;
+        m[j].cx += (dx / d) * empuje;
+        m[j].cy += (dy / d) * empuje;
+        movio = true;
+      }
+    }
+    for (const k of m) {
+      k.cx = Math.min(ancho - margen, Math.max(margen, k.cx));
+      k.cy = Math.min(alto - margen, Math.max(margen, k.cy));
+    }
+    if (!movio) break;
+  }
+  return m;
+}
+
+/** Deja el mapa base en tonos tranquilos: sin íconos de comercios, sin números de casa ni letreros, salvo nombres de calles. */
+function aquietarMapaBase(map: maplibregl.Map) {
+  for (const capa of map.getStyle().layers ?? []) {
+    const id = capa.id;
+    const quitar = (capa.type === "symbol" && !/highway-name|road_label|street/i.test(id)) || capa.type === "fill-extrusion";
+    if (quitar) map.setLayoutProperty(id, "visibility", "none");
+  }
+}
+
+/**
+ * Dibuja el exterior en un mapa oculto y devuelve la imagen (JPEG). `elementos` ya viene filtrado (sensibles);
+ * el número de cada marcador es su lugar en esa lista (igual que el inventario).
+ */
+export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], modo: ModoLamina = "elementos", ancho = 1400, alto = 1000): Promise<LaminaExterior> {
   const caja = document.createElement("div");
   caja.style.cssText = `position:fixed;left:-20000px;top:0;width:${ancho}px;height:${alto}px;`;
   document.body.appendChild(caja);
   const per: LngLat[] = inm.perimetro.map((v) => [v.lng, v.lat]);
+  const conos = modo === "camaras" ? featuresConos(elementos, "dia") : [];
+  // Encuadre: el predio manda; en la lámina de cámaras también entran los conos.
   const pts: LngLat[] = [...per, ...elementos.map((e) => [e.lng, e.lat] as LngLat), ...inm.rutas.flatMap((r) => r.coords)];
+  for (const f of conos) if (f.geometry.type === "Polygon") pts.push(...(f.geometry.coordinates[0] as LngLat[]));
   if (!pts.length && inm.ubicacion) pts.push([inm.ubicacion.lng, inm.ubicacion.lat]);
   const map = new maplibregl.Map({
     container: caja,
@@ -64,47 +129,85 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], a
   });
   try {
     await esperar(new Promise<void>((ok) => map.once("load", () => ok())), 20000);
+    aquietarMapaBase(map);
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     map.addSource("predio", { type: "geojson", data: fc(per.length >= 3 ? [{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...per, per[0]]] } }] : []) });
-    map.addLayer({ id: "predio-f", type: "fill", source: "predio", paint: { "fill-color": "#0B1F3A", "fill-opacity": 0.08 } });
+    map.addLayer({ id: "predio-f", type: "fill", source: "predio", paint: { "fill-color": "#FFFFFF", "fill-opacity": 0.55 } });
     map.addLayer({ id: "predio-l", type: "line", source: "predio", paint: { "line-color": "#0B1F3A", "line-width": 3 } });
-    map.addSource("conos", {
-      type: "geojson",
-      data: fc(featuresConos(elementos, "dia")),
-    });
-    map.addLayer({ id: "conos", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], 0.32, 0.18] } });
-    map.addLayer({ id: "conos-l", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.2, "line-opacity": 0.7 } });
-    map.addSource("rutas", { type: "geojson", data: fc(inm.rutas.map((r) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }))) });
-    map.addLayer({ id: "rutas", type: "line", source: "rutas", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_RUTA, "line-width": 5 } });
-    // Lados del predio: número de lado (para el cuadro de colindancias).
+    if (conos.length) {
+      map.addSource("conos", { type: "geojson", data: fc(conos) });
+      map.addLayer({ id: "conos", type: "fill", source: "conos", filter: ["!=", ["get", "borde"], true], paint: { "fill-color": ["coalesce", ["get", "color"], "#1D4ED8"], "fill-opacity": ["case", ["has", "color"], 0.22, 0.14] } });
+      map.addLayer({ id: "conos-l", type: "line", source: "conos", filter: ["!", ["has", "color"]], paint: { "line-color": "#1D4ED8", "line-width": 1.6, "line-opacity": 0.85 } });
+    }
+    if (modo === "elementos") {
+      map.addSource("rutas", { type: "geojson", data: fc(inm.rutas.map((r) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }))) });
+      map.addLayer({ id: "rutas", type: "line", source: "rutas", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": COLOR_RUTA, "line-width": 5 } });
+    }
+    // Lados del predio: número de lado (para el cuadro de colindancias), por fuera del predio.
     const ls = per.length >= 3 ? lados(per) : [];
     map.addSource("lados", { type: "geojson", data: fc(ls.map((l) => ({ type: "Feature", properties: { t: `L${l.indice + 1}` }, geometry: { type: "Point", coordinates: l.medio } }))) });
     map.addLayer({ id: "lados", type: "symbol", source: "lados", layout: { "text-field": ["get", "t"], "text-font": ["Noto Sans Bold"], "text-size": 15, "text-allow-overlap": true }, paint: { "text-color": "#0B1F3A", "text-halo-color": "#FFFFFF", "text-halo-width": 2.5 } });
-    map.addSource("elementos", {
-      type: "geojson",
-      data: fc(
-        elementos.map((e, i) => {
-          const d = defSimbolo(e.tipo);
-          return {
-            type: "Feature",
-            properties: { color: d.color, glifo: d.glifo, n: String(i + 1), borde: e.situacion === "propuesto" ? "#C4A04A" : e.situacion === "retirar" ? "#B42318" : "#FFFFFF" },
-            geometry: { type: "Point", coordinates: [e.lng, e.lat] },
-          };
-        }),
-      ),
-    });
-    map.addLayer({ id: "el-c", type: "circle", source: "elementos", paint: { "circle-radius": 13, "circle-color": ["get", "color"], "circle-stroke-color": ["get", "borde"], "circle-stroke-width": 3 } });
-    map.addLayer({ id: "el-g", type: "symbol", source: "elementos", layout: { "text-field": ["get", "glifo"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-allow-overlap": true }, paint: { "text-color": "#FFFFFF" } });
-    map.addLayer({ id: "el-n", type: "symbol", source: "elementos", layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-offset": [1.5, -1.1], "text-allow-overlap": true }, paint: { "text-color": "#0B1F3A", "text-halo-color": "#FFFFFF", "text-halo-width": 2 } });
 
     if (pts.length > 1) {
       const b = pts.reduce((acc, p) => acc.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
-      map.fitBounds(b, { padding: 90, maxZoom: 20, duration: 0 });
+      // Margen arriba a la derecha para la rosa de los vientos y abajo a la izquierda para la escala.
+      map.fitBounds(b, { padding: { top: 100, right: 100, bottom: 90, left: 70 }, maxZoom: 21.5, duration: 0 });
     }
     await esperar(new Promise<void>((ok) => map.once("idle", () => ok())), 25000).catch(() => undefined);
     const lat = map.getCenter().lat;
     const metrosPorPx = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
-    return { dataUrl: map.getCanvas().toDataURL("image/jpeg", 0.9), ancho, alto, metrosPorPx };
+
+    // Marcadores encima del mapa, dibujados aparte para poder separarlos y que ninguno tape a otro.
+    const lienzo = document.createElement("canvas");
+    lienzo.width = ancho;
+    lienzo.height = alto;
+    const g = lienzo.getContext("2d")!;
+    g.drawImage(map.getCanvas(), 0, 0, ancho, alto);
+    const visibles = elementos.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => modo === "elementos" || e.camara);
+    const R = 16;
+    const marcas = separarMarcas(
+      visibles.map(({ e }) => map.project([e.lng, e.lat])),
+      R * 2 + 6,
+      ancho,
+      alto,
+      R + 4,
+    );
+    // Primero las líneas guía y el punto real; después los círculos, para que las líneas no crucen encima.
+    marcas.forEach((m) => {
+      if (Math.hypot(m.cx - m.x, m.cy - m.y) < 2) return;
+      g.strokeStyle = "#0B1F3A";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(m.x, m.y);
+      g.lineTo(m.cx, m.cy);
+      g.stroke();
+      g.fillStyle = "#0B1F3A";
+      g.beginPath();
+      g.arc(m.x, m.y, 3, 0, Math.PI * 2);
+      g.fill();
+    });
+    marcas.forEach((m, k) => {
+      const { e, n } = visibles[k];
+      const d = defSimbolo(e.tipo);
+      const borde = e.situacion === "propuesto" ? "#C4A04A" : e.situacion === "retirar" ? "#B42318" : "#FFFFFF";
+      g.beginPath();
+      g.arc(m.cx, m.cy, R + 2, 0, Math.PI * 2);
+      g.fillStyle = "#FFFFFF";
+      g.fill();
+      g.beginPath();
+      g.arc(m.cx, m.cy, R, 0, Math.PI * 2);
+      g.fillStyle = d.color;
+      g.fill();
+      g.lineWidth = 3.5;
+      g.strokeStyle = borde;
+      g.stroke();
+      g.fillStyle = "#FFFFFF";
+      g.font = `bold ${n > 9 ? 14 : 16}px Arial, sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(String(n), m.cx, m.cy + 1);
+    });
+    return { dataUrl: lienzo.toDataURL("image/jpeg", 0.9), ancho, alto, metrosPorPx };
   } finally {
     map.remove();
     caja.remove();

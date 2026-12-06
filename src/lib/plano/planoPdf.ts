@@ -12,7 +12,8 @@ import { esExterior, poligonoEspacio, superficie, superficiePorTipo, TIPO_ESPACI
 import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
 import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
-import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen } from "./laminas";
+import { NIVELES_DORI } from "./camaraOptica";
+import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen, type LaminaExterior } from "./laminas";
 
 type RGB = [number, number, number];
 
@@ -79,7 +80,8 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
   const { elementos, niveles, hallazgos } = contenidoDocumento(inm, tipo);
 
   const [jsPDF, mark] = await Promise.all([loadJsPdf(), loadImageDataUrl("/brand/stratec-mark-white.png")]);
-  const exterior = inm.perimetro.length >= 3 || elementos.length ? await laminaExterior(inm, elementos).catch(() => null) : null;
+  const exterior = inm.perimetro.length >= 3 || elementos.length ? await laminaExterior(inm, elementos, "elementos").catch(() => null) : null;
+  const coberturaCamaras = elementos.some((e) => e.camara) ? await laminaExterior(inm, elementos, "camaras").catch(() => null) : null;
 
   const doc = anexo?.doc ?? new jsPDF({ unit: "pt", format: "letter", compress: true });
   // La fuente estándar del PDF no trae "≈" ni subíndices: se cambian por texto equivalente.
@@ -326,11 +328,9 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     ...(gps.length ? ([["Precisión GPS", `± ${Math.round(gps.reduce((s, v) => s + (v.precision ?? 0), 0) / gps.length)} m en promedio`]] as [string, string][]) : []),
   ]);
 
-  // ── Lámina exterior ──
-  if (exterior) {
-    tituloConImagen("Lámina 1 · Exterior: predio, colindancias y elementos", exterior, BOTTOM - 64 - 30);
-    const caja = imagen(exterior);
-    // Rosa de los vientos (norte arriba).
+  // ── Láminas exteriores: una con el predio y los elementos numerados; otra solo con la cobertura de las cámaras ──
+  /** Rosa de los vientos y escala gráfica sobre la imagen; devuelve la escala para el pie. */
+  const rosaYEscala = (lam: LaminaExterior, caja: { x: number; y: number; w: number; h: number }) => {
     const nx = caja.x + caja.w - 30;
     const ny = caja.y + 34;
     fill([255, 255, 255]);
@@ -340,9 +340,8 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     font("helvetica", "bold", 8);
     color(NAVY);
     doc.text("N", nx - 2.6, ny + 13);
-    // Escala gráfica.
-    const mPorPt = (exterior.metrosPorPx * exterior.ancho) / caja.w;
-    const opciones = [5, 10, 20, 25, 50, 100, 200, 500];
+    const mPorPt = (lam.metrosPorPx * lam.ancho) / caja.w;
+    const opciones = [2, 5, 10, 20, 25, 50, 100, 200, 500];
     const metros = opciones.find((m) => m / mPorPt >= 60) ?? 500;
     const largo = metros / mPorPt;
     const ex = caja.x + 12;
@@ -358,7 +357,52 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     color(NAVY);
     doc.text(`0`, ex - 2, ey - 6);
     doc.text(`${metros} m`, ex + largo - 6, ey - 6);
-    leyenda(`Escala gráfica aproximada (1:${Math.round(mPorPt * 2834.6).toLocaleString("es-MX")} en esta hoja). Números = elementos del inventario; L1, L2… = lados del predio. Borde dorado = propuesto; borde rojo = retirar. Cartografía base: © colaboradores de OpenStreetMap.`);
+    return `1:${Math.round(mPorPt * 2834.6).toLocaleString("es-MX")}`;
+  };
+  /** Simbología: un círculo de color por tipo de elemento que aparece en la lámina. */
+  const simbologia = (lista: typeof elementos) => {
+    const tipos = [...new Set(lista.map((e) => e.tipo))].map((t) => defSimbolo(t));
+    if (!tipos.length) return;
+    const col = CW / 3;
+    const filas = Math.ceil(tipos.length / 3);
+    ensure(filas * 13 + 8);
+    font("helvetica", "normal", 7.5);
+    color(INK);
+    tipos.forEach((d, i) => {
+      const cx = M + (i % 3) * col + 5;
+      const cy = y + Math.floor(i / 3) * 13;
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(d.color.slice(k, k + 2), 16));
+      fill([r, g, b]);
+      doc.circle(cx, cy - 2.5, 4, "F");
+      doc.text(d.etiqueta, cx + 9, cy);
+    });
+    y += filas * 13 + 4;
+  };
+  let lamina = 1;
+  if (exterior) {
+    tituloConImagen(`Lámina ${lamina++} · Exterior: predio, colindancias y elementos`, exterior, BOTTOM - 64 - 60);
+    const caja = imagen(exterior, BOTTOM - 64 - 60);
+    const escala = rosaYEscala(exterior, caja);
+    simbologia(elementos);
+    leyenda(`Escala gráfica aproximada (${escala} en esta hoja). Cada círculo lleva el número del elemento en el inventario; si varios quedan juntos, se apartan y una línea los une con su lugar real. L1, L2… = lados del predio. Borde dorado = propuesto; borde rojo = retirar; borde blanco = existente.${coberturaCamaras ? " Las zonas que ve cada cámara van en la lámina siguiente." : ""} Cartografía base: © colaboradores de OpenStreetMap.`);
+  }
+  if (coberturaCamaras) {
+    tituloConImagen(`Lámina ${lamina++} · Exterior: cobertura de las cámaras`, coberturaCamaras, BOTTOM - 64 - 60);
+    const caja = imagen(coberturaCamaras, BOTTOM - 64 - 60);
+    const escala = rosaYEscala(coberturaCamaras, caja);
+    const bandas = NIVELES_DORI.map((n) => n.etiqueta);
+    ensure(14);
+    font("helvetica", "normal", 7.5);
+    NIVELES_DORI.forEach((n, i) => {
+      const cx = M + i * (CW / NIVELES_DORI.length);
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(n.color.slice(k, k + 2), 16));
+      fill([r, g, b]);
+      doc.rect(cx, y - 7, 10, 8, "F");
+      color(INK);
+      doc.text(n.etiqueta, cx + 14, y);
+    });
+    y += 10;
+    leyenda(`Escala gráfica aproximada (${escala} en esta hoja). Solo se marcan las cámaras, con su número del inventario. Las franjas de color indican hasta dónde se logra cada nivel de detalle de día (${bandas.join(", ").toLowerCase()}); la línea azul es el alcance de la cámara. Cartografía base: © colaboradores de OpenStreetMap.`);
   }
 
   // ── Colindancias ──
@@ -388,7 +432,6 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
   }
 
   // ── Croquis por nivel ──
-  let lamina = exterior ? 2 : 1;
   for (const n of niveles) {
     if (!n.muros.length && !n.simbolos.length) continue;
     const { svg } = svgCroquis(n, true);
