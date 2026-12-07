@@ -13,7 +13,7 @@ import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO
 import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosCamara, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
 import { bandasCamara, NIVELES_DORI, opticaCamara } from "./camaraOptica";
-import { aJpeg, CAPAS_LAMINA, capaDe, laminaExterior, svgADataUrl, svgCroquis, type CapaLamina, type Imagen, type LaminaExterior } from "./laminas";
+import { aJpeg, CAPAS_LAMINA, capaDe, iconoPng, laminaExterior, svgADataUrl, svgCroquis, type CapaLamina, type Imagen, type LaminaExterior } from "./laminas";
 
 type RGB = [number, number, number];
 
@@ -173,27 +173,39 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     }
   };
   /** Tabla con encabezado azul marino y renglones alternados, como la propuesta económica. */
-  const tabla = (cols: { t: string; w: number }[], filas: string[][], colores?: (RGB | null)[][]) => {
+  /** Medidas de la tabla; la compacta va debajo de una lámina, en la misma hoja. */
+  const formatoTabla = (compacta: boolean) => (compacta ? { enc: 15, encY: 10, fs: 7, lh: 8.6, pad: 6, base: 9.5 } : { enc: 18, encY: 12, fs: 8, lh: 10.5, pad: 9, base: 12 });
+  const altosFilas = (cols: { t: string; w: number }[], filas: string[][], compacta = false) => {
     const total = cols.reduce((s, c) => s + c.w, 0);
     const ws = cols.map((c) => (c.w / total) * CW);
+    const fm = formatoTabla(compacta);
+    font("helvetica", "normal", fm.fs);
+    return filas.map((f) => Math.max(...f.map((t, i) => (doc.splitTextToSize(t || "—", ws[i] - 10) as string[]).length)) * fm.lh + fm.pad);
+  };
+  const altoTabla = (cols: { t: string; w: number }[], filas: string[][], compacta = false) =>
+    formatoTabla(compacta).enc + altosFilas(cols, filas, compacta).reduce((a, b) => a + b, 0) + (compacta ? 18 : 16);
+  const tabla = (cols: { t: string; w: number }[], filas: string[][], colores?: (RGB | null)[][], compacta = false) => {
+    const total = cols.reduce((s, c) => s + c.w, 0);
+    const ws = cols.map((c) => (c.w / total) * CW);
+    const fm = formatoTabla(compacta);
     const encabezado = () => {
       fill(NAVY);
-      doc.rect(M, y, CW, 18, "F");
-      font("helvetica", "bold", 7);
+      doc.rect(M, y, CW, fm.enc, "F");
+      font("helvetica", "bold", compacta ? 6.5 : 7);
       color([255, 255, 255]);
       let x = M + 6;
       cols.forEach((c, i) => {
-        doc.text(c.t.toUpperCase(), x, y + 12, { charSpace: 0.8 });
+        doc.text(c.t.toUpperCase(), x, y + fm.encY, { charSpace: 0.8 });
         x += ws[i];
       });
-      y += 18;
+      y += fm.enc;
     };
-    ensure(40);
+    ensure(fm.enc + 22);
     encabezado();
     filas.forEach((f, r) => {
-      font("helvetica", "normal", 8);
+      font("helvetica", "normal", fm.fs);
       const celdas = f.map((t, i) => doc.splitTextToSize(t || "—", ws[i] - 10) as string[]);
-      const alto = Math.max(...celdas.map((l) => l.length)) * 10.5 + 9;
+      const alto = Math.max(...celdas.map((l) => l.length)) * fm.lh + fm.pad;
       if (y + alto > BOTTOM) {
         nuevaHoja();
         encabezado();
@@ -205,9 +217,9 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
       let x = M + 6;
       celdas.forEach((l, i) => {
         const c = colores?.[r]?.[i];
-        font("helvetica", i === 0 ? "bold" : "normal", 8);
+        font("helvetica", i === 0 ? "bold" : "normal", fm.fs);
         color(c ?? INK);
-        doc.text(l, x, y + 12);
+        doc.text(l, x, y + fm.base, compacta ? { lineHeightFactor: fm.lh / fm.fs } : undefined);
         x += ws[i];
       });
       draw(RULE);
@@ -215,7 +227,7 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
       doc.line(M, y + alto, M + CW, y + alto);
       y += alto;
     });
-    y += 16;
+    y += compacta ? 18 : 16;
   };
   const kv = (pares: [string, string][]) => {
     pares.forEach(([k, v]) => {
@@ -240,11 +252,6 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     }
     return { w, h };
   };
-  /** Título de sección con su imagen: si no caben juntos, los dos pasan a la hoja siguiente. */
-  const tituloConImagen = (titulo: string, img: Imagen | null, altoMax: number) => {
-    if (img) ensure(medida(img, altoMax).h + 30);
-    sectionTitle(titulo);
-  };
   /** Imagen a lo ancho, con borde fino; devuelve la caja donde quedó. */
   const imagen = (img: Imagen, altoMax = BOTTOM - 64 - 30) => {
     const { w, h } = medida(img, altoMax);
@@ -257,6 +264,10 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     const caja = { x, y, w, h };
     y += h + 8;
     return caja;
+  };
+  const altoLeyenda = (t: string) => {
+    font("helvetica", "italic", 7);
+    return (doc.splitTextToSize(t, CW) as string[]).length * 9 + 10;
   };
   const leyenda = (t: string) => {
     font("helvetica", "italic", 7);
@@ -380,23 +391,33 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     return `1:${Math.round(mPorPt * 2834.6).toLocaleString("es-MX")}`;
   };
   /** Simbología: un círculo de color por tipo de elemento que aparece en la lámina. */
+  const iconosPng = new Map<string, string | null>();
+  const altoSimbologia = (lista: { tipo: TipoSimbolo }[]) => {
+    const n = new Set(lista.map((e) => e.tipo)).size;
+    return n ? Math.ceil(n / 3) * 14 + 4 : 0;
+  };
   const simbologia = (lista: { tipo: TipoSimbolo }[]) => {
     const tipos = [...new Set(lista.map((e) => e.tipo))].map((t) => defSimbolo(t));
     if (!tipos.length) return;
     const col = CW / 3;
     const filas = Math.ceil(tipos.length / 3);
-    ensure(filas * 13 + 8);
+    ensure(filas * 14 + 8);
     font("helvetica", "normal", 7.5);
     color(INK);
     tipos.forEach((d, i) => {
-      const cx = M + (i % 3) * col + 5;
-      const cy = y + Math.floor(i / 3) * 13;
-      const [r, g, b] = [1, 3, 5].map((k) => parseInt(d.color.slice(k, k + 2), 16));
-      fill([r, g, b]);
-      doc.circle(cx, cy - 2.5, 4, "F");
-      doc.text(d.etiqueta, cx + 9, cy);
+      const cx = M + (i % 3) * col + 6;
+      const cy = y + Math.floor(i / 3) * 14;
+      if (!iconosPng.has(d.tipo)) iconosPng.set(d.tipo, iconoPng(d.tipo));
+      const png = iconosPng.get(d.tipo);
+      if (png) doc.addImage(png, "PNG", cx - 6, cy - 8.5, 12, 12);
+      else {
+        const [r, g, b] = [1, 3, 5].map((k) => parseInt(d.color.slice(k, k + 2), 16));
+        fill([r, g, b]);
+        doc.circle(cx, cy - 2.5, 5, "F");
+      }
+      doc.text(d.etiqueta, cx + 10, cy);
     });
-    y += filas * 13 + 4;
+    y += filas * 14 + 4;
   };
   /** La cámara tiene modelo y por eso se pintan sus franjas de detalle. */
   const conFranjas = (e: { camara?: DatosCamara; ficha?: DatosElemento["ficha"] }) => !!e.camara && bandasCamara(e.camara, opticaCamara(e.ficha)).length > 0;
@@ -414,22 +435,61 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     });
     y += 10;
   };
+  /** Columnas del inventario. */
+  const colsInv = [{ t: "#", w: 0.7 }, { t: "Elemento", w: 2.4 }, { t: "Situación", w: 1.4 }, { t: "Estado", w: 1.3 }, { t: "Datos y observaciones", w: 5 }];
+  type FilaInv = { id: string; tipo: TipoSimbolo; nota?: string; condicion?: DatosElemento["condicion"]; situacion?: DatosElemento["situacion"]; ficha?: DatosElemento["ficha"] };
+  /** Renglones del inventario con el número que lleva cada uno en el plano. */
+  const filasInv = (lista: { e: FilaInv; num: string }[]) =>
+    lista.map(({ e, num }) => [
+      num,
+      defSimbolo(e.tipo).etiqueta,
+      SITUACION_ETIQUETA[e.situacion ?? "existente"],
+      e.condicion ? CONDICION_INFO[e.condicion].etiqueta : "",
+      [resumenFicha(e.tipo, e), e.nota].filter(Boolean).join(" · "),
+    ]);
+  const coloresInv = (lista: { e: { condicion?: DatosElemento["condicion"] } }[]) =>
+    lista.map(({ e }) => [null, null, null, e.condicion === "malo" || e.condicion === "no_funciona" ? ([180, 35, 24] as RGB) : null, null]);
+  /**
+   * Una lámina en su hoja: título, imagen, simbología, leyenda y la tabla de los elementos que aparecen en ella.
+   * La imagen se achica lo necesario para que la tabla quepa debajo, sin bajar de un mínimo; si la tabla es muy
+   * larga, sigue en la hoja siguiente.
+   */
+  const hojaLamina = (titulo: string, img: Imagen | null, lista: { e: FilaInv; num: string }[], conDori: boolean, textoLeyenda: string, encima?: (caja: { x: number; y: number; w: number; h: number }) => string) => {
+    const filas = filasInv(lista);
+    // "{escala}" en la leyenda se cambia por lo que devuelve `encima` (la escala real de la imagen ya puesta).
+    let leyendaFinal = textoLeyenda.replace("{escala}", "1:00,000");
+    const reserva = altoSimbologia(lista.map((x) => x.e)) + (conDori ? 10 : 0) + altoLeyenda(leyendaFinal) + (lista.length ? altoTabla(colsInv, filas, true) : 0);
+    const util = BOTTOM - 64;
+    const minimo = util * 0.42;
+    const natural = img ? medida(img, util - 30).h : 0;
+    const alto = img ? Math.max(Math.min(natural, minimo), Math.min(natural, util - 30 - reserva)) : 0;
+    // Hoja nueva si aquí no caben el título, la imagen y lo de abajo (o al menos la imagen a su tamaño mínimo).
+    if (y + 30 + alto + Math.min(reserva, util - 30 - alto) > BOTTOM) nuevaHoja();
+    sectionTitle(titulo);
+    if (img) {
+      const caja = imagen(img, Math.max(alto, Math.min(natural, BOTTOM - y - 8 - reserva)));
+      if (encima) leyendaFinal = textoLeyenda.replace("{escala}", encima(caja));
+    }
+    simbologia(lista.map((x) => x.e));
+    if (conDori) franjasDori();
+    leyenda(leyendaFinal);
+    if (lista.length) tabla(colsInv, filas, coloresInv(lista), true);
+  };
   const textoCobertura = "Las franjas de color indican hasta dónde se logra cada nivel de detalle de día; la línea azul es el alcance de la cámara.";
   let lamina = 1;
+  /** Elementos que ya salieron en la tabla de alguna lámina (los demás van en un inventario aparte). */
+  const listados = new Set<string>();
   for (const { titulo, capa, img } of exteriores) {
-    tituloConImagen(`Lámina ${lamina++} · Exterior: ${titulo}`, img, BOTTOM - 64 - 60);
-    const caja = imagen(img, BOTTOM - 64 - 60);
-    const escala = rosaYEscala(img, caja);
-    const enCapa = elementos.filter((e) => !capa || capaDe(e) === capa);
-    simbologia(enCapa);
-    const conCamaras = capa !== "pc" && enCapa.some(conFranjas);
-    if (conCamaras) franjasDori();
-    leyenda(
-      `Escala gráfica aproximada (${escala} en esta hoja). Cada círculo lleva el número del elemento en el inventario; si varios quedan juntos, se apartan y una línea los une con su lugar real. L1, L2… = lados del predio. ` +
+    const enCapa = elementos.map((e, i) => ({ e, num: String(i + 1) })).filter(({ e }) => !capa || capaDe(e) === capa);
+    enCapa.forEach(({ e }) => listados.add(e.id));
+    const conCamaras = capa !== "pc" && enCapa.some(({ e }) => conFranjas(e));
+    hojaLamina(`Lámina ${lamina++} · Exterior: ${titulo}`, img, enCapa, conCamaras,
+      `Escala gráfica aproximada ({escala} en esta hoja). Cada círculo lleva el ícono de su tipo y, en la placa azul, su número en la tabla de abajo; si varios quedan juntos, se apartan y una línea los une con su lugar real. L1, L2… = lados del predio. ` +
         (capa === "pc" ? "Línea verde = ruta de evacuación. " : "") +
         (capa === "existente" ? "Borde blanco = existente; borde rojo = retirar. " : capa === "propuesta" ? "Borde dorado = propuesto. " : "Borde dorado = propuesto; borde rojo = retirar. ") +
         (conCamaras ? textoCobertura + " " : "") +
         "Cartografía base: © colaboradores de OpenStreetMap.",
+      (caja) => rosaYEscala(img, caja),
     );
   }
 
@@ -442,21 +502,11 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     );
   }
 
-  // ── Inventario ──
-  const filasInv = (lista: { id: string; tipo: TipoSimbolo; nota?: string; condicion?: DatosElemento["condicion"]; situacion?: DatosElemento["situacion"]; ficha?: DatosElemento["ficha"] }[], prefijo: string) =>
-    lista.map((e, i) => [
-      `${prefijo}${i + 1}`,
-      defSimbolo(e.tipo).etiqueta,
-      SITUACION_ETIQUETA[e.situacion ?? "existente"],
-      e.condicion ? CONDICION_INFO[e.condicion].etiqueta : "",
-      [resumenFicha(e.tipo, e), e.nota].filter(Boolean).join(" · "),
-    ]);
-  const coloresInv = (lista: { condicion?: DatosElemento["condicion"] }[]) =>
-    lista.map((e) => [null, null, null, e.condicion === "malo" || e.condicion === "no_funciona" ? ([180, 35, 24] as RGB) : null, null]);
-  const colsInv = [{ t: "#", w: 0.7 }, { t: "Elemento", w: 2.4 }, { t: "Situación", w: 1.4 }, { t: "Estado", w: 1.3 }, { t: "Datos y observaciones", w: 5 }];
-  if (elementos.length) {
+  // ── Inventario: cada lámina trae la tabla de lo que muestra; aquí solo lo que no salió en ninguna (si el mapa no se pudo dibujar) ──
+  const sinLamina = elementos.map((e, i) => ({ e, num: String(i + 1) })).filter(({ e }) => !listados.has(e.id));
+  if (sinLamina.length) {
     sectionTitle("Inventario de elementos · Exterior");
-    tabla(colsInv, filasInv(elementos, ""), coloresInv(elementos));
+    tabla(colsInv, filasInv(sinLamina), coloresInv(sinLamina));
   }
 
   // ── Croquis por nivel ──
@@ -468,14 +518,14 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     for (const c of capasNivel.length ? capasNivel : [undefined]) {
       const { svg } = svgCroquis(n, true, c?.id);
       const img = await aJpeg(svgADataUrl(svg), 2400);
-      const altoCroquis = BOTTOM - 64 - 90;
-      tituloConImagen(`Lámina ${lamina++} · Croquis ${n.nombre} (${piso})${c ? ` · ${c.titulo}` : ""}`, img, altoCroquis);
-      if (img) imagen(img, altoCroquis);
-      simbologia(n.simbolos.filter((x) => !c || capaDe(x) === c.id));
-      const conCamaras = !!c && c.id !== "pc" && n.simbolos.some((x) => capaDe(x) === c.id && conFranjas(x));
-      if (conCamaras) franjasDori();
-      leyenda(
-        "Croquis sin escala, con medidas aproximadas a ejes de muro. Cada círculo lleva el número del elemento (C1, C2… en el inventario del nivel); si varios quedan juntos, se apartan y una línea los une con su lugar real. E1, E2… = espacios cuyo nombre no cabe en el dibujo (ver la tabla de espacios)." +
+      const enCapa = n.simbolos.map((e, i) => ({ e, num: `C${i + 1}` })).filter(({ e }) => !c || capaDe(e) === c.id);
+      const conCamaras = !!c && c.id !== "pc" && enCapa.some(({ e }) => conFranjas(e));
+      hojaLamina(
+        `Lámina ${lamina++} · Croquis ${n.nombre} (${piso})${c ? ` · ${c.titulo}` : ""}`,
+        img,
+        enCapa,
+        conCamaras,
+        "Croquis sin escala, con medidas aproximadas a ejes de muro. Cada círculo lleva el ícono de su tipo y, en la placa azul, su número (C1, C2… en la tabla de abajo); si varios quedan juntos, se apartan y una línea los une con su lugar real. Si un nombre cae sobre un círculo, se escribe encima y el círculo queda atenuado detrás. E1, E2… = espacios cuyo nombre no cabe en el dibujo (ver la tabla de espacios)." +
           (!c || c.id === "pc" ? " Línea verde = ruta de evacuación." : "") +
           (conCamaras ? " " + textoCobertura + " Los muros cortan la vista; las ventanas y los barandales dejan ver." : ""),
       );
@@ -485,9 +535,6 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
         [{ t: "#", w: 0.7 }, { t: "Espacio", w: 4 }, { t: "Tipo", w: 3 }, { t: "Superficie", w: 2 }],
         n.espacios.map((e, i) => [`E${i + 1}`, e.nombre, TIPO_ESPACIO_ETIQUETA[e.tipo] ?? e.tipo, `≈ ${superficie(poligonoEspacio(n, e)).toFixed(1)} m²`]),
       );
-    }
-    if (n.simbolos.length) {
-      tabla(colsInv, filasInv(n.simbolos, "C"), coloresInv(n.simbolos));
     }
   }
 

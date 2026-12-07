@@ -8,6 +8,7 @@ import { alcanceVisible, bandasCamara, NIVELES_DORI, opticaCamara, type ModoVisi
 import { CON_FRANJAS, COLOR_PUNTO_REUNION, RELLENO_ESPACIO, claseAbertura, largoMuro, poligonoEspacio, posicionAbertura, puntoInterior, superficie, type Nivel, type P } from "./croquis";
 import type { ElementoMapa, Inmueble } from "./inmuebles";
 import { COLOR_RUTA, defSimbolo } from "./simbolos";
+import { ICONOS } from "./iconos";
 import { bandaVisible, obstaculosNivel, rayosVisibles, trazoAnillos } from "./visibilidad";
 
 // Documentos arma el anexo sin abrir el mapa: el motor necesita su worker también aquí.
@@ -60,6 +61,95 @@ export function capaDe(e: { tipo: string; situacion?: string }): CapaLamina {
 }
 
 const esperar = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, mal) => setTimeout(() => mal(new Error("tiempo agotado")), ms))]);
+
+const BORDE_SITUACION = (situacion?: string) => (situacion === "propuesto" ? "#C4A04A" : situacion === "retirar" ? "#B42318" : "#FFFFFF");
+
+/** Dónde va la placa con el número, respecto al centro del círculo (arriba a la derecha). */
+export const placaNumero = (r: number) => ({ dx: r * 0.78, dy: -r * 0.78, rp: Math.max(9, r * 0.6) });
+
+/**
+ * Marcador de un elemento en SVG: círculo del color de su tipo con su ícono (o su letra si es personalizado),
+ * borde según la situación y una placa azul marino con su número del inventario.
+ */
+export function svgMarcador(cx: number, cy: number, r: number, tipo: string, situacion: string | undefined, numero: string): string {
+  const d = defSimbolo(tipo);
+  const icono = ICONOS[tipo];
+  const ki = (r * 1.25) / 24;
+  const dentro = icono
+    ? `<path d="${icono}" transform="translate(${(cx - 12 * ki).toFixed(1)} ${(cy - 12 * ki).toFixed(1)}) scale(${ki.toFixed(3)})" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<text x="${cx.toFixed(1)}" y="${(cy + r * 0.36).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${(d.glifo.length > 1 ? r * 0.8 : r * 1.05).toFixed(1)}" fill="#FFFFFF" text-anchor="middle">${esc(d.glifo)}</text>`;
+  const { dx, dy, rp } = placaNumero(r);
+  const fp = numero.length > 2 ? rp * 0.95 : numero.length > 1 ? rp * 1.1 : rp * 1.3;
+  return (
+    `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r + 2.5).toFixed(1)}" fill="#FFFFFF"/>` +
+    `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${d.color}" stroke="${BORDE_SITUACION(situacion)}" stroke-width="${(r * 0.16).toFixed(1)}"/>` +
+    dentro +
+    `<circle cx="${(cx + dx).toFixed(1)}" cy="${(cy + dy).toFixed(1)}" r="${rp.toFixed(1)}" fill="#0B1F3A" stroke="#FFFFFF" stroke-width="${(rp * 0.22).toFixed(1)}"/>` +
+    `<text x="${(cx + dx).toFixed(1)}" y="${(cy + dy + fp * 0.36).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${fp.toFixed(1)}" fill="#FFFFFF" text-anchor="middle">${esc(numero)}</text>`
+  );
+}
+
+/** El mismo marcador, pintado en un lienzo (lámina exterior). */
+export function pintarMarcador(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, tipo: string, situacion: string | undefined, numero?: string) {
+  const d = defSimbolo(tipo);
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+  g.fillStyle = "#FFFFFF";
+  g.fill();
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fillStyle = d.color;
+  g.fill();
+  g.lineWidth = r * 0.16;
+  g.strokeStyle = BORDE_SITUACION(situacion);
+  g.stroke();
+  const icono = ICONOS[tipo];
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  if (icono && typeof Path2D !== "undefined") {
+    const ki = (r * 1.25) / 24;
+    g.save();
+    g.translate(cx - 12 * ki, cy - 12 * ki);
+    g.scale(ki, ki);
+    g.strokeStyle = "#FFFFFF";
+    g.lineWidth = 2.2;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.stroke(new Path2D(icono));
+    g.restore();
+  } else {
+    g.fillStyle = "#FFFFFF";
+    g.font = `bold ${Math.round(d.glifo.length > 1 ? r * 0.8 : r * 1.05)}px Arial, sans-serif`;
+    g.fillText(d.glifo, cx, cy + 1);
+  }
+  if (numero) {
+    const { dx, dy, rp } = placaNumero(r);
+    g.beginPath();
+    g.arc(cx + dx, cy + dy, rp, 0, Math.PI * 2);
+    g.fillStyle = "#0B1F3A";
+    g.fill();
+    g.lineWidth = rp * 0.22;
+    g.strokeStyle = "#FFFFFF";
+    g.stroke();
+    g.fillStyle = "#FFFFFF";
+    g.font = `bold ${Math.round(numero.length > 2 ? rp * 0.95 : numero.length > 1 ? rp * 1.1 : rp * 1.3)}px Arial, sans-serif`;
+    g.fillText(numero, cx + dx, cy + dy + 1);
+  }
+  g.restore();
+}
+
+/** Ícono del tipo en PNG (para la simbología del PDF). */
+export function iconoPng(tipo: string, px = 48): string | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = px;
+  c.height = px;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  pintarMarcador(g, px / 2, px / 2, px / 2 - 3, tipo, undefined);
+  return c.toDataURL("image/png");
+}
 
 /** Marcador ya colocado en la imagen: dónde está el elemento y dónde quedó su círculo. */
 export interface Marca {
@@ -180,10 +270,10 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], c
     lienzo.height = alto;
     const g = lienzo.getContext("2d")!;
     g.drawImage(map.getCanvas(), 0, 0, ancho, alto);
-    const R = 16;
+    const R = 18;
     const marcas = separarMarcas(
       visibles.map(({ e }) => map.project([e.lng, e.lat])),
-      R * 2 + 6,
+      R * 2.3 + 8,
       ancho,
       alto,
       R + 4,
@@ -204,24 +294,7 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], c
     });
     marcas.forEach((m, k) => {
       const { e, n } = visibles[k];
-      const d = defSimbolo(e.tipo);
-      const borde = e.situacion === "propuesto" ? "#C4A04A" : e.situacion === "retirar" ? "#B42318" : "#FFFFFF";
-      g.beginPath();
-      g.arc(m.cx, m.cy, R + 2, 0, Math.PI * 2);
-      g.fillStyle = "#FFFFFF";
-      g.fill();
-      g.beginPath();
-      g.arc(m.cx, m.cy, R, 0, Math.PI * 2);
-      g.fillStyle = d.color;
-      g.fill();
-      g.lineWidth = 3.5;
-      g.strokeStyle = borde;
-      g.stroke();
-      g.fillStyle = "#FFFFFF";
-      g.font = `bold ${n > 9 ? 14 : 16}px Arial, sans-serif`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(String(n), m.cx, m.cy + 1);
+      pintarMarcador(g, m.cx, m.cy, R, e.tipo, e.situacion, String(n));
     });
     return { dataUrl: lienzo.toDataURL("image/jpeg", 0.9), ancho, alto, metrosPorPx };
   } finally {
@@ -277,6 +350,17 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
     `<defs><pattern id="franjas-vehiculares" width="${fr}" height="${fr}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(0.35 * k).toFixed(1)}" height="${fr}" fill="#FFFFFF" fill-opacity="0.55"/></pattern></defs>`,
     `<rect width="${ancho}" height="${alto}" fill="#FFFFFF"/>`,
   ];
+  // Elementos: se colocan antes que los rótulos para que estos los esquiven; los círculos no se mueven por los rótulos.
+  const r = Math.min(32, Math.max(21, 0.38 * k));
+  const marcas = separarMarcas(enCapa.map(({ s }) => ({ x: (s.x - x0) * k, y: (s.y - y0) * k })), r * 2.3 + 8, ancho, alto, r * 1.6 + 2);
+  const cajasMarcas: Caja[] = marcas.flatMap((mk) => {
+    const { dx, dy, rp } = placaNumero(r);
+    return [
+      { x0: mk.cx - r - 2, x1: mk.cx + r + 2, y0: mk.cy - r - 2, y1: mk.cy + r + 2 },
+      { x0: mk.cx + dx - rp, x1: mk.cx + dx + rp, y0: mk.cy + dy - rp, y1: mk.cy + dy + rp },
+    ];
+  });
+  const tapaMarca = (c: Caja) => cajasMarcas.some((o) => c.x0 < o.x1 && c.x1 > o.x0 && c.y0 < o.y1 && c.y1 > o.y0);
   const candidatos: { num: number; nombre: string; area: number; c: P; pts: P[] }[] = [];
   for (const [iEsp, e] of n.espacios.entries()) {
     const pts = poligonoEspacio(n, e);
@@ -307,15 +391,19 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
         return g >= FS_MIN && g * 1.15 <= libreH ? { caja: caja(anchoTexto(e.nombre, g), g * 1.15), svg: texto(cx, cy + g * 0.35, e.nombre, g, "#172333", true) } : null;
       },
     ];
+    // Primero donde no tape ningún círculo; si no se puede, encima del círculo (el halo blanco lo atenúa).
     let puesto = false;
-    for (const op of opciones) {
-      const r = op();
-      if (r && !choca(r.caja)) {
-        ocupado.push(r.caja);
-        rotulos.push(r.svg);
-        puesto = true;
-        break;
+    for (const evitarMarcas of [true, false]) {
+      for (const op of opciones) {
+        const rt = op();
+        if (rt && !choca(rt.caja) && !(evitarMarcas && tapaMarca(rt.caja))) {
+          ocupado.push(rt.caja);
+          rotulos.push(rt.svg);
+          puesto = true;
+          break;
+        }
       }
+      if (puesto) break;
     }
     if (!puesto) {
       const t = `E${e.num}`;
@@ -364,7 +452,7 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
       const mx = Math.min(ancho - am / 2 - 4, Math.max(am / 2 + 4, ((a.x + b.x) / 2 - x0) * k));
       const my = ((a.y + b.y) / 2 - y0) * k - fm * 0.45;
       const cm: Caja = { x0: mx - anchoTexto(tm, fm) / 2, x1: mx + anchoTexto(tm, fm) / 2, y0: my - fm, y1: my + fm * 0.2 };
-      if (!choca(cm)) {
+      if (!choca(cm) && !tapaMarca(cm)) {
         ocupado.push(cm);
         rotulos.push(texto(mx, my, tm, fm, "#3C4350", false));
       }
@@ -396,24 +484,18 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
       `<g transform="translate(${X(s.x)} ${Y(s.y)}) rotate(${s.giro})"><rect x="${-ancho2 / 2}" y="${-largo2 / 2}" width="${ancho2}" height="${largo2}" fill="#FFFFFF" stroke="#172333" stroke-width="2"/><line x1="0" y1="${largo2 / 2 - 8}" x2="0" y2="${-largo2 / 2 + 8}" stroke="#172333" stroke-width="2"/></g>`,
     );
   }
-  partes.push(...rotulos);
-  // Elementos: círculo con su número del inventario (C1, C2… en la tabla) y el color de su tipo.
+  // Elementos: círculo con el ícono de su tipo y una placa con su número del inventario (C1, C2… en la tabla).
   // Tamaño según la escala del dibujo; si se enciman, se apartan y una línea los une con su lugar real.
-  const r = Math.min(30, Math.max(17, 0.38 * k));
-  const marcas = separarMarcas(enCapa.map(({ s }) => ({ x: (s.x - x0) * k, y: (s.y - y0) * k })), r * 2 + 6, ancho, alto, r + 2);
   marcas.forEach((mk) => {
     if (Math.hypot(mk.cx - mk.x, mk.cy - mk.y) < 2) return;
     partes.push(`<line x1="${mk.x.toFixed(1)}" y1="${mk.y.toFixed(1)}" x2="${mk.cx.toFixed(1)}" y2="${mk.cy.toFixed(1)}" stroke="#0B1F3A" stroke-width="2.5"/><circle cx="${mk.x.toFixed(1)}" cy="${mk.y.toFixed(1)}" r="4.5" fill="#0B1F3A"/>`);
   });
   marcas.forEach((mk, j) => {
     const { s, i } = enCapa[j];
-    const d = defSimbolo(s.tipo);
-    const borde = s.situacion === "propuesto" ? "#C4A04A" : s.situacion === "retirar" ? "#B42318" : "#FFFFFF";
-    const t = String(i + 1);
-    partes.push(`<circle cx="${mk.cx.toFixed(1)}" cy="${mk.cy.toFixed(1)}" r="${(r + 2.5).toFixed(1)}" fill="#FFFFFF"/>`);
-    partes.push(`<circle cx="${mk.cx.toFixed(1)}" cy="${mk.cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${d.color}" stroke="${borde}" stroke-width="${(r * 0.2).toFixed(1)}"/>`);
-    partes.push(`<text x="${mk.cx.toFixed(1)}" y="${(mk.cy + r * 0.36).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${(t.length > 1 ? r * 0.95 : r * 1.05).toFixed(1)}" fill="#FFFFFF" text-anchor="middle">${t}</text>`);
+    partes.push(svgMarcador(mk.cx, mk.cy, r, s.tipo, s.situacion, String(i + 1)));
   });
+  // Los rótulos van al final, encima de todo: si alguno quedó sobre un círculo, se lee y el círculo se ve atenuado detrás.
+  partes.push(...rotulos);
   // Leyenda de las zonas de las cámaras, en la esquina inferior izquierda.
   if (conBandas) {
     const fl = 24 * u;
