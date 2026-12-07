@@ -32,6 +32,8 @@ const version = (code: string): Fila => ({
 });
 
 let datos: Record<string, Fila[]>;
+/** Simula una base sin las columnas del script 15 (site_id, integral_profile). */
+let sinColumnas15 = false;
 const reiniciarDatos = (estado = "borrador", conBiblioteca = true) => {
   datos = {
     mdesr_project_overview: [{
@@ -78,7 +80,9 @@ const consulta = (tabla: string) => {
   const filtros: ((f: Fila) => boolean)[] = [];
   let limite: number | null = null;
   const q: Record<string, unknown> = {};
-  for (const m of ["order", "like", "or", "not", "select"]) q[m] = () => q;
+  let columnasPedidas = "";
+  for (const m of ["order", "like", "or", "not"]) q[m] = () => q;
+  q.select = (c?: string) => { columnasPedidas = c ?? ""; return q; };
   q.limit = (n: number) => { limite = n; return q; };
   q.eq = (c: string, v: unknown) => { filtros.push((f) => !(c in f) || f[c] === v); return q; };
   q.in = (c: string, v: unknown[]) => { filtros.push((f) => !(c in f) || v.includes(f[c])); return q; };
@@ -88,6 +92,9 @@ const consulta = (tabla: string) => {
   q.delete = () => { l.op = "delete"; return q; };
   q.then = (ok: (v: unknown) => unknown) => {
     if (l.op !== "select") llamadas.push(l);
+    if (sinColumnas15 && tabla === "assessments" && limite === 0 && columnasPedidas.includes("integral_profile")) {
+      return Promise.resolve({ data: null, error: { code: "42703", message: "column does not exist" } }).then(ok);
+    }
     let data: unknown;
     if (l.op === "select") {
       const filas = (datos[tabla] ?? []).filter((f) => filtros.every((fn) => fn(f)));
@@ -104,7 +111,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (t: string) => consulta(t), rpc: (n: string, a?: unknown) => rpc(n, a) },
 }));
 
-import { MENSAJE_FALTA_15, reiniciarExtras } from "@/lib/mdesr";
+import { AYUDAS, MENSAJE_FALTA_15, reiniciarExtras } from "@/lib/mdesr";
 import Inspecciones from "./Inspecciones";
 
 const pintar = (ruta = "/app/inspecciones") => render(
@@ -119,6 +126,7 @@ describe("Inspecciones y diagnósticos", () => {
     auth.caps = ["mdesr.prepare", "mdesr.submit"];
     reiniciarDatos();
     reiniciarExtras();
+    sinColumnas15 = false;
     llamadas.length = 0;
     toast.mockClear();
     rpc.mockReset();
@@ -160,6 +168,41 @@ describe("Inspecciones y diagnósticos", () => {
     expect(ai.map((x) => x.instrument_version_id).sort()).toEqual(
       ["v-DIS", "v-DIS-G-REST", "v-DIS-PC", "v-DIS-PP", "v-DIS-VUL"].sort());
     expect(ai.every((x) => x.assessment_id === (alta.payload as Fila).id)).toBe(true);
+  });
+
+  it("explica en la Ficha qué va en Turnos y en los demás datos del perfil", async () => {
+    pintar("/app/inspecciones?diagnostico=a1");
+    const turnos = await screen.findByLabelText("Turnos");
+    const campo = turnos.closest("div")!;
+    expect(within(campo).getByText(AYUDAS.perfil.turnos)).toBeInTheDocument();
+    expect(screen.getByText(AYUDAS.perfil.aforo)).toBeInTheDocument();
+    expect(screen.getByText(AYUDAS.ficha.circulacion)).toBeInTheDocument();
+  });
+
+  it("explica el tipo de dato y el módulo de origen al capturar un hallazgo", async () => {
+    pintar("/app/inspecciones?diagnostico=a1");
+    fireEvent.click(await screen.findByRole("tab", { name: "Hallazgos" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar hallazgo/ }));
+    expect(await screen.findByText(AYUDAS.hallazgo.tipo_dato)).toBeInTheDocument();
+    expect(screen.getByText(AYUDAS.hallazgo.modulo_origen)).toBeInTheDocument();
+  });
+
+  it("sin las columnas del script 15 mantiene la ayuda junto al aviso en el hallazgo", async () => {
+    sinColumnas15 = true;
+    pintar("/app/inspecciones?diagnostico=a1");
+    fireEvent.click(await screen.findByRole("tab", { name: "Hallazgos" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar hallazgo/ }));
+    for (const ayuda of [AYUDAS.hallazgo.tipo_dato, AYUDAS.hallazgo.modulo_origen]) {
+      const parrafo = await screen.findByText((_c, el) => el?.tagName === "P" && !!el.textContent?.includes(ayuda));
+      expect(parrafo).toHaveTextContent("Requiere el script 15");
+    }
+  });
+
+  it("une la ayuda con su campo para el lector de pantalla", async () => {
+    pintar("/app/inspecciones?diagnostico=a1");
+    const turnos = await screen.findByLabelText("Turnos");
+    expect(turnos).toHaveAccessibleDescription(AYUDAS.perfil.turnos);
+    expect(screen.getByRole("combobox", { name: "Nivel de circulación" })).toHaveAccessibleDescription(AYUDAS.ficha.circulacion);
   });
 
   it("en borrador ofrece agregar hallazgos", async () => {

@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  ALCANCES_GEO, CONFIABILIDAD, TIPOS_FUENTE, desligar, hoyMx, ligar, registrarFuente, type Expediente, type Fuente,
+  AYUDAS, ALCANCES_GEO, CONFIABILIDAD, TIPOS_FUENTE, desligar, hoyMx, ligar, registrarFuente, type Expediente, type Fuente,
 } from "@/lib/mdesr";
 import { BotonSecundario } from "@/components/app/mdesr/ui";
 import { Campo, ListaSimple, useEjecutar, type PropsPestana } from "./comun";
@@ -99,11 +99,11 @@ export function Fuentes({
             <Campo id="fu-inst" etiqueta="Institución"><Input id="fu-inst" className="h-9" value={nueva.institution} onChange={(e) => cambiar("institution", e.target.value)} /></Campo>
             <Campo id="fu-doc" etiqueta="Título del documento"><Input id="fu-doc" className="h-9" value={nueva.document_title} onChange={(e) => cambiar("document_title", e.target.value)} /></Campo>
             <Campo id="fu-url" etiqueta="Liga (opcional)"><Input id="fu-url" className="h-9" value={nueva.url ?? ""} onChange={(e) => cambiar("url", e.target.value || null)} /></Campo>
-            <Campo id="fu-per" etiqueta="Periodo que cubre"><Input id="fu-per" className="h-9" value={nueva.period_covered ?? ""} onChange={(e) => cambiar("period_covered", e.target.value || null)} /></Campo>
+            <Campo id="fu-per" etiqueta="Periodo que cubre" ayuda={AYUDAS.fuente.periodo}><Input id="fu-per" className="h-9" value={nueva.period_covered ?? ""} onChange={(e) => cambiar("period_covered", e.target.value || null)} /></Campo>
             <Campo id="fu-pub" etiqueta="Fecha de publicación"><Input id="fu-pub" type="date" className="h-9" value={nueva.publication_date ?? ""} onChange={(e) => cambiar("publication_date", e.target.value || null)} /></Campo>
             <Campo id="fu-con" etiqueta="Fecha de consulta"><Input id="fu-con" type="date" className="h-9" value={nueva.consulted_at} onChange={(e) => cambiar("consulted_at", e.target.value)} /></Campo>
-            <Campo etiqueta="Alcance geográfico"><ListaSimple etiqueta="Alcance geográfico" valor={nueva.geographic_scope} opciones={ALCANCES_GEO} onCambio={(v) => cambiar("geographic_scope", v ?? "estatal")} /></Campo>
-            <Campo etiqueta="Confiabilidad"><ListaSimple etiqueta="Confiabilidad" valor={nueva.reliability} opciones={CONFIABILIDAD} onCambio={(v) => cambiar("reliability", (v ?? "media") as Fuente["reliability"])} /></Campo>
+            <Campo etiqueta="Alcance geográfico" ayuda={AYUDAS.fuente.alcance}><ListaSimple etiqueta="Alcance geográfico" valor={nueva.geographic_scope} opciones={ALCANCES_GEO} onCambio={(v) => cambiar("geographic_scope", v ?? "estatal")} /></Campo>
+            <Campo etiqueta="Confiabilidad" ayuda={AYUDAS.fuente.confiabilidad}><ListaSimple etiqueta="Confiabilidad" valor={nueva.reliability} opciones={CONFIABILIDAD} onCambio={(v) => cambiar("reliability", (v ?? "media") as Fuente["reliability"])} /></Campo>
             <Campo etiqueta="Tipo de fuente"><ListaSimple etiqueta="Tipo de fuente" valor={nueva.source_type} opciones={TIPOS_FUENTE} onCambio={(v) => cambiar("source_type", v ?? "oficial")} /></Campo>
             <Campo id="fu-det" etiqueta="Página, tabla o dato citado"><Input id="fu-det" className="h-9" value={detalle} onChange={(e) => setDetalle(e.target.value)} /></Campo>
           </div>

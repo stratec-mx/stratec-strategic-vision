@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  DIRECCIONES_INDICADOR, FRECUENCIAS, PREFIJOS, borrar, fechaCorta, guardarIndicador, hoyMx, registrarMedicion, siguienteCodigo,
+  AYUDAS, DIRECCIONES_INDICADOR, FRECUENCIAS, PREFIJOS, borrar, fechaCorta, guardarIndicador, hoyMx, registrarMedicion, siguienteCodigo,
   type Indicador,
 } from "@/lib/mdesr";
 import { BotonTexto, Campo, ConfirmarBorrado, Lista, Th } from "./comun";
@@ -189,18 +189,18 @@ function FormularioIndicador(p: PropsSeccion & { ind?: Indicador; onCerrar: () =
             <Input id="ind-form" className="h-9" value={f.formula} onChange={(e) => cambiar("formula", e.target.value)} placeholder="Ej. accesos con registro ÷ accesos totales" />
           </Campo>
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Unidad" htmlFor="ind-unit">
+            <Campo etiqueta="Unidad" htmlFor="ind-unit" ayuda={AYUDAS.indicador.unidad}>
               <Input id="ind-unit" className="h-9" value={f.unit} onChange={(e) => cambiar("unit", e.target.value)} />
             </Campo>
-            <Campo etiqueta="Meta" htmlFor="ind-meta">
+            <Campo etiqueta="Meta" htmlFor="ind-meta" ayuda={AYUDAS.indicador.meta}>
               <Input id="ind-meta" className="h-9" inputMode="decimal" value={f.target} onChange={(e) => cambiar("target", e.target.value)} />
             </Campo>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Dirección">
+            <Campo etiqueta="Dirección" ayuda={AYUDAS.indicador.direccion}>
               <Lista etiqueta="Dirección" valor={f.direction} opciones={DIRECCIONES_INDICADOR} onCambio={(v) => v && cambiar("direction", v)} />
             </Campo>
-            <Campo etiqueta="Frecuencia">
+            <Campo etiqueta="Frecuencia" ayuda={AYUDAS.indicador.frecuencia}>
               <Lista etiqueta="Frecuencia" valor={f.frequency} opciones={FRECUENCIAS} onCambio={(v) => v && cambiar("frequency", v)} />
             </Campo>
           </div>

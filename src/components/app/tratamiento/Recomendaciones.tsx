@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  LINEAS_SOLUCION, PLAZOS, PREFIJOS, PRIORIDADES, borrar, desligar, guardarRecomendacion, ligar, siguienteCodigo,
+  AYUDAS, LINEAS_SOLUCION, PLAZOS, PREFIJOS, PRIORIDADES, borrar, desligar, guardarRecomendacion, ligar, siguienteCodigo,
   type Recomendacion,
 } from "@/lib/mdesr";
 import { BotonTexto, Campo, ConfirmarBorrado, Lista, Th } from "./comun";
@@ -157,15 +157,15 @@ function FormularioRecomendacion(p: PropsSeccion & { rec?: Recomendacion; onCerr
           <Campo etiqueta="Descripción" htmlFor="r-desc">
             <Textarea id="r-desc" rows={3} value={f.description} onChange={(e) => cambiar("description", e.target.value)} />
           </Campo>
-          <Campo etiqueta="Línea de solución">
+          <Campo etiqueta="Línea de solución" ayuda={AYUDAS.linea_solucion}>
             <Lista etiqueta="Línea de solución" valor={f.solution_line} opciones={LINEAS_SOLUCION}
               onCambio={(v) => cambiar("solution_line", v as Recomendacion["solution_line"] | "")} />
           </Campo>
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Prioridad">
+            <Campo etiqueta="Prioridad" ayuda={AYUDAS.recomendacion.prioridad}>
               <Lista etiqueta="Prioridad" valor={f.priority} opciones={PRIORIDADES} onCambio={(v) => v && cambiar("priority", v as Recomendacion["priority"])} />
             </Campo>
-            <Campo etiqueta="Plazo">
+            <Campo etiqueta="Plazo" ayuda={AYUDAS.recomendacion.plazo}>
               <Lista etiqueta="Plazo" valor={f.term} opciones={PLAZOS} onCambio={(v) => v && cambiar("term", v as Recomendacion["term"])} />
             </Campo>
           </div>

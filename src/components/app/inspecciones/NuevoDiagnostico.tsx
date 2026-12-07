@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import type { ContextoMdesr } from "@/components/app/mdesr/useContextoMdesr";
 import { Aviso, BotonSecundario } from "@/components/app/mdesr/ui";
 import {
-  GIROS, MODULOS_INTEGRALES, TIPOS_DIAGNOSTICO, asegurarObjetoEstudio, codigoDiagnostico, crearDiagnostico, crearSede,
+  AYUDAS, GIROS, MODULOS_INTEGRALES, TIPOS_DIAGNOSTICO, asegurarObjetoEstudio, codigoDiagnostico, crearDiagnostico, crearSede,
   listarSedes, objetosDelProyecto, puedeCrearDiagnostico,
   type Diagnostico, type Giro, type ModuloIntegral, type ProyectoVisible, type Sede,
 } from "@/lib/mdesr";
@@ -163,7 +163,7 @@ export function NuevoDiagnostico({
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Tipo">
+            <Campo etiqueta="Tipo" ayuda={AYUDAS.diagnostico.tipo}>
               <ListaSimple etiqueta="Tipo de diagnóstico" valor={kind} onCambio={(v) => setKind((v ?? "diagnostico_inicial") as Diagnostico["kind"])}
                 opciones={TIPOS_DIAGNOSTICO} />
             </Campo>
@@ -176,7 +176,7 @@ export function NuevoDiagnostico({
             )}
           </div>
 
-          <Campo etiqueta="Giro del inmueble" ayuda="Al elegirlo se marcan los módulos sugeridos; puedes cambiarlos.">
+          <Campo etiqueta="Giro del inmueble" ayuda={`${AYUDAS.diagnostico.giro} Al elegirlo se marcan los módulos sugeridos; puedes cambiarlos.`}>
             <ListaSimple etiqueta="Giro" valor={giro} onCambio={elegirGiro} opciones={GIROS} vacio="Sin giro (solo tronco común)" />
           </Campo>
 
@@ -196,7 +196,7 @@ export function NuevoDiagnostico({
           </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
-            <Campo id="nd-inicio" etiqueta="Inicio del trabajo de campo">
+            <Campo id="nd-inicio" etiqueta="Inicio del trabajo de campo" ayuda={AYUDAS.diagnostico.trabajo_campo}>
               <Input id="nd-inicio" type="date" className="h-9" value={inicio} onChange={(e) => setInicio(e.target.value)} />
             </Campo>
             <Campo id="nd-fin" etiqueta="Fin del trabajo de campo">

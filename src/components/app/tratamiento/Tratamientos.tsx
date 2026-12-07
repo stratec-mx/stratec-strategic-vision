@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  ESTRATEGIAS, NIVELES, RESPONSABLES, borrar, desligar, guardarTratamiento, ligar, matrizRiesgos, rutaModulo,
+  AYUDAS, ESTRATEGIAS, NIVELES, RESPONSABLES, borrar, desligar, guardarTratamiento, ligar, matrizRiesgos, rutaModulo,
   type Escenario, type NivelRiesgo, type Tratamiento,
 } from "@/lib/mdesr";
 import { BotonTexto, Campo, ConfirmarBorrado, Lista } from "./comun";
@@ -158,7 +158,7 @@ function FormularioTratamiento(p: PropsSeccion & { escenario: Escenario; tratami
           <SheetDescription className="text-[13px] text-pn-sub">{escenario.code} · {escenario.title}</SheetDescription>
         </SheetHeader>
         <form onSubmit={guardar} className="mt-5 space-y-4">
-          <Campo etiqueta="Estrategia">
+          <Campo etiqueta="Estrategia" ayuda={AYUDAS.tratamiento.estrategia}>
             <Lista etiqueta="Estrategia" valor={strategy} opciones={ESTRATEGIAS} onCambio={(v) => setStrategy(v as Tratamiento["strategy"] | "")} />
           </Campo>
           <Campo etiqueta="Descripción" htmlFor="t-desc">
@@ -169,10 +169,10 @@ function FormularioTratamiento(p: PropsSeccion & { escenario: Escenario; tratami
             <Textarea id="t-just" rows={2} value={justification} onChange={(e) => setJustification(e.target.value)} />
           </Campo>
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Nivel meta">
+            <Campo etiqueta="Nivel meta" ayuda={AYUDAS.tratamiento.nivel_meta}>
               <Lista etiqueta="Nivel meta" valor={target} opciones={NIVELES} vacio="Sin nivel meta" onCambio={(v) => setTarget(v as NivelRiesgo | "")} />
             </Campo>
-            <Campo etiqueta="A cargo de">
+            <Campo etiqueta="A cargo de" ayuda={AYUDAS.tratamiento.a_cargo}>
               <Lista etiqueta="A cargo de" valor={owner} opciones={RESPONSABLES} onCambio={(v) => v && setOwner(v as Tratamiento["owner_party"])} />
             </Campo>
           </div>

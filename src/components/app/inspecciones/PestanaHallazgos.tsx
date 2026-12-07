@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Aviso, BotonSecundario, NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AVISO_ETICA, DIMENSIONES_PESTEL, MODULOS_ORIGEN, PREFIJOS, SEVERIDADES, TIPOS_DATO, TIPOS_EVIDENCIA, TIPOS_HALLAZGO,
+  AYUDAS, AVISO_ETICA, DIMENSIONES_PESTEL, MODULOS_ORIGEN, PREFIJOS, SEVERIDADES, TIPOS_DATO, TIPOS_EVIDENCIA, TIPOS_HALLAZGO,
   TIPOS_VULNERABILIDAD, asegurarArea, borrar, desligar, fechaCorta, fichasHallazgos, guardarHallazgo, guardarVulnerabilidad,
   ligar, normalizarTexto, posiblesDuplicados, rutaModulo, siguienteCodigo, subirEvidencia,
   MdesrError, type DimensionPestel, type FichaJson, type Hallazgo, type ModuloOrigen, type TipoDato, type Vulnerabilidad,
@@ -225,15 +225,15 @@ export function FormularioHallazgo({
               </Campo>
             </div>
             {repetido && <Aviso>Parece repetido: intégralo en un hallazgo conjunto.</Aviso>}
-            <Campo id="h-desc" etiqueta="Condición observada">
+            <Campo id="h-desc" etiqueta="Condición observada" ayuda={AYUDAS.hallazgo.condicion}>
               <Textarea id="h-desc" rows={3} value={h.description} onChange={(e) => cambiar("description", e.target.value)} />
             </Campo>
             <div className="grid gap-3 md:grid-cols-3">
-              <Campo etiqueta="Tipo">
+              <Campo etiqueta="Tipo" ayuda={AYUDAS.hallazgo.tipo}>
                 <ListaSimple etiqueta="Tipo de hallazgo" valor={h.finding_type} opciones={TIPOS_HALLAZGO}
                   onCambio={(v) => cambiar("finding_type", (v ?? "observacion") as Hallazgo["finding_type"])} />
               </Campo>
-              <Campo etiqueta="Riesgo">
+              <Campo etiqueta="Riesgo" ayuda={AYUDAS.hallazgo.riesgo}>
                 <ListaSimple etiqueta="Riesgo" valor={h.severity} opciones={SEVERIDADES} vacio="Sin nivel de riesgo"
                   onCambio={(v) => cambiar("severity", v as Hallazgo["severity"])} />
               </Campo>
@@ -241,16 +241,16 @@ export function FormularioHallazgo({
                 <Input id="h-fecha" type="date" className="h-9" value={h.observed_at} onChange={(e) => cambiar("observed_at", e.target.value)} />
               </Campo>
             </div>
-            <Campo etiqueta="Área o proceso">
+            <Campo etiqueta="Área o proceso" ayuda={AYUDAS.hallazgo.area}>
               <CampoArea exp={exp} areaId={h.area_id} nueva={h.areaNueva} disabled={!editable}
                 onCambio={(a, n) => setH((x) => ({ ...x, area_id: a, areaNueva: n }))} />
             </Campo>
             <div className="grid gap-3 md:grid-cols-2">
-              <Campo etiqueta="Módulo de origen" ayuda={<Requiere15 activo={extras} />}>
+              <Campo etiqueta="Módulo de origen" ayuda={<>{AYUDAS.hallazgo.modulo_origen} <Requiere15 activo={extras} /></>}>
                 <ListaSimple etiqueta="Módulo de origen" valor={h.source_module} opciones={MODULOS_ORIGEN} vacio="Sin indicar" disabled={!ed15}
                   onCambio={(v) => cambiar("source_module", v as ModuloOrigen | null)} />
               </Campo>
-              <Campo etiqueta="Tipo de dato" ayuda={<Requiere15 activo={extras} />}>
+              <Campo etiqueta="Tipo de dato" ayuda={<>{AYUDAS.hallazgo.tipo_dato} <Requiere15 activo={extras} /></>}>
                 <ListaSimple etiqueta="Tipo de dato" valor={h.data_kind} opciones={TIPOS_DATO} vacio="Sin indicar" disabled={!ed15}
                   onCambio={(v) => cambiar("data_kind", v as TipoDato | null)} />
               </Campo>
@@ -259,28 +259,28 @@ export function FormularioHallazgo({
 
           <fieldset disabled={!ed15} className="space-y-3 rounded-md border border-pn-borde p-3">
             <legend className="px-1 text-[12px] font-medium text-pn-texto">Ficha del hallazgo <Requiere15 activo={extras} /></legend>
-            <Campo id="h-evid" etiqueta="Evidencia (qué se vio, documento o registro)">
+            <Campo id="h-evid" etiqueta="Evidencia (qué se vio, documento o registro)" ayuda={AYUDAS.hallazgo.evidencia}>
               <Textarea id="h-evid" rows={2} value={ficha.evidencia ?? ""} onChange={(e) => cambiarFicha("evidencia", e.target.value)} />
             </Campo>
             <div className="grid gap-3 md:grid-cols-2">
-              <Campo id="h-ctrl" etiqueta="Controles observados">
+              <Campo id="h-ctrl" etiqueta="Controles observados" ayuda={AYUDAS.hallazgo.controles}>
                 <Textarea id="h-ctrl" rows={2} value={ficha.controles ?? ""} onChange={(e) => cambiarFicha("controles", e.target.value)} />
               </Campo>
-              <Campo id="h-brecha" etiqueta="Brecha">
+              <Campo id="h-brecha" etiqueta="Brecha" ayuda={AYUDAS.hallazgo.brecha}>
                 <Textarea id="h-brecha" rows={2} value={ficha.brecha ?? ""} onChange={(e) => cambiarFicha("brecha", e.target.value)} />
               </Campo>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Campo etiqueta="Factor PESTEL">
+              <Campo etiqueta="Factor PESTEL" ayuda={AYUDAS.hallazgo.factor_pestel}>
                 <ListaSimple etiqueta="Factor PESTEL" valor={ficha.pestel_factor_id ?? null} opciones={factorOpciones} vacio="Sin factor" disabled={!ed15}
                   onCambio={(v) => cambiarFicha("pestel_factor_id", v ?? undefined)} />
               </Campo>
-              <Campo etiqueta="Dimensión PESTEL (si no hay factor)">
+              <Campo etiqueta="Dimensión PESTEL (si no hay factor)" ayuda={AYUDAS.hallazgo.dimension_pestel}>
                 <ListaSimple etiqueta="Dimensión PESTEL" valor={ficha.dimension_pestel ?? null} opciones={DIMENSIONES_PESTEL} vacio="Sin dimensión" disabled={!ed15}
                   onCambio={(v) => cambiarFicha("dimension_pestel", (v ?? undefined) as DimensionPestel | undefined)} />
               </Campo>
             </div>
-            <Campo id="h-amen" etiqueta="Amenaza (si todavía no hay escenario)">
+            <Campo id="h-amen" etiqueta="Amenaza (si todavía no hay escenario)" ayuda={AYUDAS.hallazgo.amenaza}>
               <Input id="h-amen" className="h-9" value={ficha.amenaza ?? ""} onChange={(e) => cambiarFicha("amenaza", e.target.value)} />
             </Campo>
             <fieldset>
@@ -314,7 +314,7 @@ export function FormularioHallazgo({
                 </div>
               )}
             </Campo>
-            <Campo etiqueta="Vulnerabilidades">
+            <Campo etiqueta="Vulnerabilidades" ayuda={AYUDAS.hallazgo.vulnerabilidades}>
               <div className="space-y-1">
                 {exp.vulnerabilidades.map((v) => (
                   <label key={v.id} className="flex items-center gap-2 text-[12px]">

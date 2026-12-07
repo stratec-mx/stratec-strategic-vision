@@ -8,22 +8,23 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BotonSecundario, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AVISO_PERFIL, CIRCULACION, GIROS, MODULOS_INTEGRALES, TECNICAS, actualizarDiagnostico, cambiarModulos, crearSede,
+  AYUDAS, AVISO_PERFIL, CIRCULACION, GIROS, MODULOS_INTEGRALES, TECNICAS, actualizarDiagnostico, cambiarModulos, crearSede,
   fechaCorta, instrumentosPara, perfilDe, registrarVisita,
   type Circulacion, type Giro, type ModuloIntegral, type PerfilIntegral, type Tecnica,
 } from "@/lib/mdesr";
 import { Campo, Confirmar, ListaSimple, Requiere15, useEjecutar, type PropsPestana } from "./comun";
 
 type Texto<K extends string> = { k: K; etiqueta: string; largo?: boolean };
+const P = AYUDAS.perfil;
 
-const CAMPOS_PERFIL: Texto<keyof PerfilIntegral["perfil"]>[] = [
-  { k: "horarios", etiqueta: "Horarios de operación" },
-  { k: "turnos", etiqueta: "Turnos" },
-  { k: "aforo", etiqueta: "Aforo (y de dónde sale el dato)" },
-  { k: "poblacion", etiqueta: "Población usuaria" },
-  { k: "accesos", etiqueta: "Accesos", largo: true },
-  { k: "areas_criticas", etiqueta: "Áreas críticas", largo: true },
-  { k: "entorno", etiqueta: "Entorno observado", largo: true },
+const CAMPOS_PERFIL: (Texto<keyof PerfilIntegral["perfil"]> & { ayuda: string })[] = [
+  { k: "horarios", etiqueta: "Horarios de operación", ayuda: P.horarios },
+  { k: "turnos", etiqueta: "Turnos", ayuda: P.turnos },
+  { k: "aforo", etiqueta: "Aforo (y de dónde sale el dato)", ayuda: P.aforo },
+  { k: "poblacion", etiqueta: "Población usuaria", ayuda: P.poblacion },
+  { k: "accesos", etiqueta: "Accesos", largo: true, ayuda: P.accesos },
+  { k: "areas_criticas", etiqueta: "Áreas críticas", largo: true, ayuda: P.areas_criticas },
+  { k: "entorno", etiqueta: "Entorno observado", largo: true, ayuda: P.entorno },
 ];
 
 export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
@@ -107,13 +108,13 @@ export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
       <Tarjeta titulo="Ficha técnica" descripcion="Portada del documento: responsable, versión, circulación, periodo evaluado y alcance."
         acciones={<Requiere15 activo={extras} />}>
         <div className="grid gap-3 md:grid-cols-3">
-          <Campo id="f-resp" etiqueta="Responsable (puesto o función)">{texto("f-resp", perfil.ficha.responsable, (v) => ficha("responsable", v), ed15)}</Campo>
-          <Campo id="f-ver" etiqueta="Versión del documento">{texto("f-ver", perfil.ficha.version_doc, (v) => ficha("version_doc", v), ed15)}</Campo>
-          <Campo etiqueta="Nivel de circulación">
+          <Campo id="f-resp" etiqueta="Responsable (puesto o función)" ayuda={AYUDAS.ficha.responsable}>{texto("f-resp", perfil.ficha.responsable, (v) => ficha("responsable", v), ed15)}</Campo>
+          <Campo id="f-ver" etiqueta="Versión del documento" ayuda={AYUDAS.ficha.version_doc}>{texto("f-ver", perfil.ficha.version_doc, (v) => ficha("version_doc", v), ed15)}</Campo>
+          <Campo etiqueta="Nivel de circulación" ayuda={AYUDAS.ficha.circulacion}>
             <ListaSimple etiqueta="Nivel de circulación" valor={perfil.ficha.circulacion ?? null} disabled={!ed15}
               onCambio={(v) => ficha("circulacion", (v ?? undefined) as Circulacion | undefined)} opciones={CIRCULACION} vacio="Sin indicar" />
           </Campo>
-          <Campo id="f-desde" etiqueta="Periodo evaluado: desde">
+          <Campo id="f-desde" etiqueta="Periodo evaluado: desde" ayuda={AYUDAS.ficha.periodo}>
             <Input id="f-desde" type="date" className="h-9" value={perfil.ficha.periodo_desde ?? ""} disabled={!ed15}
               onChange={(e) => ficha("periodo_desde", e.target.value)} />
           </Campo>
@@ -123,14 +124,15 @@ export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
           </Campo>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <Campo id="f-inc" etiqueta="Qué se revisó">{texto("f-inc", perfil.ficha.alcance_incluye, (v) => ficha("alcance_incluye", v), ed15, true)}</Campo>
-          <Campo id="f-exc" etiqueta="Qué quedó fuera">{texto("f-exc", perfil.ficha.alcance_excluye, (v) => ficha("alcance_excluye", v), ed15, true)}</Campo>
+          <Campo id="f-inc" etiqueta="Qué se revisó" ayuda={AYUDAS.ficha.alcance_incluye}>{texto("f-inc", perfil.ficha.alcance_incluye, (v) => ficha("alcance_incluye", v), ed15, true)}</Campo>
+          <Campo id="f-exc" etiqueta="Qué quedó fuera" ayuda={AYUDAS.ficha.alcance_excluye}>{texto("f-exc", perfil.ficha.alcance_excluye, (v) => ficha("alcance_excluye", v), ed15, true)}</Campo>
         </div>
       </Tarjeta>
 
       <Tarjeta titulo="Alcance y método" acciones={<Requiere15 activo={extras} />}>
         <fieldset className="mb-3">
           <legend className="mb-1 text-[12px] text-pn-sub">Técnicas</legend>
+          <p className="mb-1.5 text-[11px] text-pn-sub">{AYUDAS.metodo.tecnicas}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {TECNICAS.map((t) => (
               <label key={t.id} className="flex items-center gap-2 text-[13px]">
@@ -145,16 +147,16 @@ export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
           </div>
         </fieldset>
         <div className="grid gap-3 md:grid-cols-3">
-          <Campo id="m-areas" etiqueta="Áreas revisadas">{texto("m-areas", perfil.metodo.areas_revisadas, (v) => metodo("areas_revisadas", v), ed15, true)}</Campo>
-          <Campo id="m-fuentes" etiqueta="Fuentes">{texto("m-fuentes", perfil.metodo.fuentes, (v) => metodo("fuentes", v), ed15, true)}</Campo>
-          <Campo id="m-lim" etiqueta="Limitaciones">{texto("m-lim", perfil.metodo.limitaciones, (v) => metodo("limitaciones", v), ed15, true)}</Campo>
+          <Campo id="m-areas" etiqueta="Áreas revisadas" ayuda={AYUDAS.metodo.areas_revisadas}>{texto("m-areas", perfil.metodo.areas_revisadas, (v) => metodo("areas_revisadas", v), ed15, true)}</Campo>
+          <Campo id="m-fuentes" etiqueta="Fuentes" ayuda={AYUDAS.metodo.fuentes}>{texto("m-fuentes", perfil.metodo.fuentes, (v) => metodo("fuentes", v), ed15, true)}</Campo>
+          <Campo id="m-lim" etiqueta="Limitaciones" ayuda={AYUDAS.metodo.limitaciones}>{texto("m-lim", perfil.metodo.limitaciones, (v) => metodo("limitaciones", v), ed15, true)}</Campo>
         </div>
       </Tarjeta>
 
       <Tarjeta titulo="Perfil del inmueble y su entorno" descripcion={AVISO_PERFIL} acciones={<Requiere15 activo={extras} />}>
         <div className="grid gap-3 md:grid-cols-2">
           {CAMPOS_PERFIL.map((c) => (
-            <Campo key={c.k} id={`p-${c.k}`} etiqueta={c.etiqueta}>
+            <Campo key={c.k} id={`p-${c.k}`} etiqueta={c.etiqueta} ayuda={c.ayuda}>
               {texto(`p-${c.k}`, perfil.perfil[c.k], (v) => datoPerfil(c.k, v), ed15, c.largo)}
             </Campo>
           ))}
@@ -166,19 +168,19 @@ export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
           <Textarea id="r-sum" rows={4} value={summary} onChange={(e) => setSummary(e.target.value)} disabled={!editable} />
         </Campo>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <Campo id="r-prio" etiqueta="Prioridades">{texto("r-prio", perfil.resumen?.prioridades, (v) => resumen("prioridades", v), ed15, true)}</Campo>
-          <Campo id="r-fort" etiqueta="Fortalezas">{texto("r-fort", perfil.resumen?.fortalezas, (v) => resumen("fortalezas", v), ed15, true)}</Campo>
+          <Campo id="r-prio" etiqueta="Prioridades" ayuda={AYUDAS.resumen.prioridades}>{texto("r-prio", perfil.resumen?.prioridades, (v) => resumen("prioridades", v), ed15, true)}</Campo>
+          <Campo id="r-fort" etiqueta="Fortalezas" ayuda={AYUDAS.resumen.fortalezas}>{texto("r-fort", perfil.resumen?.fortalezas, (v) => resumen("fortalezas", v), ed15, true)}</Campo>
         </div>
         {!extras && <p className="mt-2 text-[11px] text-amber-800">Prioridades y fortalezas requieren el script 15.</p>}
       </Tarjeta>
 
       <Tarjeta titulo="Sede y trabajo de campo">
         <div className="grid gap-3 md:grid-cols-3">
-          <Campo etiqueta="Sede evaluada" ayuda={<Requiere15 activo={extras} />}>
+          <Campo etiqueta="Sede evaluada" ayuda={<>{AYUDAS.diagnostico.sede} <Requiere15 activo={extras} /></>}>
             <ListaSimple etiqueta="Sede evaluada" valor={siteId} onCambio={setSiteId} disabled={!ed15} vacio="Sin elegir"
               opciones={exp.sedes.map((s) => ({ id: s.id, label: [s.name, s.municipality].filter(Boolean).join(" · ") }))} />
           </Campo>
-          <Campo id="c-inicio" etiqueta="Inicio del trabajo de campo">
+          <Campo id="c-inicio" etiqueta="Inicio del trabajo de campo" ayuda={AYUDAS.diagnostico.trabajo_campo}>
             <Input id="c-inicio" type="date" className="h-9" value={inicio} onChange={(e) => setInicio(e.target.value)} disabled={!editable} />
           </Campo>
           <Campo id="c-fin" etiqueta="Fin del trabajo de campo">
@@ -217,7 +219,7 @@ export function PestanaFicha({ exp, ctx, editable, recargar }: PropsPestana) {
           ? <Button className="h-9 bg-pn-navy text-[13px]" disabled={ocupado || !biblioteca} onClick={pedirAplicar}>Aplicar giro y módulos</Button>
           : null}>
         <div className="grid gap-3 md:grid-cols-[260px_1fr]">
-          <Campo etiqueta="Giro">
+          <Campo etiqueta="Giro" ayuda={AYUDAS.diagnostico.giro}>
             <ListaSimple etiqueta="Giro del diagnóstico" valor={giro} disabled={!editable} vacio="Sin giro (solo tronco común)" opciones={GIROS}
               onCambio={(v) => setGiro(v as Giro | null)} />
           </Campo>
