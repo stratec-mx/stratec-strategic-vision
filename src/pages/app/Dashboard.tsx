@@ -238,7 +238,7 @@ const Dashboard = () => {
           <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
             <span className="text-[13px] font-medium text-pn-texto">Los proyectos se consultan en su módulo.</span>
             <span className="max-w-md text-xs text-pn-sub">
-              En Proyectos ves cada servicio contratado con su etapa, responsable y fechas; sus diagnósticos, riesgos y planes de mejora están en Inspecciones, Riesgos y Tratamiento.
+              En Proyectos ves cada servicio contratado con su etapa, responsable y fechas. Dentro de cada proyecto, por pasos: datos y equipo, inmueble, diagnóstico, riesgos, tratamiento e informe.
             </span>
           </div>
           <div className="flex items-center justify-between px-4 py-2.5 text-xs text-pn-sub">
@@ -249,7 +249,7 @@ const Dashboard = () => {
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-[18px]">
           <Seccion id="t-risk" titulo="Riesgos que requieren atención" extra={<Link to="/app/riesgos" className="text-xs font-semibold text-pn-navy">Ver matriz</Link>}>
-            <Vacio>Sin riesgos registrados. Se mostrarán cuando se habilite el módulo de Análisis de riesgos.</Vacio>
+            <Vacio>Los riesgos se valoran en el paso 4 de cada proyecto. «Ver matriz» los reúne todos por nivel de atención.</Vacio>
           </Seccion>
 
           {verAgenda && (

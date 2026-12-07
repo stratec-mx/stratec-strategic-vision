@@ -1,5 +1,5 @@
 // Amenazas (del catálogo según el giro o libres), enfoque criminológico y
-// escenarios de riesgo. La valoración se hace en Análisis de riesgos.
+// escenarios de riesgo. La valoración se hace en el paso 4 (Riesgos).
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -11,9 +11,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { BotonSecundario, NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
   AYUDAS, AVISO_ETICA, DIMENSIONES_PESTEL, FENOMENOS, MdesrError, PREFIJOS, TIPOS_EVIDENCIA_AMENAZA, asegurarArea, borrar, guardarAmenaza,
-  guardarEscenario, nivelEscenario, perfilDe, rutaModulo, siguienteCodigo,
+  guardarEscenario, nivelEscenario, perfilDe, siguienteCodigo,
   type Amenaza, type AmenazaCatalogo, type Escenario, type Fenomeno, type TipoEvidenciaAmenaza,
 } from "@/lib/mdesr";
+import { rutaPaso } from "@/lib/proyectoPasos";
 import {
   BotonLiga, Campo, CampoArea, Confirmar, Encabezados, ListaSimple, Requiere15, celda, fila, sedeDeTrabajo, useEjecutar, type PropsPestana,
 } from "./comun";
@@ -105,7 +106,7 @@ export function PestanaAmenazas(props: PropsPestana) {
       </Tarjeta>
 
       <Tarjeta titulo="Escenarios de riesgo"
-        descripcion="Escenarios concretos (por ejemplo, «Intrusión fuera del horario» o «Conato de incendio en cocina»). La probabilidad, el impacto y el nivel se valoran en Análisis de riesgos."
+        descripcion="Escenarios concretos (por ejemplo, «Intrusión fuera del horario» o «Conato de incendio en cocina»). La probabilidad, el impacto y el nivel se valoran en el paso 4 (Riesgos)."
         acciones={editable ? (
           <Button className="h-9 bg-pn-navy text-[13px] hover:bg-pn-navy/90" onClick={() => setFormEsc({})} disabled={!exp.amenazas.length}>
             <Plus className="mr-1 h-4 w-4" /> Agregar escenario
@@ -128,7 +129,7 @@ export function PestanaAmenazas(props: PropsPestana) {
                     <td className={celda}>{exp.areas.find((a) => a.id === s.area_id)?.name ?? "—"}</td>
                     <td className={celda}>
                       <NivelBadge nivel={nivelEscenario(exp.evaluaciones, s.id)} bandas={ctx.biblioteca?.escala?.bandas} />
-                      <div><Link to={rutaModulo("riesgos", exp.diagnostico.id)} className="text-[11px] font-semibold text-pn-navy hover:underline">Valorar en Análisis de riesgos</Link></div>
+                      <div><Link to={rutaPaso(exp.diagnostico.project_id, "riesgos", exp.diagnostico.id)} className="text-[11px] font-semibold text-pn-navy hover:underline">Valorar en el paso 4 (Riesgos)</Link></div>
                     </td>
                     <td className={`${celda} whitespace-nowrap`}>
                       <button type="button" className="mr-2 text-pn-navy" aria-label={`${editable ? "Editar" : "Ver"} ${s.code}`} onClick={() => setFormEsc({ escenario: s })}>
@@ -363,7 +364,7 @@ function FormularioEscenario({
           </fieldset>
           <p className="text-[12px] text-pn-sub">
             Probabilidad, impacto, controles y nivel se registran en{" "}
-            <Link to={rutaModulo("riesgos", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">Análisis de riesgos</Link>.
+            <Link to={rutaPaso(exp.diagnostico.project_id, "riesgos", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">el paso 4 (Riesgos)</Link>.
           </p>
           <div className="flex justify-end gap-2">
             <BotonSecundario onClick={onCerrar}>{editable ? "Cancelar" : "Cerrar"}</BotonSecundario>

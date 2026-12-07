@@ -3,6 +3,7 @@
 // (sites + site_plans) cuando existe la columna de la propuesta 14. Un proyecto puede tener varios inmuebles.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Building2, ChevronRight, Cloud, CloudOff, FileText, FolderOpen, HardDrive, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, Sun, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
@@ -10,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
 import { toast } from "sonner";
 import { usePreferencia } from "@/hooks/usePreferencia";
+import { VolverAlProyecto } from "@/components/app/proyecto/VolverAlProyecto";
 import { HistorialCambios } from "@/lib/plano/historial";
 import { BotonBorrar, BotonPanel } from "@/components/plano/BotonesPanel";
 import { AyudaUbicacionDialog } from "@/components/plano/AyudaUbicacionDialog";
@@ -135,7 +137,19 @@ export default function Inmuebles() {
   const [pestana, setPestana] = usePreferencia<SeccionExterior>("inmuebles.pestana", "datos");
   // Proyectos del panel (solo lectura) y filtro de la cartera por proyecto ("" = todos).
   const [proyectos, setProyectos] = useState<ProyectoPlano[] | null>(null);
-  const [filtroProyecto, setFiltroProyecto] = usePreferencia("inmuebles.proyecto", "");
+  // Desde el paso 2 de un proyecto: ?proyecto= filtra la cartera solo en esta
+  // visita (no cambia el filtro guardado) y ?inmueble= lo abre.
+  const [params] = useSearchParams();
+  const [filtroGuardado, setFiltroGuardado] = usePreferencia("inmuebles.proyecto", "");
+  const [filtroVisita, setFiltroVisita] = useState<string | null>(() => params.get("proyecto"));
+  const filtroProyecto = filtroVisita ?? filtroGuardado;
+  const setFiltroProyecto = (f: string) => (filtroVisita !== null ? setFiltroVisita(f) : setFiltroGuardado(f));
+  useEffect(() => {
+    const i = params.get("inmueble");
+    if (i) setSelId(i);
+    // Solo al entrar con la liga.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Copia en la base.
   const [nube, setNube] = useState<EstadoNube>("revisando");
   const [subiendo, setSubiendo] = useState(false);
@@ -600,6 +614,7 @@ export default function Inmuebles() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <VolverAlProyecto className="mr-2" />
           <button
             type="button"
             onClick={() => (vista === "mapa" && window.matchMedia("(min-width: 1024px)").matches ? setVerLista((v) => !v) : setListaAbierta(true))}

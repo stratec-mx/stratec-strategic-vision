@@ -102,6 +102,26 @@ export interface IntegralData {
   assessmentId?: string;
 }
 
+/** Foto del registro fotográfico: solo el id de la evidencia y su leyenda (sin la imagen). */
+export interface PhotoItem {
+  evidenceId: string;
+  /** Fecha de la foto (YYYY-MM-DD) o vacía. */
+  date: string;
+  caption: string;
+  /** Va en el PDF. */
+  include: boolean;
+}
+
+/** Renglón del registro fotográfico: un hallazgo con sus fotos de antes y después. */
+export interface PhotoLogEntry {
+  findingId: string;
+  code: string;
+  title: string;
+  severity: Severity;
+  before: PhotoItem[];
+  after: PhotoItem[];
+}
+
 export interface DocumentMeta {
   /** Título personalizado que aparece en la portada (opcional) */
   title?: string;
@@ -125,6 +145,8 @@ export interface DocumentData {
   pipc?: PipcData;
   /** Datos del Diagnóstico Integral (solo en las plantillas con ficha integral o PESTEL). */
   integral?: IntegralData;
+  /** Registro fotográfico (antes y después por hallazgo). */
+  photoLog?: PhotoLogEntry[];
 }
 
 /** Condición para mostrar un bloque: si se indica, el bloque solo aparece con alguno de esos módulos o giros. */
@@ -142,6 +164,7 @@ export type Block = (
   | { type: "verdict"; title: string; hint: string }
   | { type: "ficha_integral"; title: string; hint: string }
   | { type: "pestel"; title: string; hint: string }
+  | { type: "photos"; title: string; hint: string }
   | PipcBlock
 ) & CondicionBloque;
 
@@ -212,6 +235,7 @@ function DIAGNOSTICO_INTEGRAL_PLANTILLA(): DocumentTemplate {
       { type: "risks", integral: true, title: "10. Valoración y priorización", hint: "Hallazgo, escenario, probabilidad, impacto, control actual, prioridad y módulo de origen. Agrega el riesgo residual si se valoró, y marca cuando no hay datos para estimar la probabilidad." },
       { type: "heatmap", title: "Mapa de calor" },
       { type: "actions", integral: true, title: "11. Plan de mejora", hint: "Acción, responsable, plazo, recurso, indicador y evidencia de cierre. Se agrupa en inmediatas, corto plazo y seguimiento. Sin responsable y fecha, queda como observación." },
+      { type: "photos", title: "Registro fotográfico", hint: "Por hallazgo, la foto de antes y la de después del cierre de la acción. Elige qué fotos van al documento. No se incluyen fotos retiradas ni con datos personales." },
       { type: "text", key: "anexos", title: "12. Anexos", hint: "Instrumentos, evidencia autorizada, mapas, listas, escalas, fuentes y limitaciones. Protege los datos personales." },
     ],
   };
@@ -465,6 +489,35 @@ export function normalizeIntegral(raw: unknown): IntegralData {
   };
 }
 
+const SEVERIDADES_VALIDAS: readonly string[] = ["baja", "media", "alta", "critica"];
+const texto = (v: unknown) => (typeof v === "string" ? v : "");
+
+function normalizePhotoItems(raw: unknown): PhotoItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === "object" && typeof (p as PhotoItem).evidenceId === "string" && !!(p as PhotoItem).evidenceId)
+    .map((p) => ({ evidenceId: p.evidenceId as string, date: texto(p.date), caption: texto(p.caption), include: p.include !== false }));
+}
+
+/** Completa el registro fotográfico guardado (descarta renglones mal formados). */
+export function normalizePhotoLog(raw: unknown): PhotoLogEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === "object" && typeof (e as PhotoLogEntry).findingId === "string")
+    .map((e) => ({
+      findingId: e.findingId as string,
+      code: texto(e.code),
+      title: texto(e.title),
+      severity: (SEVERIDADES_VALIDAS.includes(e.severity as string) ? e.severity : "media") as Severity,
+      before: normalizePhotoItems(e.before),
+      after: normalizePhotoItems(e.after),
+    }));
+}
+
+/** Renglones del registro con al menos una foto elegida para el documento. */
+export const photoLogConFotos = (log: PhotoLogEntry[] | undefined): PhotoLogEntry[] =>
+  (log ?? []).filter((e) => e.before.some((p) => p.include) || e.after.some((p) => p.include));
+
 /**
  * Si el bloque se muestra con los datos actuales: sin condición, siempre; con
  * módulos o giros, cuando alguno está elegido en la ficha integral.
@@ -548,5 +601,6 @@ export function normalizeDocumentData(t: DocumentTemplate, raw: unknown): Docume
     verdict: d.verdict ?? base.verdict,
     ...(base.pipc ? { pipc: normalizePipc(d.pipc) } : {}),
     ...(base.integral ? { integral: normalizeIntegral(d.integral) } : {}),
+    ...(Array.isArray(d.photoLog) ? { photoLog: normalizePhotoLog(d.photoLog) } : {}),
   };
 }

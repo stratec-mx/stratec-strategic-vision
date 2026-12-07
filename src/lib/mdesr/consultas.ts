@@ -320,7 +320,21 @@ export async function actualizarDiagnostico(
   sb: Sb, id: string,
   cambios: Partial<Pick<Diagnostico, "summary" | "fieldwork_start" | "fieldwork_end" | "overall_level" | "site_id" | "integral_profile">>,
   extras: Extras15,
+  /** "escribir" solo lo usa guardarOmision: es el único que cambia integral_profile.omisiones. */
+  opciones: { omisiones?: "conservar" | "escribir" } = {},
 ): Promise<void> {
+  // Las omisiones (pasos o partes que no se revisan) se guardan aparte: la ficha
+  // y la percepción escriben el perfil completo desde la copia que abrieron, así
+  // que aquí se conservan las omisiones guardadas para no borrar una más reciente.
+  if (cambios.integral_profile && extras.columnas && opciones.omisiones !== "escribir") {
+    const { data, error } = await sb.from("assessments").select("integral_profile").eq("id", id).limit(1);
+    if (!error) {
+      const guardado = (data as { integral_profile: PerfilIntegral | null }[] | null)?.[0]?.integral_profile;
+      const { omisiones: _ignoradas, ...resto } = cambios.integral_profile;
+      void _ignoradas;
+      cambios = { ...cambios, integral_profile: { ...resto, ...(guardado?.omisiones ? { omisiones: guardado.omisiones } : {}) } as PerfilIntegral };
+    }
+  }
   const fila = filaPara("assessments", cambios as Record<string, unknown>, extras);
   if (!Object.keys(fila).length) return;
   await tocar(sb.from("assessments").update(fila).eq("id", id).select("id"), "No se pudo guardar el diagnóstico");

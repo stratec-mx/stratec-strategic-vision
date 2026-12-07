@@ -275,6 +275,63 @@ describe("documentoDesdeExpediente", () => {
     expect(documentoDesdeExpediente(expediente(), documentoVacio()).sections.alcance_metodo).toBe(documentoVacio().sections.alcance_metodo);
   });
 
+  it("dice en el método qué no se revisó y por qué (pasos o partes omitidos)", () => {
+    const e = expediente();
+    e.diagnostico = diag({
+      integral_profile: {
+        ...diag().integral_profile!,
+        omisiones: {
+          tratamiento: { motivo: "Contrato solo de diagnóstico", por: "u1", fecha: "2026-12-05T10:00:00Z" },
+          percepcion: { motivo: "Personal insuficiente para una encuesta anónima", por: "u1", fecha: "2026-12-05T10:00:00Z" },
+        },
+      },
+    });
+    const d = documentoDesdeExpediente(e, documentoVacio());
+    const texto = d.sections.alcance_metodo;
+    expect(texto).toMatch(/- No se revisó: Encuesta de percepción y cultura de seguridad\. Motivo: Personal insuficiente para una encuesta anónima\./);
+    expect(texto).toMatch(/- No se revisó: Plan de tratamiento de riesgos\. Motivo: Contrato solo de diagnóstico\./);
+    // En el orden del trabajo: tratamiento antes que percepción.
+    expect(texto.indexOf("Plan de tratamiento")).toBeLessThan(texto.indexOf("Encuesta de percepción"));
+    // Conserva los párrafos fijos del texto base y no promete certificaciones ni dictámenes.
+    expect(texto).toMatch(/ISO 31000/);
+    expect(texto).not.toMatch(/certific|dictamen/i);
+    expect(texto).not.toMatch(/—/);
+  });
+
+  it("agrega las omisiones aunque el apartado ya tenga texto propio, sin repetirlas", () => {
+    const e = expediente();
+    e.diagnostico = diag({
+      integral_profile: { ...diag().integral_profile!, omisiones: { riesgos: { motivo: "Verificación rápida: solo observaciones", por: null, fecha: "" } } },
+    });
+    const actual = documentoVacio();
+    actual.sections.alcance_metodo = "Texto escrito a mano";
+    const una = documentoDesdeExpediente(e, actual);
+    expect(una.sections.alcance_metodo).toBe(
+      "Texto escrito a mano\n\n- No se revisó: Análisis y valoración de riesgos. Motivo: Verificación rápida: solo observaciones.");
+    // Traer de nuevo no duplica la línea.
+    expect(documentoDesdeExpediente(e, una).sections.alcance_metodo).toBe(una.sections.alcance_metodo);
+  });
+
+  it("al traer de nuevo quita lo que ya no está omitido (reactivado) y conserva el texto propio", () => {
+    const e = expediente();
+    const omitido = { riesgos: { motivo: "Verificación rápida: solo observaciones", por: null, fecha: "" } };
+    e.diagnostico = diag({ integral_profile: { ...diag().integral_profile!, omisiones: omitido } });
+    const actual = documentoVacio();
+    actual.sections.alcance_metodo = "Texto escrito a mano\n- No se revisó: algo que escribió la persona. Motivo: propio.";
+    const una = documentoDesdeExpediente(e, actual);
+    expect(una.sections.alcance_metodo).toMatch(/No se revisó: Análisis y valoración de riesgos/);
+    // Se reactiva Riesgos y se trae otra vez.
+    e.diagnostico = diag({ integral_profile: { ...diag().integral_profile!, omisiones: {} } });
+    const dos = documentoDesdeExpediente(e, una);
+    expect(dos.sections.alcance_metodo).not.toMatch(/Análisis y valoración de riesgos/);
+    expect(dos.sections.alcance_metodo).toBe("Texto escrito a mano\n- No se revisó: algo que escribió la persona. Motivo: propio.");
+    // Si cambia el motivo, queda solo la línea nueva.
+    e.diagnostico = diag({ integral_profile: { ...diag().integral_profile!, omisiones: { riesgos: { ...omitido.riesgos, motivo: "Otro motivo distinto" } } } });
+    const tres = documentoDesdeExpediente(e, una);
+    expect(tres.sections.alcance_metodo.match(/Análisis y valoración de riesgos/g)).toHaveLength(1);
+    expect(tres.sections.alcance_metodo).toMatch(/Motivo: Otro motivo distinto\./);
+  });
+
   it("tieneListas detecta datos que se reemplazarían", () => {
     const v = documentoVacio();
     expect(tieneListas(v)).toBe(false);

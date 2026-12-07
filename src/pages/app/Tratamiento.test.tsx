@@ -115,11 +115,16 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import Tratamiento from "./Tratamiento";
+import ProyectoPasos from "./ProyectoPasos";
 import { AVISO_OBSERVACION, MENSAJE_FALTA_15, MENSAJE_SIN_PERMISO, reiniciarExtras } from "@/lib/mdesr";
 
 const pintar = (ruta = "/app/tratamiento") => render(
   <MemoryRouter initialEntries={[ruta]}>
-    <Routes><Route path="/app/tratamiento" element={<Tratamiento />} /></Routes>
+    <Routes>
+      <Route path="/app/tratamiento" element={<Tratamiento />} />
+      {/* Con ?diagnostico= la página abre el paso del proyecto. */}
+      <Route path="/app/proyectos/:id/:paso" element={<ProyectoPasos />} />
+    </Routes>
   </MemoryRouter>,
 );
 const abrirPlan = async () => {

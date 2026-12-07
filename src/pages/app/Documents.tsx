@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/app/PageHeader";
+import { VolverAlProyecto } from "@/components/app/proyecto/VolverAlProyecto";
 import { PdfPreviewDialog, type PdfPreview } from "@/components/app/PdfPreviewDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,8 @@ import { PipcBloque, PipcDatos } from "@/components/app/pipc/PipcEditor";
 import {
   AccionIntegralCampos, FichaIntegralEditor, HallazgoIntegral, PestelEditor, RiesgoIntegralCampos, TraerDelDiagnostico,
 } from "@/components/app/documentos/DiagnosticoIntegral";
+import { RegistroFotograficoEditor } from "@/components/app/documentos/RegistroFotografico";
+import { crearCargadorFotos } from "@/lib/registroFotograficoCarga";
 import { OpcionesConOtro } from "@/components/app/OpcionesConOtro";
 import { useUsuariosConRol } from "@/components/app/Responsable";
 import { ESTRATEGIAS_TRATAMIENTO, RESPONSABLES, RIESGOS_CATALOGO, areasParaHallazgos, separarTratamiento, unirTratamiento, type EstrategiaTratamiento } from "@/lib/documentCatalogos";
@@ -139,6 +142,7 @@ export const DocumentsList = () => {
           folio: d.folio,
           data: normalizeDocumentData(t, d.data),
           client: { name: d.clients?.name ?? "Cliente", contact: d.clients?.contact_name },
+          cargarFoto: crearCargadorFotos(),
         }),
       );
     } catch (e: any) {
@@ -383,6 +387,7 @@ export const DocumentEditor = () => {
           anexos: inm
             ? (doc, folio) => agregarAnexoPlano(doc, { inm, tipo: tipoPlanoPara(template.id), elaboro: data.meta.consultant || undefined }, folio)
             : undefined,
+          cargarFoto: crearCargadorFotos(),
         }),
       );
     } catch (e: any) {
@@ -484,7 +489,7 @@ export const DocumentEditor = () => {
               <Card key="ficha_integral" title={b.title} hint={b.hint}>
                 {isAdmin && (
                   <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-secondary/30 px-3 py-2">
-                    <p className="text-xs text-steel">Si el diagnóstico se levantó en el panel (Inspecciones y diagnósticos), trae aquí su ficha, PESTEL, hallazgos, riesgos y plan de mejora.</p>
+                    <p className="text-xs text-steel">Si el diagnóstico se levantó en el panel (paso 3 del proyecto), trae aquí su ficha, PESTEL, hallazgos, riesgos, plan de mejora y registro fotográfico.</p>
                     <TraerDelDiagnostico
                       data={data}
                       onAplicar={(nuevo, aviso) => { patch(() => nuevo); toast({ title: "Datos traídos del diagnóstico", description: aviso }); }}
@@ -492,6 +497,12 @@ export const DocumentEditor = () => {
                   </div>
                 )}
                 <FichaIntegralEditor data={data} patch={patch} />
+              </Card>
+            );
+          if (b.type === "photos")
+            return (
+              <Card key="photos" n={n} title={titulo} hint={b.hint}>
+                <RegistroFotograficoEditor data={data} patch={patch} />
               </Card>
             );
           if (b.type === "pestel")
@@ -618,9 +629,12 @@ export const DocumentEditor = () => {
 // ─── Piezas de UI ───────────────────────────────────────────────────────────
 
 const BackLink = () => (
-  <Link to="/app/documents" className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-steel hover:text-navy mb-4">
-    <ArrowLeft className="h-3.5 w-3.5" /> Documentos
-  </Link>
+  <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+    <Link to="/app/documents" className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-steel hover:text-navy">
+      <ArrowLeft className="h-3.5 w-3.5" /> Documentos
+    </Link>
+    <VolverAlProyecto />
+  </div>
 );
 
 const SaveIndicator = ({ state }: { state: SaveState }) => (

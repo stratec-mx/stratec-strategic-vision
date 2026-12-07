@@ -6,6 +6,7 @@ import {
   PREFIJO_SIN_DATOS_PROBABILIDAD, RESPONSABLES, TECNICAS, TIPOS_EVIDENCIA_AMENAZA, fichasHallazgos, grupoPlazo, matrizRiesgos, perfilDe,
   resumenPercepcion, type Expediente, type Hallazgo, type NivelRiesgo, type PerfilIntegral,
 } from "@/lib/mdesr";
+import { CLAVES_OMISION, OMISIONES, lineasNoRevisado } from "@/lib/mdesr/omisiones";
 import {
   DIAGNOSTICO_INTEGRAL_ID, findTemplate, normalizeIntegral,
   type Action, type DocumentData, type Finding, type IntegralData, type PestelRow, type Risk, type Severity,
@@ -152,22 +153,40 @@ function textoResumen(exp: Expediente, perfil: PerfilIntegral): string {
 
 /**
  * Alcance y método con lo capturado en la ficha del panel (áreas, técnicas,
- * fuentes y limitaciones). Conserva los párrafos fijos del texto base (proceso,
- * escala y aviso del PESTEL); la lista genérica de técnicas se cambia por las
- * que de verdad se aplicaron. Vacío si el panel no tiene datos del método.
+ * fuentes y limitaciones) y lo que no se revisó (pasos o partes omitidos, con
+ * su motivo). Conserva los párrafos fijos del texto base (proceso, escala y
+ * aviso del PESTEL); la lista genérica de técnicas se cambia por las que de
+ * verdad se aplicaron. Vacío si el panel no tiene datos del método ni omisiones.
  */
 function textoMetodo(perfil: PerfilIntegral, base: string): string {
   const m = perfil.metodo;
   const tecnicas = (m.tecnicas ?? []).map((t) => TECNICAS.label(t));
-  const propio = lineas([
-    ["Áreas revisadas", m.areas_revisadas],
-    ["Técnicas aplicadas", tecnicas.join(", ")],
-    ["Fuentes", m.fuentes],
-    ["Limitaciones", m.limitaciones],
-  ]);
+  const propio = unir([
+    lineas([
+      ["Áreas revisadas", m.areas_revisadas],
+      ["Técnicas aplicadas", tecnicas.join(", ")],
+      ["Fuentes", m.fuentes],
+      ["Limitaciones", m.limitaciones],
+    ]),
+    lineasNoRevisado(perfil).map((l) => `- ${l}`).join("\n"),
+  ], "\n");
   if (!propio) return "";
   const parrafos = base.split(/\n{2,}/).filter((p) => !(tecnicas.length && p.startsWith("Técnicas de levantamiento")));
   return unir([parrafos[0], propio, ...parrafos.slice(1)], "\n\n");
+}
+
+const ETIQUETAS_OMISION = new Set(CLAVES_OMISION.map((c) => OMISIONES[c].informe));
+
+/** Quita las líneas «- No se revisó: X. Motivo: ...» que ya no corresponden a una omisión vigente. */
+export function quitarNoRevisadoViejo(texto: string, vigentes: string[]): string {
+  const quedan = new Set(vigentes);
+  const lineas = texto.split("\n");
+  const filtradas = lineas.filter((l) => {
+    const m = /^- (No se revisó: (.+?)\. Motivo: .*)$/.exec(l.trim());
+    return !m || !ETIQUETAS_OMISION.has(m[2]) || quedan.has(m[1]);
+  });
+  if (filtradas.length === lineas.length) return texto;
+  return filtradas.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function textoPerfil(exp: Expediente, perfil: PerfilIntegral): string {
@@ -236,7 +255,13 @@ export function documentoDesdeExpediente(exp: Expediente, actual: DocumentData):
     if (valor.trim() && (!hoy || hoy === textoBase(k).trim())) sections[k] = valor;
   };
   llenar("resumen", textoResumen(exp, perfil));
+  // Las partes que se reactivaron (o cuyo motivo cambió) dejan de decir «No se revisó».
+  if (sections.alcance_metodo) sections.alcance_metodo = quitarNoRevisadoViejo(sections.alcance_metodo, lineasNoRevisado(perfil));
   llenar("alcance_metodo", textoMetodo(perfil, textoBase("alcance_metodo")));
+  // Si el apartado ya tenía texto propio, se le agregan las omisiones que falten:
+  // el cliente siempre ve qué no se revisó y por qué.
+  const faltan = lineasNoRevisado(perfil).filter((l) => !(sections.alcance_metodo ?? "").includes(l));
+  if (faltan.length) sections.alcance_metodo = unir([sections.alcance_metodo, faltan.map((l) => `- ${l}`).join("\n")], "\n\n");
   llenar("perfil", textoPerfil(exp, perfil));
   llenar("percepcion", textoPercepcion(exp, perfil));
   llenar("amenazas", textoAmenazas(exp));
@@ -267,3 +292,42 @@ export function documentoDesdeExpediente(exp: Expediente, actual: DocumentData):
 /** El documento ya tiene listas capturadas que "Traer del diagnóstico" reemplazaría. */
 export const tieneListas = (d: Pick<DocumentData, "findings" | "risks" | "actions" | "integral">) =>
   d.findings.length > 0 || d.risks.length > 0 || d.actions.length > 0 || (d.integral?.pestel.length ?? 0) > 0;
+
+// ── Registro fotográfico ────────────────────────────────────────────────────
+import { fichaHallazgo, fechaFoto, fotosHallazgos, type Evidencia } from "@/lib/mdesr";
+import type { PhotoItem, PhotoLogEntry } from "@/lib/documentTemplates";
+
+const aFoto = (ev: Evidencia, previas: Map<string, boolean>): PhotoItem => ({
+  evidenceId: ev.id,
+  date: fechaFoto(ev),
+  caption: (ev.description ?? "").trim(),
+  include: previas.get(ev.id) ?? true,
+});
+
+/**
+ * Registro fotográfico del documento: por hallazgo con fotos, las de antes
+ * (evidencia del hallazgo) y las de después (cierre de sus acciones). Guarda
+ * solo ids y leyendas; conserva qué fotos se habían quitado en el documento.
+ */
+export function registroFotograficoDesdeExpediente(exp: Expediente, previo: PhotoLogEntry[] = []): PhotoLogEntry[] {
+  const previas = new Map(previo.flatMap((e) => [...e.before, ...e.after]).map((p) => [p.evidenceId, p.include]));
+  return fotosHallazgos(exp)
+    .filter((f) => f.antes.length > 0 || f.despues.length > 0)
+    .map((f) => {
+      const h = exp.hallazgos.find((x) => x.id === f.findingId)!;
+      const ficha = fichaHallazgo(exp, h.id);
+      return {
+        findingId: h.id,
+        code: h.code,
+        title: h.title,
+        severity: h.severity ?? (ficha.nivel ? NIVEL_A_SEVERIDAD[ficha.nivel] : "media"),
+        before: f.antes.map((ev) => aFoto(ev, previas)),
+        after: f.despues.map((ev) => aFoto(ev, previas)),
+      };
+    });
+}
+
+/** documentoDesdeExpediente más el registro fotográfico. */
+export function documentoConRegistroFotografico(exp: Expediente, actual: DocumentData): DocumentData {
+  return { ...documentoDesdeExpediente(exp, actual), photoLog: registroFotograficoDesdeExpediente(exp, actual.photoLog ?? []) };
+}

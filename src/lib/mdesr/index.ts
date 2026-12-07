@@ -10,3 +10,4 @@ export * from "./codigos";
 export * from "./derivados";
 export * from "./consultas";
 export * from "./ayudas";
+export * from "./fotos";

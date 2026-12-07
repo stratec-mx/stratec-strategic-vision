@@ -1,8 +1,11 @@
 // Análisis de riesgos M-DESR: escala, matriz de escenarios (probabilidad ×
 // impacto, inherente y residual), mapa de calor, controles y su eficacia.
-// Sin diagnóstico elegido muestra todos los escenarios visibles por nivel de
-// atención. Tablas del 10 y biblioteca del 15; la RLS limita a los asignados y
-// el contenido solo se cambia con el diagnóstico en borrador.
+// El trabajo de cada diagnóstico vive en su proyecto, paso 4
+// (RiesgosDiagnostico). Esta página queda sin entrada en el menú: sin
+// diagnóstico muestra todos los escenarios visibles por nivel de atención; con
+// ?diagnostico= (ligas viejas) abre el paso del proyecto. Tablas del 10 y
+// biblioteca del 15; la RLS limita a los asignados y el contenido solo se
+// cambia con el diagnóstico en borrador.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, Plus, RefreshCw } from "lucide-react";
@@ -13,13 +16,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   BANDAS_PREDETERMINADAS, MENSAJE_FALTA_10, MENSAJE_FALTA_15, MENSAJE_SIN_EXTRAS, MODULOS_ORIGEN, NIVELES,
   actualizarDiagnostico, cargarExpediente, cargarRiesgosVisibles, errorMdesr, etiquetaNivel, matrizRiesgos, motivoCandado,
-  nivelMaximo, ordenarEscenarios, puedePreparar, rutaModulo,
+  nivelMaximo, ordenarEscenarios, puedePreparar,
   type Expediente, type FilaMatriz,
 } from "@/lib/mdesr";
 import { useContextoMdesr, type ContextoMdesr } from "@/components/app/mdesr/useContextoMdesr";
 import { useDiagnosticoEnUrl } from "@/components/app/mdesr/useDiagnosticoEnUrl";
 import { SelectorDiagnostico } from "@/components/app/mdesr/SelectorDiagnostico";
 import { BarraDiagnostico } from "@/components/app/mdesr/BarraDiagnostico";
+import { IrAlPaso } from "@/components/app/proyecto/IrAlPaso";
+import { rutaPaso } from "@/lib/proyectoPasos";
 import { Aviso, BotonSecundario, CandadoAviso, Cargando, Dato, NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import { MapaCalor } from "@/components/app/riesgos/MapaCalor";
 import { EscalaRiesgo } from "@/components/app/riesgos/EscalaRiesgo";
@@ -31,6 +36,12 @@ import { filtrarGlobal, mover, pxi, residualSinRespaldo, type FiltrosGlobal } fr
 const ligaClase = "font-semibold text-pn-navy hover:underline";
 
 export default function Riesgos() {
+  const [diagId] = useDiagnosticoEnUrl();
+  if (diagId) return <IrAlPaso modulo="riesgos" diagnosticoId={diagId} />;
+  return <RiesgosTodos />;
+}
+
+function RiesgosTodos() {
   const ctx = useContextoMdesr();
   const [diagId, setDiagId] = useDiagnosticoEnUrl();
   const { falta10, falta15, extras, error, cargando, proyectos, diagnosticos } = ctx;
@@ -39,7 +50,7 @@ export default function Riesgos() {
     <div>
       <PageHeader
         title="Análisis de riesgos"
-        description="Valora cada escenario con la escala de probabilidad e impacto, antes y después de los controles, y prioriza su atención. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos; con la revisión por cliente activada, el Consultor también ve los de los clientes que el Administrador le asigna)."
+        description="Escenarios de riesgo de todos los proyectos que ves, por nivel de atención. Para valorarlos, abre el diagnóstico: te lleva al paso 4 (Riesgos) de su proyecto. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos; con la revisión por cliente activada, el Consultor también ve los de los clientes que el Administrador le asigna)."
         actions={
           <BotonSecundario onClick={() => void ctx.recargar()} disabled={cargando}>
             <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} /> Actualizar
@@ -64,7 +75,7 @@ export default function Riesgos() {
           <div className="pb-3 text-center text-[13px]"><Link to="/app/proyectos" className={ligaClase}>Ir a Proyectos</Link></div>
         </Tarjeta>
       ) : diagId ? (
-        <RiesgosDiagnostico ctx={ctx} id={diagId} />
+        <IrAlPaso modulo="riesgos" diagnosticoId={diagId} />
       ) : (
         <RiesgosGlobales ctx={ctx} onElegir={setDiagId} />
       )}
@@ -98,8 +109,8 @@ function RiesgosGlobales({ ctx, onElegir }: { ctx: ContextoMdesr; onElegir: (id:
   if (diagnosticos.length === 0) {
     return (
       <Tarjeta titulo="Sin diagnósticos">
-        <Vacio texto="Todavía no hay diagnósticos. Créalo en Inspecciones y diagnósticos; aquí se valoran sus escenarios de riesgo." />
-        <div className="pb-3 text-center text-[13px]"><Link to={rutaModulo("inspecciones")} className={ligaClase}>Ir a Inspecciones y diagnósticos</Link></div>
+        <Vacio texto="Todavía no hay diagnósticos. Créalo en el paso 3 (Diagnóstico) de su proyecto; en el paso 4 se valoran sus escenarios de riesgo." />
+        <div className="pb-3 text-center text-[13px]"><Link to="/app/proyectos" className={ligaClase}>Ir a Proyectos</Link></div>
       </Tarjeta>
     );
   }
@@ -185,7 +196,7 @@ function RiesgosGlobales({ ctx, onElegir }: { ctx: ContextoMdesr; onElegir: (id:
 }
 
 // ═══ Con diagnóstico ═════════════════════════════════════════════════════════
-function RiesgosDiagnostico({ ctx, id }: { ctx: ContextoMdesr; id: string }) {
+export function RiesgosDiagnostico({ ctx, id }: { ctx: ContextoMdesr; id: string }) {
   const { sb, sesion, funciones, biblioteca, nombres, extras } = ctx;
   const { toast } = useToast();
   const [exp, setExp] = useState<Expediente | null>(null);
@@ -275,7 +286,7 @@ function RiesgosDiagnostico({ ctx, id }: { ctx: ContextoMdesr; id: string }) {
           <Vacio texto={puede
             ? (exp.amenazas.length
               ? "Aún no hay escenarios. Agrega uno con «Nuevo escenario» (por ejemplo, «Intrusión fuera del horario»)."
-              : "Aún no hay escenarios. Primero registra las amenazas en Inspecciones y diagnósticos; luego crea aquí los escenarios.")
+              : "Aún no hay escenarios. Primero registra las amenazas en el paso 3 (Diagnóstico); luego crea aquí los escenarios.")
             : "Este diagnóstico todavía no tiene escenarios de riesgo."} />
         ) : (
           <div className="overflow-x-auto">
@@ -374,7 +385,7 @@ function RiesgosDiagnostico({ ctx, id }: { ctx: ContextoMdesr; id: string }) {
       </Tarjeta>
 
       <div className="mb-4 text-[13px]">
-        <Link to={rutaModulo("tratamiento", d.id)} className={ligaClase}>Siguiente paso: planes de tratamiento</Link>
+        <Link to={rutaPaso(d.project_id, "tratamiento", d.id)} className={ligaClase}>Siguiente paso: tratamiento y seguimiento</Link>
       </div>
 
       {hoja && (

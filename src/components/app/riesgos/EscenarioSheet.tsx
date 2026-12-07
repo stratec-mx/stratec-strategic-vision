@@ -131,7 +131,7 @@ export function EscenarioSheet(p: {
         {/* Datos */}
         <div className="mt-4 space-y-3">
           {amenazas.length === 0 && (
-            <Aviso>Este diagnóstico no tiene amenazas registradas. Primero regístralas en Inspecciones y diagnósticos, pestaña «Amenazas y escenarios».</Aviso>
+            <Aviso>Este diagnóstico no tiene amenazas registradas. Primero regístralas en el paso 3 (Diagnóstico), pestaña «Amenazas y escenarios».</Aviso>
           )}
           <div className="grid grid-cols-4 gap-3">
             <Campo id="e-code" etiqueta="Código">
@@ -231,7 +231,7 @@ function Ligas(p: { sb: SupabaseClient; exp: Expediente; escenario: Escenario; p
       titulo: "Hallazgos que lo sustentan", tabla: "risk_scenario_findings",
       ligadas: new Set(exp.escHallazgos.filter((l) => l.a === escenario.id).map((l) => l.b)),
       items: exp.hallazgos.filter((h) => h.review_status !== "descartada").map((h) => ({ id: h.id, label: `${h.code} · ${h.title}` })),
-      vacio: "Sin hallazgos: se registran en Inspecciones y diagnósticos.",
+      vacio: "Sin hallazgos: se registran en el paso 3 (Diagnóstico).",
     },
     {
       titulo: "Vulnerabilidades", tabla: "risk_scenario_vulnerabilities",

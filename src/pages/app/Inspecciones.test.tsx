@@ -113,10 +113,15 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { AYUDAS, MENSAJE_FALTA_15, reiniciarExtras } from "@/lib/mdesr";
 import Inspecciones from "./Inspecciones";
+import ProyectoPasos from "./ProyectoPasos";
 
 const pintar = (ruta = "/app/inspecciones") => render(
   <MemoryRouter initialEntries={[ruta]}>
-    <Routes><Route path="/app/inspecciones" element={<Inspecciones />} /></Routes>
+    <Routes>
+      <Route path="/app/inspecciones" element={<Inspecciones />} />
+      {/* Con ?diagnostico= la página abre el paso del proyecto. */}
+      <Route path="/app/proyectos/:id/:paso" element={<ProyectoPasos />} />
+    </Routes>
   </MemoryRouter>,
 );
 
