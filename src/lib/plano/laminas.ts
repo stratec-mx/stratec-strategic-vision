@@ -74,7 +74,7 @@ export const placaNumero = (r: number) => ({ dx: r * 0.78, dy: -r * 0.78, rp: Ma
 export function svgMarcador(cx: number, cy: number, r: number, tipo: string, situacion: string | undefined, numero: string): string {
   const d = defSimbolo(tipo);
   const icono = ICONOS[tipo];
-  const ki = (r * 1.25) / 24;
+  const ki = (r * 1.1) / 24;
   const dentro = icono
     ? `<path d="${icono}" transform="translate(${(cx - 12 * ki).toFixed(1)} ${(cy - 12 * ki).toFixed(1)}) scale(${ki.toFixed(3)})" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
     : `<text x="${cx.toFixed(1)}" y="${(cy + r * 0.36).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${(d.glifo.length > 1 ? r * 0.8 : r * 1.05).toFixed(1)}" fill="#FFFFFF" text-anchor="middle">${esc(d.glifo)}</text>`;
@@ -108,7 +108,7 @@ export function pintarMarcador(g: CanvasRenderingContext2D, cx: number, cy: numb
   g.textAlign = "center";
   g.textBaseline = "middle";
   if (icono && typeof Path2D !== "undefined") {
-    const ki = (r * 1.25) / 24;
+    const ki = (r * 1.1) / 24;
     g.save();
     g.translate(cx - 12 * ki, cy - 12 * ki);
     g.scale(ki, ki);

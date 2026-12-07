@@ -11,6 +11,7 @@ import {
 import { alcanceVisible, bandasCamara, opticaCamara, type ModoVision } from "@/lib/plano/camaraOptica";
 import { bandaVisible, obstaculosNivel, rayosVisibles, trazoAnillos, type Segmento } from "@/lib/plano/visibilidad";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS } from "@/lib/plano/simbolos";
+import { ICONOS } from "@/lib/plano/iconos";
 
 export type Seleccion = { k: "muro" | "vertice" | "abertura" | "espacio" | "escalera" | "simbolo" | "ruta"; id: string } | null;
 
@@ -278,9 +279,22 @@ function SimboloSvg({ s, sel, esc, vision, obstaculos }: { s: SimboloCroquis; se
         </>
       )}
       <circle data-k="simbolo" data-id={s.id} cx={s.x} cy={s.y} r={r} fill={def.color} stroke={sel ? "#F59E0B" : s.condicion === "malo" || s.condicion === "no_funciona" ? CONDICION_INFO[s.condicion].color : "#FFFFFF"} strokeWidth={Math.max(0.03, (s.condicion === "malo" || s.condicion === "no_funciona" ? 3 : 2) * esc)} style={{ cursor: "move" }} />
-      <text x={s.x} y={s.y} dy="0.35em" textAnchor="middle" fontSize={r * (def.glifo.length > 1 ? 0.8 : 1.1)} fontWeight={700} fill="#FFFFFF" pointerEvents="none">
-        {def.glifo}
-      </text>
+      {ICONOS[s.tipo] ? (
+        <path
+          d={ICONOS[s.tipo]}
+          transform={`translate(${s.x - (r * 1.1) / 2} ${s.y - (r * 1.1) / 2}) scale(${(r * 1.1) / 24})`}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pointerEvents="none"
+        />
+      ) : (
+        <text x={s.x} y={s.y} dy="0.35em" textAnchor="middle" fontSize={r * (def.glifo.length > 1 ? 0.8 : 1.1)} fontWeight={700} fill="#FFFFFF" pointerEvents="none">
+          {def.glifo}
+        </text>
+      )}
     </g>
   );
 }

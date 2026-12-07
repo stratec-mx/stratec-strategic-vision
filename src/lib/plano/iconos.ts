@@ -21,3 +21,11 @@ export const ICONOS: Record<string, string> = {
   punto_ciego: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 m2 2 20 20",
   riesgo_puntual: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01",
 };
+
+/** Ícono como SVG en línea (trazo blanco), para marcadores HTML del mapa. Null si el tipo no tiene ícono. */
+export function iconoSvg(tipo: string, px: number): string | null {
+  const d = ICONOS[tipo];
+  return d
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-top:-2px;pointer-events:none"><path d="${d}"/></svg>`
+    : null;
+}

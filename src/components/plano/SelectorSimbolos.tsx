@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
+import { ICONOS } from "@/lib/plano/iconos";
 import { CATEGORIA_ETIQUETA, CATEGORIAS, defSimbolo, tiposDisponibles, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
 
 const COLORES = ["#1D4ED8", "#5B21B6", "#C62828", "#1B7F3B", "#B45309", "#0F766E", "#334155"];
@@ -15,7 +16,13 @@ export const Glifo = ({ tipo, tam = 20 }: { tipo: TipoSimbolo; tam?: number }) =
       style={{ background: d.color, minWidth: tam, height: tam, fontSize: d.glifo.length > 1 ? tam * 0.45 : tam * 0.55 }}
       aria-hidden="true"
     >
-      {d.glifo}
+      {ICONOS[tipo] ? (
+        <svg width={tam * 0.58} height={tam * 0.58} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+          <path d={ICONOS[tipo]} />
+        </svg>
+      ) : (
+        d.glifo
+      )}
     </span>
   );
 };

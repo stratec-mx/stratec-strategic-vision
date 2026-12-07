@@ -12,7 +12,7 @@ import { etiquetaLados, gruposColindancias, unirMismaOrientacion,
   type EstadoProyecto, type Inmueble, type MetodoMedicion, type TipoColindancia,
 } from "@/lib/plano/inmuebles";
 import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type DatosCamara, type SimboloPersonal, type TipoSimbolo } from "@/lib/plano/simbolos";
-import { SelectorSimbolos } from "./SelectorSimbolos";
+import { Glifo, SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
 import { Apartado } from "./SeccionPlegable";
 import { BotonBorrar } from "./BotonesPanel";
@@ -529,7 +529,7 @@ export function PanelExterior(p: Props) {
                   }}
                   className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] ${e.id === p.elementoSel ? "bg-[#DBE7FB]" : "hover:bg-pn-calido"}`}
                 >
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white" style={{ background: SIMBOLOS[e.tipo].color }}>{SIMBOLOS[e.tipo].glifo}</span>
+                  <Glifo tipo={e.tipo} />
                   {SIMBOLOS[e.tipo].etiqueta} {i + 1}
                   {e.situacion && <span className="shrink-0 rounded bg-pn-calido px-1.5 py-0.5 text-[11px] text-pn-texto">{SITUACION_ETIQUETA[e.situacion]}</span>}
                   {e.condicion && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONDICION_INFO[e.condicion].color }} title={CONDICION_INFO[e.condicion].etiqueta} />}

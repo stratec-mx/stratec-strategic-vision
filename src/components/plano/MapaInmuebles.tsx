@@ -12,6 +12,7 @@ import { TerraDraw, TerraDrawLineStringMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import { cono, destino, distancia, lados, rumbo, ORIENTACION_CORTA, type LngLat } from "@/lib/plano/geo";
 import { featuresConos } from "@/lib/plano/laminas";
+import { iconoSvg } from "@/lib/plano/iconos";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { gruposColindancias, ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS, type DatosCamara, type TipoSimbolo } from "@/lib/plano/simbolos";
@@ -494,7 +495,13 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           el.dataset.id = e.id;
           el.title = def.etiqueta;
           el.style.background = def.color;
-          el.textContent = def.glifo;
+          // Ícono del tipo; los personalizados llevan sus letras. Solo se reescribe si cambió el tipo.
+          if (el.dataset.tipo !== e.tipo) {
+            el.dataset.tipo = e.tipo;
+            const svg = iconoSvg(e.tipo, 16);
+            if (svg) el.innerHTML = svg;
+            else el.textContent = def.glifo;
+          }
           el.classList.toggle("plano-simbolo-sel", e.id === elementoSel);
           el.classList.toggle("plano-propuesto", e.situacion === "propuesto");
           el.classList.toggle("plano-retirar", e.situacion === "retirar");
