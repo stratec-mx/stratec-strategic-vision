@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTROS_INICIALES, aFila, avance, entregaVencida, errorProyecto, fechaCorta, filtrar, folioSugerido, funcionesDe,
-  nombreFase, puedeAsignar, puedeCrear, puedeEditar, puedeMarcarFases, validar,
+  FILTROS_INICIALES, aFila, avance, entregaVencida, errorProyecto, faltaColumna, faltaObjeto, fechaCorta, fechaDeMomento,
+  filtrar, folioSugerido, funcionesDe, nombreFase, personasDe, puedeAsignar, puedeCrear, puedeEditar, puedeLeerContenido,
+  puedeMarcarFases, validar, veTodosLosProyectos,
   type Formulario, type Proyecto,
 } from "./proyectos";
 
@@ -68,6 +69,47 @@ describe("proyectos", () => {
     expect(puedeAsignar(sesion(["admin"], ["admin.reassign_clients_projects"]))).toBe(true);
   });
 
+  it("con el script 16, admin y Consultor gestionan fases sin estar asignados", () => {
+    // Sin el 16, igual que antes.
+    expect(puedeMarcarFases(sesion(["consultant"]), [], true)).toBe(false);
+    expect(puedeMarcarFases(sesion(["consultant"]), [], true, false)).toBe(false);
+    // Con el 16.
+    expect(puedeMarcarFases(sesion(["consultant"]), [], true, true)).toBe(true);
+    expect(puedeMarcarFases(sesion(["admin"]), [], false, true)).toBe(true);
+    expect(puedeMarcarFases(sesion(["analyst"]), [], true, true)).toBe(false);
+    expect(puedeMarcarFases(sesion(["analyst"]), ["revisor"], true, true)).toBe(false);
+    expect(puedeMarcarFases(sesion(["analyst"]), ["consultor_validador"], false, true)).toBe(true);
+  });
+
+  it("solo admin y Consultor (con el 16) ven todos los proyectos; el contenido sigue para miembros", () => {
+    expect(veTodosLosProyectos(sesion(["admin"]), false)).toBe(true);
+    expect(veTodosLosProyectos(sesion(["consultant"]), false)).toBe(false);
+    expect(veTodosLosProyectos(sesion(["consultant"]), true)).toBe(true);
+    expect(veTodosLosProyectos(sesion(["analyst"]), true)).toBe(false);
+    expect(puedeLeerContenido(sesion(["consultant"]), [])).toBe(false);
+    expect(puedeLeerContenido(sesion(["consultant"]), ["observador"])).toBe(true);
+    expect(puedeLeerContenido(sesion(["admin"]), [])).toBe(true);
+  });
+
+  it("detecta la columna que falta sin confundirla con la tabla", () => {
+    expect(faltaColumna({ code: "42703" })).toBe(true);
+    expect(faltaColumna({ code: "PGRST204" })).toBe(true);
+    expect(faltaColumna({ code: "42P01" })).toBe(false);
+    expect(faltaColumna(null)).toBe(false);
+    expect(faltaObjeto({ code: "42703" })).toBe(false);
+  });
+
+  it("ordena a las personas por nombre", () => {
+    expect(personasDe({ u2: "Zoe", u1: "Ana", u3: "Óscar" }).map((p) => p.id)).toEqual(["u1", "u3", "u2"]);
+  });
+
+  it("muestra la fecha de un momento con el día de Cuernavaca", () => {
+    // 2 dic 03:00 UTC = 1 dic 21:00 en Cuernavaca.
+    expect(fechaDeMomento("2026-12-02T03:00:00Z")).toMatch(/1 dic/);
+    expect(fechaDeMomento(null)).toBe("—");
+    expect(fechaDeMomento("no")).toBe("—");
+  });
+
   it("toma solo las funciones de la persona en ese proyecto", () => {
     const m = [
       { id: "a", project_id: "p1", user_id: "u1", project_function: "elaborador", assigned_at: "", reason: null },
@@ -95,5 +137,9 @@ describe("proyectos", () => {
     expect(errorProyecto({ code: "42501" }, "x")).toMatch(/permiso/);
     expect(errorProyecto({ code: "P0001", message: "La persona no tiene la facultad que requiere la función revisor." }, "x")).toMatch(/Facultades/);
     expect(errorProyecto({ code: "PGRST205" }, "x")).toMatch(/10-m-desr-modelo/);
+    expect(errorProyecto({ code: "23514", message: "El responsable de la fase debe ser una persona con rol en el panel." }, "x"))
+      .toMatch(/responsable de la fase/);
+    expect(errorProyecto({ code: "23514", message: "El responsable de la fase debe estar asignado al proyecto." }, "x"))
+      .toMatch(/asignado al proyecto/);
   });
 });
