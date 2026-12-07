@@ -14,7 +14,7 @@ import { cono, destino, distancia, lados, rumbo, ORIENTACION_CORTA, type LngLat 
 import { featuresConos } from "@/lib/plano/laminas";
 import { iconoSvg } from "@/lib/plano/iconos";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
-import { gruposColindancias, ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
+import { CARA_CORTA, carasColindancias, ESTADO_INFO, puntoInmueble, SEVERIDAD_INFO, TIPO_COLINDANCIA_ETIQUETA, type Inmueble, type VerticePredio } from "@/lib/plano/inmuebles";
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS, type DatosCamara, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { agregarSatelite, llaveEsri, mostrarSatelite } from "@/lib/plano/satelite";
 import { agregarGoogle, derechosGoogle, llaveGoogle, mostrarGoogle } from "@/lib/plano/google";
@@ -622,13 +622,12 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     // Etiqueta de cada lado del predio con su colindancia.
     if (sel && sel.perimetro.length >= 3 && herramienta !== "editar") {
       const ls = lados(sel.perimetro.map((v) => [v.lng, v.lat]));
-      // Los lados unidos muestran la orientación y el tipo de su grupo.
-      const grupoDe = new Map<number, ReturnType<typeof gruposColindancias>[number]>();
-      for (const g of gruposColindancias(ls, sel.colindancias)) for (const i of g.indices) grupoDe.set(i, g);
+      // Cada lado muestra la cara del predio a la que pertenece (N, S, O, P) y el tipo de colindancia de esa cara.
+      const caraDe = new Map<number, ReturnType<typeof carasColindancias>[number]>();
+      for (const c of carasColindancias(ls, sel.colindancias, sel.colindanciasCara)) for (const i of c.indices) caraDe.set(i, c);
       for (const l of ls) {
-        const g = grupoDe.get(l.indice);
-        const col = g?.colindancia ?? sel.colindancias[l.indice] ?? {};
-        const ori = g?.orientacion ?? col.orientacion ?? l.orientacion;
+        const g = caraDe.get(l.indice);
+        const col = g?.colindancia ?? {};
         poner(
           `lado:${l.indice}`,
           l.medio,
@@ -646,7 +645,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
             const r = (l.rumboExterior * Math.PI) / 180;
             m.setOffset([Math.sin(r) * 26, -Math.cos(r) * 26]);
             el.dataset.i = String(l.indice);
-            el.textContent = `${ORIENTACION_CORTA[ori]}${col.tipo ? ` · ${TIPO_COLINDANCIA_ETIQUETA[col.tipo]}` : ""} · ${Math.round(l.largo * 10) / 10} m`;
+            el.textContent = `${g ? CARA_CORTA[g.cara] : ORIENTACION_CORTA[l.orientacion]}${col.tipo ? ` · ${TIPO_COLINDANCIA_ETIQUETA[col.tipo]}` : ""} · ${Math.round(l.largo * 10) / 10} m`;
             el.classList.toggle("plano-lado-sel", ladoSel !== null && (g?.indices.includes(ladoSel) ?? ladoSel === l.indice));
           },
         );

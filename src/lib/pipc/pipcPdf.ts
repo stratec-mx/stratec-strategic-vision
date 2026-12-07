@@ -13,9 +13,9 @@ import {
   PRIORITY_LABEL, TERM_LABEL, RISK_LEVEL_LABEL, LEVEL_RGB, PROBABILITY_LABEL, IMPACT_LABEL, riskScore, riskLevel,
 } from "@/lib/documentTemplates";
 import type { DocumentPdfInput } from "@/lib/documentPdf";
-import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "@/lib/plano/geo";
+import { area, lados, perimetro, LEYENDA_MEDIDAS, type LngLat } from "@/lib/plano/geo";
 import { poligonoEspacio, superficie, TIPO_ESPACIO_ETIQUETA, type Nivel } from "@/lib/plano/croquis";
-import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, etiquetaLadosCorta, gruposColindancias, textoColindancia, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
+import { METODO_ETIQUETA, puntoInmueble, SEVERIDAD_INFO, CARA_ETIQUETA, carasColindancias, etiquetaLadosLista, textoColindancia, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
 import { leerFoto, type FotoRef } from "@/lib/plano/fotos";
 import { aJpeg, laminaExterior, svgADataUrl, svgCroquis, type Imagen, type LaminaExterior } from "@/lib/plano/laminas";
@@ -571,9 +571,9 @@ export async function buildPipcPdf(input: DocumentPdfInput, fileName: string): P
     if (!inm || inm.perimetro.length < 3) return false;
     const anillo: LngLat[] = inm.perimetro.map((v) => [v.lng, v.lat]);
     tablaTexto(
-      ["Lado", "Hacia", "Colinda con (lo que está enseguida)"],
-      gruposColindancias(lados(anillo), inm.colindancias).map((g) => [etiquetaLadosCorta(g.indices), ORIENTACION_ETIQUETA[g.orientacion], textoColindancia(g.colindancia)]),
-      [0.8, 1.6, 7],
+      ["Cara", "Lados", "Medida", "Colinda con (lo que está enseguida)"],
+      carasColindancias(lados(anillo), inm.colindancias, inm.colindanciasCara).map((c) => [CARA_ETIQUETA[c.cara], etiquetaLadosLista(c.indices), `aprox. ${c.largo.toLocaleString("es-MX", { maximumFractionDigits: 1 })} m`, textoColindancia(c.colindancia)]),
+      [1.3, 1.5, 1.4, 5.6],
     );
     return true;
   };

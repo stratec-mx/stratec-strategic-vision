@@ -68,7 +68,7 @@ describe("láminas del plano en el Programa Interno", () => {
   });
 
   it("resume en el editor lo que imprimirá cada apartado", () => {
-    expect(resumenVista(bodega, "colindancias")).toBe("4 lados del predio");
+    expect(resumenVista(bodega, "colindancias")).toBe("4 caras del predio");
     expect(resumenVista(bodega, "areas")).toMatch(/1 nivel con croquis · 3 espacios/);
   });
 });

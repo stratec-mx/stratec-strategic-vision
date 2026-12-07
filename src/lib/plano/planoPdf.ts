@@ -7,9 +7,9 @@ import {
   loadJsPdf, loadImageDataUrl, formatLongDate, slug, STRATEC_CONTACT, drawJustified,
   NAVY_DEEP, NAVY, GOLD, STEEL, INK, MUTED, ZEBRA, RULE, CREAM,
 } from "@/lib/quotePdf";
-import { area, lados, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, type LngLat } from "./geo";
+import { area, lados, perimetro, LEYENDA_MEDIDAS, type LngLat } from "./geo";
 import { esExterior, poligonoEspacio, superficie, superficiePorTipo, TIPO_ESPACIO_ETIQUETA, type Nivel } from "./croquis";
-import { etiquetaLadosCorta, gruposColindancias, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
+import { CARA_ETIQUETA, carasColindancias, etiquetaLadosLista, METODO_ETIQUETA, SEVERIDAD_INFO, textoColindancia, type Hallazgo, type Inmueble } from "./inmuebles";
 import { CONDICION_INFO, defSimbolo, FICHAS, SITUACION_ETIQUETA, type DatosCamara, type DatosElemento, type TipoSimbolo } from "./simbolos";
 import { leerFoto, type FotoRef } from "./fotos";
 import { bandasCamara, NIVELES_DORI, opticaCamara } from "./camaraOptica";
@@ -497,8 +497,8 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
   if (anillo.length >= 3) {
     sectionTitle("Cuadro de colindancias");
     tabla(
-      [{ t: "Lado", w: 1 }, { t: "Hacia", w: 1.8 }, { t: "Colinda con (lo que está enseguida)", w: 7.8 }],
-      gruposColindancias(lados(anillo), inm.colindancias).map((g) => [etiquetaLadosCorta(g.indices), ORIENTACION_ETIQUETA[g.orientacion], textoColindancia(g.colindancia)]),
+      [{ t: "Cara", w: 1.4 }, { t: "Lados", w: 1.6 }, { t: "Medida", w: 1.5 }, { t: "Colinda con (lo que está enseguida)", w: 6.1 }],
+      carasColindancias(lados(anillo), inm.colindancias, inm.colindanciasCara).map((c) => [CARA_ETIQUETA[c.cara], etiquetaLadosLista(c.indices), `aprox. ${c.largo.toLocaleString("es-MX", { maximumFractionDigits: 1 })} m`, textoColindancia(c.colindancia)]),
     );
   }
 

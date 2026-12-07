@@ -94,6 +94,91 @@ export const etiquetaLados = (indices: number[]) =>
 export const etiquetaLadosCorta = (indices: number[]) =>
   indices.length === 1 ? `L${indices[0] + 1}` : `L${indices[0] + 1}–L${indices[indices.length - 1] + 1}`;
 
+/**
+ * Caras del predio, como en las escrituras: cada lado va a la cara hacia la que apunta (rosa de los vientos),
+ * aunque el predio tenga cortes o quiebres. Norte 315°–45°, Oriente 45°–135°, Sur 135°–225°, Poniente 225°–315°.
+ */
+export const CARAS = ["norte", "sur", "oriente", "poniente"] as const;
+export type Cara = (typeof CARAS)[number];
+export const CARA_ETIQUETA: Record<Cara, string> = { norte: "Norte", sur: "Sur", oriente: "Oriente", poniente: "Poniente" };
+export const CARA_CORTA: Record<Cara, string> = { norte: "N", sur: "S", oriente: "O", poniente: "P" };
+
+export function caraDeRumbo(r: number): Cara {
+  const g = ((r % 360) + 360) % 360;
+  return g >= 315 || g < 45 ? "norte" : g < 135 ? "oriente" : g < 225 ? "sur" : "poniente";
+}
+const RUMBO_ORIENTACION: Record<Orientacion, number> = { norte: 0, noreste: 45, oriente: 90, sureste: 135, sur: 180, suroeste: 225, poniente: 270, noroeste: 315 };
+
+export interface CaraColindancia {
+  cara: Cara;
+  /** Lados del predio que dan a esta cara (base 0, en orden). */
+  indices: number[];
+  /** Suma de los largos de esos lados, en metros (0 si no se conocen). */
+  largo: number;
+  colindancia: { tipo?: TipoColindancia; descripcion?: string };
+}
+
+/** "L1–L3" o "L1–L2, L5" (lados de una cara, que pueden no ir seguidos). */
+export function etiquetaLadosLista(indices: number[]): string {
+  const orden = [...indices].sort((a, b) => a - b);
+  const tramos: string[] = [];
+  for (let i = 0; i < orden.length; ) {
+    let j = i;
+    while (j + 1 < orden.length && orden[j + 1] === orden[j] + 1) j++;
+    tramos.push(j === i ? `L${orden[i] + 1}` : `L${orden[i] + 1}–L${orden[j] + 1}`);
+    i = j + 1;
+  }
+  return tramos.join(", ");
+}
+
+/** "A", "A y B", "A, B y C". */
+const enumerar = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+
+/**
+ * Colindancias por cara: máximo 4 renglones (Norte, Sur, Oriente, Poniente), solo las caras que tienen lados.
+ * Cada lado va a la cara de su orientación (la corregida a mano si la tiene; si iba unido a otro lado, la del grupo).
+ * Lo capturado por cara manda; si no hay, se juntan sin repetir los colindantes que tenían sus lados.
+ */
+export function carasColindancias(
+  ls: { indice: number; rumboExterior: number; orientacion: Orientacion; largo?: number }[],
+  cols: Colindancia[],
+  porCara?: Inmueble["colindanciasCara"],
+): CaraColindancia[] {
+  const caraDe = new Map<number, Cara>();
+  const datosDe = new Map<number, Colindancia>();
+  for (const g of gruposColindancias(ls, cols)) {
+    const manual = g.colindancia.orientacion;
+    for (const i of g.indices) {
+      const l = ls.find((x) => x.indice === i)!;
+      caraDe.set(i, caraDeRumbo(manual ? RUMBO_ORIENTACION[manual] : l.rumboExterior));
+      datosDe.set(i, g.colindancia);
+    }
+  }
+  return CARAS.flatMap((cara) => {
+    const delaCara = ls.filter((l) => caraDe.get(l.indice) === cara);
+    if (!delaCara.length) return [];
+    const indices = delaCara.map((l) => l.indice);
+    const largo = delaCara.reduce((s, l) => s + (l.largo ?? 0), 0);
+    const propia = porCara?.[cara];
+    if (tieneDatos(propia)) return [{ cara, indices, largo, colindancia: { tipo: propia!.tipo, descripcion: propia!.descripcion } }];
+    // Datos de antes, por lado: se juntan sin repetir.
+    const conDatos = indices.map((i) => datosDe.get(i)).filter((c): c is Colindancia => tieneDatos(c));
+    const textos: string[] = [];
+    for (const c of conDatos) {
+      const t = textoColindancia(c).trim().replace(/\.$/, "");
+      if (!textos.some((x) => x.toLowerCase() === t.toLowerCase())) textos.push(t);
+    }
+    const tipos = [...new Set(conDatos.map((c) => c.tipo).filter(Boolean))];
+    const soloTipo = textos.length === 1 && !conDatos.some((c) => c.descripcion?.trim());
+    const colindancia: CaraColindancia["colindancia"] = !textos.length
+      ? {}
+      : soloTipo
+        ? { tipo: conDatos[0].tipo }
+        : { ...(tipos.length === 1 ? { tipo: tipos[0] } : {}), descripcion: enumerar(textos) };
+    return [{ cara, indices, largo, colindancia }];
+  });
+}
+
 const tieneDatos = (c: Colindancia | undefined) => !!(c?.tipo || c?.descripcion?.trim());
 
 /**
@@ -177,6 +262,11 @@ export interface Inmueble {
   perimetro: VerticePredio[];
   metodo: MetodoMedicion;
   colindancias: Colindancia[];
+  /**
+   * Colindancia capturada por cara del predio (norte, sur, oriente, poniente). Si una cara no tiene,
+   * se arma con lo capturado en sus lados (`colindancias`, datos de antes).
+   */
+  colindanciasCara?: Partial<Record<Cara, { tipo?: TipoColindancia; descripcion?: string }>>;
   elementos: ElementoMapa[];
   rutas: RutaMapa[];
   croquis: Croquis;

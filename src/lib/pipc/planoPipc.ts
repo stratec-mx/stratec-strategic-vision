@@ -3,7 +3,8 @@
 // sensible (D-P4 del Documento 04). Las fotos con personas o placas tampoco se incluyen.
 
 import { contenidoDocumento, resumenFicha } from "@/lib/plano/planoPdf";
-import { cargar, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
+import { lados } from "@/lib/plano/geo";
+import { carasColindancias, cargar, type ElementoMapa, type Hallazgo, type Inmueble } from "@/lib/plano/inmuebles";
 import type { Nivel } from "@/lib/plano/croquis";
 import type { FotoRef } from "@/lib/plano/fotos";
 import { avisosElemento, CONDICION_INFO, defSimbolo, SITUACION_ETIQUETA, type DatosElemento, type TipoSimbolo } from "@/lib/plano/simbolos";
@@ -107,7 +108,9 @@ export function resumenVista(inm: Inmueble, vista: VistaPlano): string {
     case "georreferencia":
       return inm.ubicacion || inm.perimetro.length ? `Coordenadas y lámina exterior · ${n(inm.perimetro.length, "vértice", "vértices")} del predio` : "El inmueble no tiene ubicación ni predio.";
     case "colindancias":
-      return inm.perimetro.length >= 3 ? n(inm.perimetro.length, "lado", "lados") + " del predio" : "Falta trazar el predio (mínimo 3 vértices).";
+      return inm.perimetro.length >= 3
+        ? n(carasColindancias(lados(inm.perimetro.map((v) => [v.lng, v.lat])), inm.colindancias, inm.colindanciasCara).length, "cara", "caras") + " del predio"
+        : "Falta trazar el predio (mínimo 3 vértices).";
     case "areas":
       return `${n(niveles, "nivel", "niveles")} con croquis · ${n(c.niveles.reduce((s, x) => s + x.espacios.length, 0), "espacio", "espacios")} · ${n(fotosDeElementos(c).length, "foto", "fotos")}`;
     case "riesgos_internos":

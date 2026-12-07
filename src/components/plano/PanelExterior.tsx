@@ -2,12 +2,12 @@
 // y elementos (F-05 a F-07).
 
 import { useState } from "react";
-import { Link2, Unlink, Ruler, Crosshair, Loader2, LocateFixed, MapPin, Pencil, Route, Search, Trash2, Footprints, ZoomIn } from "lucide-react";
+import { Ruler, Crosshair, Loader2, LocateFixed, MapPin, Pencil, Route, Search, Trash2, Footprints, ZoomIn } from "lucide-react";
 import {
-  aLocal, area, fmtM, fmtM2, lados, largoLinea, leerCoordenadas, perimetro, LEYENDA_MEDIDAS, ORIENTACION_ETIQUETA, ORIENTACIONES,
-  type LngLat, type Orientacion,
+  aLocal, area, fmtM, fmtM2, lados, largoLinea, leerCoordenadas, perimetro, LEYENDA_MEDIDAS,
+  type LngLat,
 } from "@/lib/plano/geo";
-import { etiquetaLados, gruposColindancias, unirMismaOrientacion,
+import { CARA_ETIQUETA, carasColindancias, etiquetaLadosLista, type Cara,
   ESTADO_INFO, ESTADOS, METODO_ETIQUETA, TIPO_COLINDANCIA_ETIQUETA, TIPOS_COLINDANCIA,
   type EstadoProyecto, type Inmueble, type MetodoMedicion, type TipoColindancia,
 } from "@/lib/plano/inmuebles";
@@ -121,21 +121,13 @@ export function PanelExterior(p: Props) {
     }
   };
 
-  const grupos = gruposColindancias(ls, inm.colindancias);
-  const conTodos = (cols: Inmueble["colindancias"], n: number) => {
-    const r = [...cols];
-    while (r.length < n) r.push({});
-    return r;
-  };
-  const unirIguales = () => cambiar((x) => ({ ...x, colindancias: unirMismaOrientacion(ls, conTodos(x.colindancias, ls.length)) }));
-  const separar = (indices: number[]) =>
-    cambiar((x) => ({ ...x, colindancias: conTodos(x.colindancias, ls.length).map((c, i) => (indices.includes(i) ? { ...c, unidaAnterior: undefined } : c)) }));
-  const setCol = (i: number, c: Partial<Inmueble["colindancias"][number]>) =>
+  // Colindancias por cara (norte, sur, oriente, poniente): una sola captura por cara.
+  const caras = carasColindancias(ls, inm.colindancias, inm.colindanciasCara);
+  const setCara = (cara: Cara, cambio: { tipo?: TipoColindancia; descripcion?: string }) =>
     cambiar((x) => {
-      const cols = [...x.colindancias];
-      while (cols.length < x.perimetro.length) cols.push({});
-      cols[i] = { ...cols[i], ...c };
-      return { ...x, colindancias: cols };
+      // La primera vez parte de lo que ya se veía (lo que tenían sus lados), para no perderlo.
+      const actual = carasColindancias(ls, x.colindancias, x.colindanciasCara).find((c) => c.cara === cara)?.colindancia ?? {};
+      return { ...x, colindanciasCara: { ...x.colindanciasCara, [cara]: { ...actual, ...cambio } } };
     });
 
   const setCamara = (c: Partial<DatosCamara>) =>
@@ -319,7 +311,7 @@ export function PanelExterior(p: Props) {
           {tienePredio && (
             <button
               type="button"
-              onClick={() => window.confirm("¿Borrar el perímetro del predio y sus colindancias?") && cambiar((x) => ({ ...x, perimetro: [], colindancias: [] }))}
+              onClick={() => window.confirm("¿Borrar el perímetro del predio y sus colindancias?") && cambiar((x) => ({ ...x, perimetro: [], colindancias: [], colindanciasCara: undefined }))}
               className={`${botonSec} text-pn-alerta`}
             >
               <Trash2 className="h-4 w-4" /> Borrar predio
@@ -340,49 +332,35 @@ export function PanelExterior(p: Props) {
       {p.seccion === "colindancias" && tienePredio && (
         <Apartado>
           <p className="mb-2 text-[12px] text-pn-sub">
-            Hacia dónde da cada cara (se calcula sola; puedes corregirla) y qué hay enseguida. Si varios lados seguidos dan a lo mismo (una calle con quiebres), únelos y descríbelos una vez. En los documentos sale solo eso, sin medidas.
+            Una colindancia por cara del predio, como en las escrituras: cada lado va a la cara hacia la que apunta según la rosa de los vientos, aunque el predio tenga cortes o quiebres. Escribe qué hay enseguida; si son varias cosas, ponlas juntas (ej. "Calle Morelos y predio de la familia Ruiz").
           </p>
-          {ls.some((l, k) => k > 0 && (inm.colindancias[l.indice]?.orientacion ?? l.orientacion) === (inm.colindancias[ls[k - 1].indice]?.orientacion ?? ls[k - 1].orientacion) && !inm.colindancias[l.indice]?.unidaAnterior) ? (
-            <button type="button" onClick={unirIguales} className={`${botonSec} mb-2 w-full`}>
-              <Link2 className="h-4 w-4" /> Unir lados seguidos con la misma orientación
-            </button>
-          ) : null}
           <div className="flex flex-col gap-2">
-            {grupos.map((g, k) => {
-              const c = g.colindancia;
-              const abierto = p.ladoSel !== null && g.indices.includes(p.ladoSel);
-              const ultimo = g.indices[g.indices.length - 1];
-              const siguiente = grupos[k + 1];
+            {caras.map((c) => {
+              const col = c.colindancia;
+              const abierto = p.ladoSel !== null && c.indices.includes(p.ladoSel);
               return (
-                <div key={g.cabeza} className={`rounded-md border ${abierto ? "border-[#F59E0B]" : "border-pn-borde"}`}>
+                <div key={c.cara} className={`rounded-md border ${abierto ? "border-[#F59E0B]" : "border-pn-borde"}`}>
                   <button
                     type="button"
-                    onClick={() => p.setLadoSel(abierto ? null : g.cabeza)}
+                    onClick={() => p.setLadoSel(abierto ? null : c.indices[0])}
                     className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-[13px]"
                     aria-expanded={abierto}
                   >
-                    <span className="shrink-0 font-medium text-pn-texto">
-                      {etiquetaLados(g.indices)} · {ORIENTACION_ETIQUETA[g.orientacion]}
-                      {g.indices.length > 1 && <Link2 className="ml-1 inline h-3.5 w-3.5 text-pn-sub" aria-label="unidos" />}
+                    <span className="shrink-0">
+                      <span className="font-medium text-pn-texto">{CARA_ETIQUETA[c.cara]}</span>
+                      <span className="ml-1.5 text-[11.5px] text-pn-sub">
+                        {etiquetaLadosLista(c.indices)} · {fmtM(c.largo)}
+                      </span>
                     </span>
                     <span className="text-pn-sub">
-                      <span className="line-clamp-1 max-w-[10rem] text-right">{c.descripcion?.trim() || (c.tipo ? TIPO_COLINDANCIA_ETIQUETA[c.tipo] : "por precisar")}</span>
+                      <span className="line-clamp-1 max-w-[10rem] text-right">{col.descripcion?.trim() || (col.tipo ? TIPO_COLINDANCIA_ETIQUETA[col.tipo] : "por precisar")}</span>
                     </span>
                   </button>
                   {abierto && (
                     <div className="grid grid-cols-2 gap-2 border-t border-pn-borde p-2.5">
-                      <label>
-                        <span className={etiqueta}>Orientación</span>
-                        <select value={c.orientacion ?? ""} onChange={(e) => setCol(g.cabeza, { orientacion: (e.target.value || undefined) as Orientacion | undefined })} className={campo}>
-                          <option value="">{ORIENTACION_ETIQUETA[ls[g.cabeza].orientacion]} (calculada)</option>
-                          {ORIENTACIONES.map((o) => (
-                            <option key={o} value={o}>{ORIENTACION_ETIQUETA[o]}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
+                      <label className="col-span-2">
                         <span className={etiqueta}>Tipo</span>
-                        <select value={c.tipo ?? ""} onChange={(e) => setCol(g.cabeza, { tipo: (e.target.value || undefined) as TipoColindancia | undefined })} className={campo}>
+                        <select value={col.tipo ?? ""} onChange={(e) => setCara(c.cara, { tipo: (e.target.value || undefined) as TipoColindancia | undefined })} className={campo}>
                           <option value="">Elegir…</option>
                           {TIPOS_COLINDANCIA.map((t) => (
                             <option key={t} value={t}>{TIPO_COLINDANCIA_ETIQUETA[t]}</option>
@@ -391,21 +369,11 @@ export function PanelExterior(p: Props) {
                       </label>
                       <label className="col-span-2">
                         <span className={etiqueta}>Colinda con (lo que está enseguida)</span>
-                        <textarea rows={2} value={c.descripcion ?? ""} onChange={(e) => setCol(g.cabeza, { descripcion: e.target.value })} placeholder="Ej. Calle Morelos; enseguida, tienda de abarrotes y parada de transporte público" className={campo} />
+                        <textarea rows={2} value={col.descripcion ?? ""} onChange={(e) => setCara(c.cara, { descripcion: e.target.value })} placeholder="Ej. Calle Morelos y predio de la familia Ruiz" className={campo} />
                       </label>
-                      <div className="col-span-2 flex flex-wrap gap-2">
-                        {siguiente && (
-                          <button type="button" onClick={() => setCol(siguiente.cabeza, { unidaAnterior: true })} className={`${botonSec} flex-1`}>
-                            <Link2 className="h-4 w-4" /> Unir con el lado {siguiente.cabeza + 1}
-                          </button>
-                        )}
-                        {g.indices.length > 1 && (
-                          <button type="button" onClick={() => separar(g.indices)} className={`${botonSec} flex-1`}>
-                            <Unlink className="h-4 w-4" /> Separar los lados
-                          </button>
-                        )}
-                      </div>
-                      {g.indices.length > 1 && <p className="col-span-2 text-[11.5px] text-pn-sub">Lo que captures aquí vale para los lados {g.indices[0] + 1} a {ultimo + 1}.</p>}
+                      <p className="col-span-2 text-[11.5px] text-pn-sub">
+                        Vale para {c.indices.length === 1 ? "el lado" : "los lados"} {etiquetaLadosLista(c.indices)} del mapa.
+                      </p>
                     </div>
                   )}
                 </div>
