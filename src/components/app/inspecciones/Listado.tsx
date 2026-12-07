@@ -62,7 +62,7 @@ export function Listado({ ctx, onElegir }: { ctx: ContextoMdesr; onElegir: (id: 
     <div>
       <PageHeader
         title="Inspecciones y diagnósticos"
-        description="Diagnóstico Integral de Seguridad: ficha técnica, cuestionario del tronco común y de los módulos, contexto PESTEL, amenazas, hallazgos, percepción, evidencias y flujo de revisión. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos)."
+        description="Diagnóstico Integral de Seguridad: ficha técnica, cuestionario del tronco común y de los módulos, contexto PESTEL, amenazas, hallazgos, percepción, evidencias y flujo de revisión. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos; con la revisión por cliente activada, el Consultor también ve los de los clientes que el Administrador le asigna)."
         actions={
           <>
             <BotonSecundario onClick={() => void recargar()} disabled={cargando}>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   FILTROS_INICIALES, aFila, avance, entregaVencida, errorProyecto, faltaColumna, faltaObjeto, fechaCorta, fechaDeMomento,
-  filtrar, folioSugerido, funcionesDe, nombreFase, personasDe, puedeAsignar, puedeCrear, puedeEditar, puedeLeerContenido,
-  puedeMarcarFases, validar, veTodosLosProyectos,
+  alcanceProyectos, eligeCualquierResponsable, filtrar, folioSugerido, funcionesDe, nombreFase, personasDe, puedeAsignar,
+  puedeCrear, puedeEditar, puedeLeerContenido, puedeMarcarFases, validar, veTodosLosProyectos,
   type Formulario, type Proyecto,
 } from "./proyectos";
 
@@ -81,14 +81,30 @@ describe("proyectos", () => {
     expect(puedeMarcarFases(sesion(["analyst"]), ["consultor_validador"], false, true)).toBe(true);
   });
 
-  it("solo admin y Consultor (con el 16) ven todos los proyectos; el contenido sigue para miembros", () => {
-    expect(veTodosLosProyectos(sesion(["admin"]), false)).toBe(true);
-    expect(veTodosLosProyectos(sesion(["consultant"]), false)).toBe(false);
-    expect(veTodosLosProyectos(sesion(["consultant"]), true)).toBe(true);
-    expect(veTodosLosProyectos(sesion(["analyst"]), true)).toBe(false);
+  it("solo el admin ve todos los proyectos; el Consultor, los de sus clientes asignados (16)", () => {
+    expect(veTodosLosProyectos(sesion(["admin"]))).toBe(true);
+    expect(veTodosLosProyectos(sesion(["consultant"]))).toBe(false);
+    expect(veTodosLosProyectos(sesion(["analyst"]))).toBe(false);
+    expect(alcanceProyectos(sesion(["admin"]), false)).toBe("Ves todos los proyectos.");
+    expect(alcanceProyectos(sesion(["consultant"]), true)).toMatch(/clientes que te asignó el Administrador/);
+    expect(alcanceProyectos(sesion(["consultant"]), true)).toMatch(/único Consultor, todos/);
+    expect(alcanceProyectos(sesion(["consultant"]), false)).toMatch(/^Solo ves los proyectos a los que estás asignado/);
+    expect(alcanceProyectos(sesion(["analyst"]), true)).toMatch(/^Solo ves los proyectos a los que estás asignado/);
+    // Responsable de fase: el Consultor elige a cualquiera con el 16.
+    expect(eligeCualquierResponsable(sesion(["admin"]), false)).toBe(true);
+    expect(eligeCualquierResponsable(sesion(["consultant"]), false)).toBe(false);
+    expect(eligeCualquierResponsable(sesion(["consultant"]), true)).toBe(true);
+    expect(eligeCualquierResponsable(sesion(["analyst"]), true)).toBe(false);
+  });
+
+  it("contenido del proyecto: miembros, admin y, con el 16, el Consultor del proyecto visible", () => {
     expect(puedeLeerContenido(sesion(["consultant"]), [])).toBe(false);
     expect(puedeLeerContenido(sesion(["consultant"]), ["observador"])).toBe(true);
     expect(puedeLeerContenido(sesion(["admin"]), [])).toBe(true);
+    // Con el 16 la RLS solo le muestra proyectos de sus clientes (C-1): si lo ve, lo lee.
+    expect(puedeLeerContenido(sesion(["consultant"]), [], true)).toBe(true);
+    expect(puedeLeerContenido(sesion(["analyst"]), [], true)).toBe(false);
+    expect(puedeLeerContenido(sesion(["admin"]), [], true)).toBe(true);
   });
 
   it("detecta la columna que falta sin confundirla con la tabla", () => {

@@ -86,7 +86,7 @@ export default function Tratamiento() {
     <div>
       <PageHeader
         title="Planes de tratamiento"
-        description="Cómo se tratará cada riesgo del diagnóstico: recomendaciones, plan de mejora con responsables y fechas, indicadores y revisiones de seguimiento. Solo ves los proyectos a los que estás asignado (el Administrador ve todos)."
+        description="Cómo se tratará cada riesgo del diagnóstico: recomendaciones, plan de mejora con responsables y fechas, indicadores y revisiones de seguimiento. Solo ves los proyectos a los que estás asignado (el Administrador ve todos; con la revisión por cliente activada, el Consultor también ve los de los clientes que el Administrador le asigna)."
         actions={
           <BotonSecundario onClick={() => void recargarTodo()} disabled={ctx.cargando || cargandoExp}>
             <RefreshCw className={`h-3.5 w-3.5 ${ctx.cargando || cargandoExp ? "animate-spin" : ""}`} /> Actualizar

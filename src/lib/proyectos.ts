@@ -87,7 +87,7 @@ export const COLUMNAS_FASE = "project_id, phase, status, started_at, completed_a
 /** Con el script 16 se lee también el responsable de cada fase. */
 export const COLUMNAS_FASE_16 = `${COLUMNAS_FASE}, assigned_to`;
 
-/** El Consultor ve proyectos de otros sin ver al cliente (D-16). */
+/** Proyecto cuyo cliente no llega en la vista mdesr_project_overview (no debería pasar). */
 export const CLIENTE_NO_VISIBLE = "Cliente no visible";
 export type Miembro = {
   id: string; project_id: string; user_id: string; project_function: string;
@@ -163,21 +163,43 @@ export const puedeEditar = (s: Sesion, funciones: readonly string[]) =>
 
 /**
  * Marcar fases (y, con el 16, elegir su responsable): elaborador o consultor
- * validador del proyecto; el admin con el script 13 (o el 16); el Consultor,
- * aunque no esté asignado, con el 16 (mdesr_can_manage_phases).
+ * validador del proyecto; el admin con el script 13 (o el 16); el Consultor
+ * con el 16 en los proyectos que la RLS le deja ver (mdesr_can_manage_phases:
+ * los de sus clientes asignados, o todos mientras sea el único Consultor).
+ * Solo se evalúa para proyectos ya visibles, así que no hace falta repetir
+ * aquí la regla de asignación.
  */
 export const puedeMarcarFases = (s: Sesion, funciones: readonly string[], hay13: boolean, hay16 = false) =>
   funciones.includes("elaborador") || funciones.includes("consultor_validador")
   || ((hay13 || hay16) && s.roles.includes("admin"))
   || (hay16 && s.roles.includes("consultant"));
 
-/** Ve todos los proyectos, sus fases y su equipo: admin siempre; el Consultor con el 16. */
-export const veTodosLosProyectos = (s: Sesion, hay16: boolean) =>
+/** Ve todos los proyectos sin excepción: solo el Administrador. */
+export const veTodosLosProyectos = (s: Sesion) => s.roles.includes("admin");
+
+/**
+ * Elige como responsable de fase a cualquier persona con rol: admin siempre;
+ * el Consultor con el 16 (mdesr_project_people le da a todos).
+ */
+export const eligeCualquierResponsable = (s: Sesion, hay16: boolean) =>
   s.roles.includes("admin") || (hay16 && s.roles.includes("consultant"));
 
-/** Leer y escribir el contenido del proyecto (bitácora, etc.): miembros y admin (mdesr_can_read). */
-export const puedeLeerContenido = (s: Sesion, funciones: readonly string[]) =>
-  s.roles.includes("admin") || funciones.length > 0;
+/** Qué proyectos ve cada quien, para el encabezado de Proyectos (espejo de la RLS). */
+export const alcanceProyectos = (s: Sesion, hay16: boolean) =>
+  veTodosLosProyectos(s)
+    ? "Ves todos los proyectos."
+    : hay16 && s.roles.includes("consultant")
+      ? "Ves los proyectos de los clientes que te asignó el Administrador y aquellos en los que participas (mientras seas el único Consultor, todos)."
+      : "Solo ves los proyectos a los que estás asignado (el Administrador ve todos).";
+
+/**
+ * Leer el contenido del proyecto y escribir en su bitácora (mdesr_can_read):
+ * miembros y admin; con el 16 también el Consultor en los proyectos de sus
+ * clientes asignados (o todos, mientras sea el único). Como solo se evalúa
+ * con proyectos que la RLS ya dejó ver, basta con el rol.
+ */
+export const puedeLeerContenido = (s: Sesion, funciones: readonly string[], hay16 = false) =>
+  s.roles.includes("admin") || funciones.length > 0 || (hay16 && s.roles.includes("consultant"));
 
 /** Asignar y dar de baja personas, y cambiar el responsable: facultad admin.reassign_clients_projects. */
 export const puedeAsignar = (s: Sesion) => s.hasCapability("admin.reassign_clients_projects");

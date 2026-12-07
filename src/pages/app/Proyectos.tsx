@@ -2,9 +2,11 @@
 // y fecha de entrega. Tablas del script 10 (projects, project_phases,
 // project_members, project_log_entries, vista mdesr_project_overview); ayudas
 // del 13 (nombres del equipo, folio y fases para el admin) y del 16 (el
-// Consultor ve todos los proyectos y gestiona fases; responsable por fase).
-// La RLS decide qué proyectos ve cada quien: admin y Consultor (con el 16)
-// todos; los demás, los asignados.
+// Consultor ve los proyectos, su contenido y el cliente de los clientes que
+// el Administrador le asigna —todos, mientras sea el único Consultor— y
+// gestiona sus fases; responsable por fase). La RLS decide qué proyectos ve
+// cada quien: el admin todos; el Consultor, según el 16; los demás, los
+// asignados. El panel no repite la regla: muestra lo que la base devuelve.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/app/PageHeader";
+import { StatusBadge } from "@/components/app/StatusBadge";
 import { useUsuariosConRol } from "@/components/app/Responsable";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,7 +33,7 @@ import {
   CLIENTE_NO_VISIBLE, COLUMNAS_FASE, COLUMNAS_FASE_16, COLUMNAS_PROYECTO, ESTADOS, ESTADOS_FASE, FASES, FILTROS_INICIALES, FUNCIONES, MENSAJE_FALTA_10, MODULOS_SECTOR,
   aFila, avance, entregaVencida, errorProyecto, etiquetaEstado, etiquetaEstadoFase, etiquetaFuncion, etiquetaSector,
   faltaColumna, faltaObjeto, fechaCorta, fechaDeMomento, filtrar, folioSugerido, funcionesDe, nombreFase, personasDe,
-  puedeAsignar, puedeCrear, puedeEditar, puedeLeerContenido, puedeMarcarFases, validar, veTodosLosProyectos,
+  alcanceProyectos, eligeCualquierResponsable, puedeAsignar, puedeCrear, puedeEditar, puedeLeerContenido, puedeMarcarFases, validar,
   type Fase, type Filtros, type Formulario, type Miembro, type Proyecto, type Sesion,
 } from "@/lib/proyectos";
 
@@ -108,7 +111,7 @@ function useProyectos() {
     }
     setFalta10(false);
     const clientes = new Map(((o.data ?? []) as { id: string; client_name: string }[]).map((x) => [x.id, x.client_name]));
-    // El Consultor ve proyectos de otros, pero no a sus clientes (D-16).
+    // Si la vista no trae el cliente de un proyecto (no debería pasar), se dice.
     setProyectos(((p.data ?? []) as Proyecto[]).map((x) => ({ ...x, cliente: clientes.get(x.id) ?? CLIENTE_NO_VISIBLE })));
     // Sin el script 16 no existe assigned_to: se leen las fases sin él.
     let filasFase = f.data as Fase[] | null;
@@ -154,15 +157,15 @@ export default function Proyectos() {
   const validadorDe = (id: string) => miembros.find((m) => m.project_id === id && m.project_function === "consultor_validador")?.user_id;
   const abiertos = proyectos.filter((p) => ["propuesta", "activo", "suspendido"].includes(p.status) && !p.is_demo);
   const vencidos = abiertos.filter((p) => entregaVencida(p)).length;
+  // Con el 16, el Consultor lee los clientes que revisa (C-1) aunque no tenga
+  // el módulo Clientes: aquí los ve, solo de lectura.
+  const verClientes = hay16 && !falta10 && roles.includes("consultant") && !roles.includes("admin");
 
   return (
     <div>
       <PageHeader
         title="Proyectos"
-        description={`Cada servicio contratado con su etapa en la metodología M-DESR, el responsable, el avance de las 8 fases y la fecha de entrega. ${
-          veTodosLosProyectos(sesion, hay16)
-            ? "Ves todos los proyectos."
-            : `Solo ves los proyectos a los que estás asignado (${hay16 ? "el Administrador y el Consultor ven todos" : "el Administrador ve todos"}).`}`}
+        description={`Cada servicio contratado con su etapa en la metodología M-DESR, el responsable, el avance de las 8 fases y la fecha de entrega. ${alcanceProyectos(sesion, hay16)}`}
         actions={
           <>
             <BotonSecundario onClick={() => void cargar()} disabled={cargando}>
@@ -262,9 +265,14 @@ export default function Proyectos() {
         </table>
       </div>
 
+      {verClientes && (
+        <ClientesDelConsultor proyectos={proyectos}
+          onVerProyectos={(nombre) => setFiltros({ ...filtros, estado: "todos", texto: nombre })} />
+      )}
+
       {alta && (
         <FormularioProyecto
-          abierto={alta} onCerrar={() => setAlta(false)} sesion={sesion} usuarioId={user?.id}
+          abierto={alta} onCerrar={() => setAlta(false)} sesion={sesion} usuarioId={user?.id} hay16={hay16}
           codigos={proyectos.map((p) => p.code)} nombres={nombres}
           onGuardado={(id) => { setAlta(false); navigate(`/app/proyectos/${id}`); }}
         />
@@ -273,9 +281,70 @@ export default function Proyectos() {
   );
 }
 
+// ═══ Clientes que revisa el Consultor (solo lectura, con el 16) ═════════════
+type ClienteLectura = { id: string; name: string; industry: string | null; status: string };
+
+function ClientesDelConsultor({ proyectos, onVerProyectos }: { proyectos: Fila[]; onVerProyectos: (nombre: string) => void }) {
+  const [clientes, setClientes] = useState<ClienteLectura[] | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      const { data } = await sb.from("clients").select("id, name, industry, status").order("name");
+      if (vigente) setClientes((data ?? []) as ClienteLectura[]);
+    })();
+    return () => { vigente = false; };
+  }, []);
+  const cuantos = (id: string) => proyectos.filter((p) => p.client_id === id).length;
+
+  return (
+    <section aria-labelledby="clientes-consultor" className="mt-6">
+      <h2 id="clientes-consultor" className="text-[15px] font-semibold text-pn-texto">Clientes que revisas</h2>
+      <p className="mb-3 mt-0.5 text-[12px] text-pn-sub">
+        Solo de lectura. Son los clientes que el Administrador te asignó (Clientes → Personas asignadas, papel Consultor); mientras seas el único Consultor registrado, aparecen todos.
+      </p>
+      <div className="overflow-x-auto rounded-lg border border-pn-borde bg-white">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="text-left text-[12px] text-pn-sub">
+              {["Cliente", "Sector", "Estado", "Proyectos"].map((t) => (
+                <th key={t} className="border-b border-pn-borde bg-pn-calido px-3 py-2.5">{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {clientes === null && (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-pn-sub"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Cargando clientes" /></td></tr>
+            )}
+            {clientes?.length === 0 && (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-pn-sub">Todavía no tienes clientes asignados.</td></tr>
+            )}
+            {clientes?.map((c) => {
+              const n = cuantos(c.id);
+              return (
+                <tr key={c.id} className="border-b border-pn-borde last:border-0">
+                  <td className="px-3 py-2.5 font-medium text-pn-texto">{c.name}</td>
+                  <td className="px-3 py-2.5 text-pn-texto">{c.industry || "—"}</td>
+                  <td className="px-3 py-2.5"><StatusBadge status={c.status} /></td>
+                  <td className="px-3 py-2.5">
+                    {n === 0 ? <span className="text-pn-sub">Sin proyectos</span> : (
+                      <button type="button" className="text-pn-texto underline-offset-2 hover:underline" onClick={() => onVerProyectos(c.name)}>
+                        {n === 1 ? "1 proyecto" : `${n} proyectos`}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 // ═══ Formulario de alta y edición ═══════════════════════════════════════════
 function FormularioProyecto({
-  abierto, onCerrar, onGuardado, sesion, usuarioId, codigos, nombres, proyecto,
+  abierto, onCerrar, onGuardado, sesion, usuarioId, codigos, nombres, proyecto, hay16 = false,
 }: {
   abierto: boolean;
   onCerrar: () => void;
@@ -285,6 +354,7 @@ function FormularioProyecto({
   codigos: string[];
   nombres: Record<string, string>;
   proyecto?: Proyecto;
+  hay16?: boolean;
 }) {
   const { toast } = useToast();
   const esAdmin = sesion.roles.includes("admin");
@@ -384,8 +454,14 @@ function FormularioProyecto({
                 {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
-            {!proyecto && clientes.length === 0 && (
+            {!proyecto && hay16 && sesion.roles.includes("consultant") && !esAdmin && (
+              <p className="text-[12px] text-pn-sub">{clientes.length === 0 ? "No ves ningún cliente. " : ""}Como Consultor ves los clientes que el Administrador te asigna (mientras seas el único Consultor, todos). Si falta uno, pide al Administrador que te lo asigne (Clientes → Personas asignadas, papel Consultor).</p>
+            )}
+            {!proyecto && !hay16 && clientes.length === 0 && sesion.roles.includes("consultant") && !esAdmin && (
               <p className="text-[12px] text-pn-sub">No ves ningún cliente. El Consultor solo ve los clientes de sus proyectos: pide al Administrador que dé de alta el proyecto o te asigne uno.</p>
+            )}
+            {!proyecto && clientes.length === 0 && (!sesion.roles.includes("consultant") || esAdmin) && (
+              <p className="text-[12px] text-pn-sub">No ves ningún cliente. Da de alta el cliente en Clientes antes de crear su proyecto.</p>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -481,7 +557,7 @@ export function ProyectoDetalle() {
   const equipo = miembros.filter((m) => m.project_id === id);
   const misFunciones = funcionesDe(miembros, id, user?.id);
   const marcaFases = puedeMarcarFases(sesion, misFunciones, hay13, hay16);
-  const veContenido = puedeLeerContenido(sesion, misFunciones);
+  const veContenido = puedeLeerContenido(sesion, misFunciones, hay16);
 
   const cargarBitacora = useCallback(async () => {
     const { data } = await sb.from("project_log_entries").select("id, entry_type, occurred_at, summary, author_id")
@@ -573,7 +649,7 @@ export function ProyectoDetalle() {
   // Admin y Consultor eligen a cualquiera; los demás, solo al equipo del
   // proyecto (la base lo exige con el 16).
   const delProyecto = new Set([...equipo.map((m) => m.user_id), proyecto.owner_id].filter(Boolean));
-  const personasFase = veTodosLosProyectos(sesion, hay16)
+  const personasFase = eligeCualquierResponsable(sesion, hay16)
     ? personasDe(nombres)
     : personasDe(nombres).filter((u) => delProyecto.has(u.id));
   const vencida = entregaVencida(proyecto);
@@ -622,7 +698,7 @@ export function ProyectoDetalle() {
               {esAdmin && !hay13
                 ? "Para marcar fases sin estar asignado falta ejecutar supabase/setup/propuestas/13-proyectos-panel.sql."
                 : hay16
-                  ? "Marcan las fases el Administrador, el Consultor y el elaborador o consultor validador del proyecto."
+                  ? "Marcan las fases el Administrador, el Consultor del cliente y el elaborador o consultor validador del proyecto."
                   : "Marcan las fases el elaborador y el consultor validador del proyecto."}
             </p>
           )}
@@ -730,7 +806,7 @@ export function ProyectoDetalle() {
             <ul className="max-h-80 divide-y divide-pn-borde overflow-y-auto">
               {bitacora.length === 0 && (
                 <li className="px-4 py-3 text-[13px] text-pn-sub">
-                  {veContenido ? "Sin registros." : "La bitácora solo la ven las personas asignadas al proyecto."}
+                  {veContenido ? "Sin registros." : (hay16 ? "La bitácora solo la ven el Administrador, el Consultor del cliente y las personas asignadas al proyecto." : "La bitácora solo la ven las personas asignadas al proyecto.")}
                 </li>
               )}
               {bitacora.map((b) => (

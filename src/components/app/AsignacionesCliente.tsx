@@ -108,6 +108,8 @@ export const AsignacionesCliente = ({
           <SheetDescription>
             {cliente?.name}. Responsable: {nombreResponsable(cliente?.owner_id, usuarios)}. Las personas con perfil limitado
             (Asesor, Operaciones, Ejecutivo, Solo lectura) solo ven los clientes donde son responsables o están asignadas aquí.
+            Con la revisión por cliente activada, el Consultor revisa los clientes asignados aquí (papel Consultor) con sus proyectos, hallazgos y evidencias; mientras
+            sea el único Consultor registrado, revisa todos sin asignarlos.
           </SheetDescription>
         </SheetHeader>
 

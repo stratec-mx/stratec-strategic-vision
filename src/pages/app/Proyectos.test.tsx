@@ -143,6 +143,49 @@ describe("Proyectos", () => {
     pintar();
     await screen.findByText("Diagnóstico planta Jiutepec");
     expect(screen.queryByRole("button", { name: /Nuevo proyecto/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Solo ves los proyectos a los que estás asignado/)).toBeInTheDocument();
+  });
+
+  it("con el 16, al Consultor se le explica que ve los proyectos de sus clientes asignados", async () => {
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.getByText(/clientes que te asignó el Administrador/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ves todos los proyectos/)).not.toBeInTheDocument();
+  });
+
+  it("con el 16, el Consultor ve sus clientes (solo lectura) con cuántos proyectos tiene cada uno", async () => {
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    const tabla = (await screen.findByRole("heading", { name: "Clientes que revisas" })).closest("section")!;
+    const fila = (await within(tabla).findByText("Familia Pérez")).closest("tr")!;
+    fireEvent.click(within(fila).getByRole("button", { name: "1 proyecto" }));
+    // Lleva al proyecto del cliente aunque esté cerrado.
+    expect(await screen.findByText("Residencia Lomas")).toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar")).toHaveValue("Familia Pérez");
+  });
+
+  it("sin el 16 el Consultor no tiene la lista de clientes y el alta no promete la regla nueva", async () => {
+    falta16 = true;
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.queryByRole("heading", { name: "Clientes que revisas" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Nuevo proyecto/ }));
+    await screen.findByLabelText("Folio");
+    expect(screen.queryByText(/Como Consultor ves los clientes que el Administrador te asigna/)).not.toBeInTheDocument();
+  });
+
+  it("el Administrador no ve la lista de clientes del Consultor", async () => {
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.queryByRole("heading", { name: "Clientes que revisas" })).not.toBeInTheDocument();
   });
 
   it("da de alta con el folio de la base y sin .select()", async () => {
@@ -258,7 +301,7 @@ describe("Proyectos", () => {
     }));
   });
 
-  it("con el 16, el Consultor sin asignar ve el estado y el responsable de las fases", async () => {
+  it("con el 16, el Consultor que no es del equipo (cliente asignado) ve el estado y el responsable de las fases", async () => {
     auth.roles = ["consultant"];
     auth.caps = ["mdesr.validate"];
     auth.user = { id: "u-otro" };
@@ -268,11 +311,22 @@ describe("Proyectos", () => {
     expect(screen.getByLabelText("Responsable de la fase 3")).toHaveTextContent("Consultora Dos");
     expect(screen.getByLabelText("Responsable de la fase 4")).toHaveTextContent("Sin asignar");
     expect(screen.getByText(/Completada el 5 nov 2026 por Consultora Dos/)).toBeInTheDocument();
-    // No es del equipo: no escribe en la bitácora.
+    // Regla C-1 del 16: si la RLS le muestra el proyecto (cliente asignado o
+    // único Consultor), lee y escribe la bitácora aunque no sea del equipo.
+    expect(screen.getByLabelText("Nota para la bitácora")).toBeInTheDocument();
+  });
+
+  it("sin el 16, el Consultor que no es del equipo no ve la bitácora", async () => {
+    falta16 = true;
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
     expect(screen.queryByLabelText("Nota para la bitácora")).not.toBeInTheDocument();
   });
 
-  it("con el 16, el Consultor sin asignar cambia el responsable de una fase", async () => {
+  it("con el 16, el Consultor que no es del equipo (cliente asignado) cambia el responsable de una fase", async () => {
     const proto = Element.prototype as unknown as Record<string, unknown>;
     proto.hasPointerCapture = () => false;
     proto.releasePointerCapture = () => {};
