@@ -230,6 +230,13 @@ export async function laminaExterior(inm: Inmueble, elementos: ElementoMapa[], c
   }
 }
 
+interface Caja {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Croquis de un nivel como SVG (texto). `incluirSensibles` = false quita cámaras, accesos, etc. */
@@ -240,25 +247,38 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
   const obstaculos = obstaculosNivel(n);
   const todos: P[] = [...n.vertices, ...simbolos, ...n.escaleras, ...n.rutas.flatMap((r) => r.puntos)];
   if (!todos.length) todos.push({ x: 0, y: 0 }, { x: 10, y: 10 });
-  const m = 2;
+  const m = 1;
   const x0 = Math.min(...todos.map((p) => p.x)) - m;
   const y0 = Math.min(...todos.map((p) => p.y)) - m;
   const w = Math.max(...todos.map((p) => p.x)) - x0 + m;
   const h = Math.max(...todos.map((p) => p.y)) - y0 + m;
-  const k = 1600 / Math.max(w, h);
+  // 2400 px por el lado largo: en media carta da unos 330 puntos por pulgada, para que la letra chica se lea.
+  const LADO = 2400;
+  const u = LADO / 1600;
+  const k = LADO / Math.max(w, h);
   const ancho = Math.round(w * k);
   const alto = Math.round(h * k);
   const X = (x: number) => ((x - x0) * k).toFixed(1);
   const Y = (y: number) => ((y - y0) * k).toFixed(1);
-  // Tamaños pensados para verse en media hoja carta (la imagen mide 1600 px de lado).
-  const fs = 30;
+  // Letra: entre unos 5.5 y 9 puntos en la hoja. Cada rótulo se ajusta a su espacio; si no cabe, va su número (E1, E2…).
+  const FS_MIN = 26;
+  const FS_MAX = 42;
+  // Ancho aproximado en Arial: las mayúsculas ocupan más que las minúsculas.
+  const anchoTexto = (t: string, f: number) => [...t].reduce((s, ch) => s + (ch === " " ? 0.3 : ch >= "A" && ch <= "Z" ? 0.7 : 0.56), 0) * f;
+  /** Rótulos ya puestos (cajas en px), para que ninguno tape a otro. */
+  const ocupado: Caja[] = [];
+  const choca = (c: Caja) => ocupado.some((o) => c.x0 < o.x1 && c.x1 > o.x0 && c.y0 < o.y1 && c.y1 > o.y0);
+  const rotulos: string[] = [];
+  const texto = (x: number, y: number, t: string, f: number, color: string, negrita: boolean) =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="Arial" font-size="${f.toFixed(1)}"${negrita ? ' font-weight="bold"' : ""} fill="${color}" text-anchor="middle" stroke="#FFFFFF" stroke-width="${(f * 0.22).toFixed(1)}" stroke-opacity="0.85" paint-order="stroke">${esc(t)}</text>`;
   const vs = new Map(n.vertices.map((v) => [v.id, v]));
   const fr = (1.2 * k).toFixed(1);
   const partes: string[] = [
     `<defs><pattern id="franjas-vehiculares" width="${fr}" height="${fr}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${(0.35 * k).toFixed(1)}" height="${fr}" fill="#FFFFFF" fill-opacity="0.55"/></pattern></defs>`,
     `<rect width="${ancho}" height="${alto}" fill="#FFFFFF"/>`,
   ];
-  for (const e of n.espacios) {
+  const candidatos: { num: number; nombre: string; area: number; c: P; pts: P[] }[] = [];
+  for (const [iEsp, e] of n.espacios.entries()) {
     const pts = poligonoEspacio(n, e);
     if (pts.length < 3) continue;
     const c = puntoInterior(pts);
@@ -266,8 +286,42 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
     const borde = e.tipo === "punto_reunion" ? ` stroke="${COLOR_PUNTO_REUNION}" stroke-width="6"` : "";
     partes.push(`<polygon points="${puntos}" fill="${RELLENO_ESPACIO[e.tipo] ?? RELLENO_ESPACIO.otro}"${borde}/>`);
     if (CON_FRANJAS.has(e.tipo)) partes.push(`<polygon points="${puntos}" fill="url(#franjas-vehiculares)"/>`);
-    partes.push(`<text x="${X(c.x)}" y="${Y(c.y)}" font-family="Arial" font-size="${fs}" font-weight="bold" fill="#172333" text-anchor="middle">${esc(e.nombre)}</text>`);
-    partes.push(`<text x="${X(c.x)}" y="${(Number(Y(c.y)) + fs * 1.2).toFixed(1)}" font-family="Arial" font-size="${fs * 0.85}" fill="#5E646E" text-anchor="middle">≈ ${superficie(pts).toFixed(1)} m²</text>`);
+    candidatos.push({ num: iEsp + 1, nombre: e.nombre, area: superficie(pts), c, pts });
+  }
+  // Rótulos de los espacios: primero los grandes. Nombre y superficie si caben; si no, solo el nombre; si no, el número.
+  candidatos.sort((a, b) => b.area - a.area);
+  for (const e of candidatos) {
+    const xs = e.pts.map((p) => (p.x - x0) * k);
+    const ys = e.pts.map((p) => (p.y - y0) * k);
+    const libreW = (Math.max(...xs) - Math.min(...xs)) * 0.88;
+    const libreH = (Math.max(...ys) - Math.min(...ys)) * 0.88;
+    const cx = (e.c.x - x0) * k;
+    const cy = (e.c.y - y0) * k;
+    const sup = `≈ ${e.area.toFixed(1)} m²`;
+    const f = Math.min(FS_MAX, libreW / anchoTexto(e.nombre, 1), libreW / anchoTexto(sup, 0.8));
+    const caja = (wpx: number, hpx: number): Caja => ({ x0: cx - wpx / 2, x1: cx + wpx / 2, y0: cy - hpx / 2, y1: cy + hpx / 2 });
+    const opciones: (() => { caja: Caja; svg: string } | null)[] = [
+      () => (f >= FS_MIN && f * 2.3 <= libreH ? { caja: caja(Math.max(anchoTexto(e.nombre, f), anchoTexto(sup, f * 0.8)), f * 2.2), svg: texto(cx, cy - f * 0.15, e.nombre, f, "#172333", true) + texto(cx, cy + f * 0.95, sup, f * 0.8, "#5E646E", false) } : null),
+      () => {
+        const g = Math.min(FS_MAX, libreW / anchoTexto(e.nombre, 1));
+        return g >= FS_MIN && g * 1.15 <= libreH ? { caja: caja(anchoTexto(e.nombre, g), g * 1.15), svg: texto(cx, cy + g * 0.35, e.nombre, g, "#172333", true) } : null;
+      },
+    ];
+    let puesto = false;
+    for (const op of opciones) {
+      const r = op();
+      if (r && !choca(r.caja)) {
+        ocupado.push(r.caja);
+        rotulos.push(r.svg);
+        puesto = true;
+        break;
+      }
+    }
+    if (!puesto) {
+      const t = `E${e.num}`;
+      ocupado.push(caja(anchoTexto(t, FS_MIN), FS_MIN * 1.1));
+      rotulos.push(texto(cx, cy + FS_MIN * 0.35, t, FS_MIN, "#172333", true));
+    }
   }
   // Conos de las cámaras (solo si la versión del documento incluye lo sensible): bandas DORI de día.
   // Van debajo de muros y símbolos; lo que sale del cuadro se recorta solo.
@@ -302,8 +356,18 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
         : `<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="#172333" stroke-width="${Math.max(3, mu.grosor * k)}" stroke-linecap="square"/>`,
     );
     const L = largoMuro(n, mu);
-    if (!virtual && L * k > 140) {
-      partes.push(`<text x="${X((a.x + b.x) / 2)}" y="${(Number(Y((a.y + b.y) / 2)) - 10).toFixed(1)}" font-family="Arial" font-size="${fs * 0.8}" fill="#3C4350" text-anchor="middle" stroke="#FFFFFF" stroke-width="5" paint-order="stroke">${L.toFixed(2)} m</text>`);
+    // Medida del muro solo si cabe holgada y no tapa un rótulo.
+    const tm = `${L.toFixed(2)} m`;
+    const fm = FS_MIN * 0.9;
+    if (!virtual && L * k > anchoTexto(tm, fm) * 1.8) {
+      const am = anchoTexto(tm, fm);
+      const mx = Math.min(ancho - am / 2 - 4, Math.max(am / 2 + 4, ((a.x + b.x) / 2 - x0) * k));
+      const my = ((a.y + b.y) / 2 - y0) * k - fm * 0.45;
+      const cm: Caja = { x0: mx - anchoTexto(tm, fm) / 2, x1: mx + anchoTexto(tm, fm) / 2, y0: my - fm, y1: my + fm * 0.2 };
+      if (!choca(cm)) {
+        ocupado.push(cm);
+        rotulos.push(texto(mx, my, tm, fm, "#3C4350", false));
+      }
     }
   }
   for (const ab of n.aberturas) {
@@ -332,17 +396,27 @@ export function svgCroquis(n: Nivel, incluirSensibles: boolean, capa?: CapaLamin
       `<g transform="translate(${X(s.x)} ${Y(s.y)}) rotate(${s.giro})"><rect x="${-ancho2 / 2}" y="${-largo2 / 2}" width="${ancho2}" height="${largo2}" fill="#FFFFFF" stroke="#172333" stroke-width="2"/><line x1="0" y1="${largo2 / 2 - 8}" x2="0" y2="${-largo2 / 2 + 8}" stroke="#172333" stroke-width="2"/></g>`,
     );
   }
-  enCapa.forEach(({ s, i }) => {
+  partes.push(...rotulos);
+  // Elementos: círculo con su número del inventario (C1, C2… en la tabla) y el color de su tipo.
+  // Tamaño según la escala del dibujo; si se enciman, se apartan y una línea los une con su lugar real.
+  const r = Math.min(30, Math.max(17, 0.38 * k));
+  const marcas = separarMarcas(enCapa.map(({ s }) => ({ x: (s.x - x0) * k, y: (s.y - y0) * k })), r * 2 + 6, ancho, alto, r + 2);
+  marcas.forEach((mk) => {
+    if (Math.hypot(mk.cx - mk.x, mk.cy - mk.y) < 2) return;
+    partes.push(`<line x1="${mk.x.toFixed(1)}" y1="${mk.y.toFixed(1)}" x2="${mk.cx.toFixed(1)}" y2="${mk.cy.toFixed(1)}" stroke="#0B1F3A" stroke-width="2.5"/><circle cx="${mk.x.toFixed(1)}" cy="${mk.y.toFixed(1)}" r="4.5" fill="#0B1F3A"/>`);
+  });
+  marcas.forEach((mk, j) => {
+    const { s, i } = enCapa[j];
     const d = defSimbolo(s.tipo);
-    const r = 26;
     const borde = s.situacion === "propuesto" ? "#C4A04A" : s.situacion === "retirar" ? "#B42318" : "#FFFFFF";
-    partes.push(`<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="${r}" fill="${d.color}" stroke="${borde}" stroke-width="4"/>`);
-    partes.push(`<text x="${X(s.x)}" y="${(Number(Y(s.y)) + r * 0.38).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${r}" fill="#FFFFFF" text-anchor="middle">${esc(d.glifo)}</text>`);
-    partes.push(`<text x="${(Number(X(s.x)) + r * 1.2).toFixed(1)}" y="${(Number(Y(s.y)) - r * 0.8).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${r * 0.9}" fill="#0B1F3A" stroke="#FFFFFF" stroke-width="4" paint-order="stroke">C${i + 1}</text>`);
+    const t = String(i + 1);
+    partes.push(`<circle cx="${mk.cx.toFixed(1)}" cy="${mk.cy.toFixed(1)}" r="${(r + 2.5).toFixed(1)}" fill="#FFFFFF"/>`);
+    partes.push(`<circle cx="${mk.cx.toFixed(1)}" cy="${mk.cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${d.color}" stroke="${borde}" stroke-width="${(r * 0.2).toFixed(1)}"/>`);
+    partes.push(`<text x="${mk.cx.toFixed(1)}" y="${(mk.cy + r * 0.36).toFixed(1)}" font-family="Arial" font-weight="bold" font-size="${(t.length > 1 ? r * 0.95 : r * 1.05).toFixed(1)}" fill="#FFFFFF" text-anchor="middle">${t}</text>`);
   });
   // Leyenda de las zonas de las cámaras, en la esquina inferior izquierda.
   if (conBandas) {
-    const fl = 24;
+    const fl = 24 * u;
     const alto2 = NIVELES_DORI.length * fl * 1.4 + fl;
     const y1 = alto - alto2 - 12;
     partes.push(`<rect x="12" y="${y1.toFixed(1)}" width="${fl * 12}" height="${alto2.toFixed(1)}" fill="#FFFFFF" fill-opacity="0.92" stroke="#DCE1E6"/>`);

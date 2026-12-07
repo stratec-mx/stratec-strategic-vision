@@ -146,8 +146,17 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     doc.rect(M, y - 6, 5, 5, "F");
     font("helvetica", "bold", 8);
     color(NAVY);
-    doc.text(title.toUpperCase(), M + 11, y - 1, { charSpace: 1.6 });
-    y += 14;
+    // Títulos largos: pasan a otra línea por palabras (el espaciado entre letras cuenta en el ancho).
+    const ancho = CW - 11;
+    const mide = (t: string) => doc.getTextWidth(t) + 1.6 * t.length;
+    const lineas: string[] = [];
+    for (const palabra of title.toUpperCase().split(" ")) {
+      const ultima = lineas[lineas.length - 1];
+      if (ultima !== undefined && mide(`${ultima} ${palabra}`) <= ancho) lineas[lineas.length - 1] = `${ultima} ${palabra}`;
+      else lineas.push(palabra);
+    }
+    lineas.forEach((l, i) => doc.text(l, M + 11, y - 1 + i * 11, { charSpace: 1.6 }));
+    y += 14 + (lineas.length - 1) * 11;
   };
   const paragraph = (text: string, size = 9, lh = 13, c: RGB = INK) => {
     font("helvetica", "normal", size);
@@ -371,7 +380,7 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     return `1:${Math.round(mPorPt * 2834.6).toLocaleString("es-MX")}`;
   };
   /** Simbología: un círculo de color por tipo de elemento que aparece en la lámina. */
-  const simbologia = (lista: typeof elementos) => {
+  const simbologia = (lista: { tipo: TipoSimbolo }[]) => {
     const tipos = [...new Set(lista.map((e) => e.tipo))].map((t) => defSimbolo(t));
     if (!tipos.length) return;
     const col = CW / 3;
@@ -458,21 +467,23 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
     const piso = `nivel de piso ${n.nivelPiso >= 0 ? "+" : ""}${n.nivelPiso.toFixed(2)} m`;
     for (const c of capasNivel.length ? capasNivel : [undefined]) {
       const { svg } = svgCroquis(n, true, c?.id);
-      const img = await aJpeg(svgADataUrl(svg), 1600);
-      tituloConImagen(`Lámina ${lamina++} · Croquis ${n.nombre} (${piso})${c ? ` · ${c.titulo}` : ""}`, img, 420);
-      if (img) imagen(img, 420);
+      const img = await aJpeg(svgADataUrl(svg), 2400);
+      const altoCroquis = BOTTOM - 64 - 90;
+      tituloConImagen(`Lámina ${lamina++} · Croquis ${n.nombre} (${piso})${c ? ` · ${c.titulo}` : ""}`, img, altoCroquis);
+      if (img) imagen(img, altoCroquis);
+      simbologia(n.simbolos.filter((x) => !c || capaDe(x) === c.id));
       const conCamaras = !!c && c.id !== "pc" && n.simbolos.some((x) => capaDe(x) === c.id && conFranjas(x));
       if (conCamaras) franjasDori();
       leyenda(
-        "Croquis sin escala, con medidas aproximadas a ejes de muro. C1, C2… = elementos del inventario del nivel." +
+        "Croquis sin escala, con medidas aproximadas a ejes de muro. Cada círculo lleva el número del elemento (C1, C2… en el inventario del nivel); si varios quedan juntos, se apartan y una línea los une con su lugar real. E1, E2… = espacios cuyo nombre no cabe en el dibujo (ver la tabla de espacios)." +
           (!c || c.id === "pc" ? " Línea verde = ruta de evacuación." : "") +
           (conCamaras ? " " + textoCobertura + " Los muros cortan la vista; las ventanas y los barandales dejan ver." : ""),
       );
     }
     if (n.espacios.length) {
       tabla(
-        [{ t: "Espacio", w: 4 }, { t: "Tipo", w: 3 }, { t: "Superficie", w: 2 }],
-        n.espacios.map((e) => [e.nombre, TIPO_ESPACIO_ETIQUETA[e.tipo] ?? e.tipo, `≈ ${superficie(poligonoEspacio(n, e)).toFixed(1)} m²`]),
+        [{ t: "#", w: 0.7 }, { t: "Espacio", w: 4 }, { t: "Tipo", w: 3 }, { t: "Superficie", w: 2 }],
+        n.espacios.map((e, i) => [`E${i + 1}`, e.nombre, TIPO_ESPACIO_ETIQUETA[e.tipo] ?? e.tipo, `≈ ${superficie(poligonoEspacio(n, e)).toFixed(1)} m²`]),
       );
     }
     if (n.simbolos.length) {
