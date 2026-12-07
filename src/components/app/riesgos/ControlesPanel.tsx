@@ -12,7 +12,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  CALIFICACIONES_EFICACIA, ESTADOS_CONTROL, LINEAS_SOLUCION, METODOS_EFICACIA, NATURALEZAS_CONTROL, PREFIJOS,
+  AYUDAS, CALIFICACIONES_EFICACIA, ESTADOS_CONTROL, LINEAS_SOLUCION, METODOS_EFICACIA, NATURALEZAS_CONTROL, PREFIJOS,
   borrar, errorMdesr, fechaCorta, guardarControl, registrarEficacia, siguienteCodigo,
   type Control, type Expediente, type RevisionEficacia,
 } from "@/lib/mdesr";
@@ -171,15 +171,15 @@ export function ControlesPanel(p: {
                   </Campo>
                 </div>
               </div>
-              <Campo id="c-desc" etiqueta="Descripción (lo observado)">
+              <Campo id="c-desc" etiqueta="Descripción (lo observado)" ayuda={AYUDAS.control.descripcion}>
                 <Textarea id="c-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </Campo>
               <div className="grid grid-cols-2 gap-3">
-                <Lista etiqueta="Naturaleza" valor={form.control_nature} opciones={NATURALEZAS_CONTROL}
+                <Lista etiqueta="Naturaleza" valor={form.control_nature} opciones={NATURALEZAS_CONTROL} ayuda={AYUDAS.control.naturaleza}
                   onCambio={(v) => v && setForm({ ...form, control_nature: v })} />
-                <Lista etiqueta="Línea" valor={form.control_line} opciones={LINEAS_SOLUCION}
+                <Lista etiqueta="Línea" valor={form.control_line} opciones={LINEAS_SOLUCION} ayuda={AYUDAS.linea_solucion}
                   onCambio={(v) => v && setForm({ ...form, control_line: v })} />
-                <Lista etiqueta="Estado del control" valor={form.status} opciones={ESTADOS_CONTROL}
+                <Lista etiqueta="Estado del control" valor={form.status} opciones={ESTADOS_CONTROL} ayuda={AYUDAS.control.estado}
                   onCambio={(v) => v && setForm({ ...form, status: v })} />
                 <Lista etiqueta="Área" valor={form.area_id} opciones={areas} vacio="Sin área específica"
                   onCambio={(v) => setForm({ ...form, area_id: v })}
@@ -266,8 +266,8 @@ function EficaciaSheet(p: {
         {puede && (
           <div className="mt-4 space-y-3 rounded-lg border border-pn-borde p-3">
             <div className="grid grid-cols-2 gap-3">
-              <Lista etiqueta="Calificación" valor={rating} opciones={CALIFICACIONES_EFICACIA} onCambio={setRating} />
-              <Lista etiqueta="Método" valor={method} opciones={METODOS_EFICACIA} onCambio={setMethod} />
+              <Lista etiqueta="Calificación" valor={rating} opciones={CALIFICACIONES_EFICACIA} onCambio={setRating} ayuda={AYUDAS.control.calificacion} />
+              <Lista etiqueta="Método" valor={method} opciones={METODOS_EFICACIA} onCambio={setMethod} ayuda={AYUDAS.control.metodo} />
             </div>
             <Campo id="ef-just" etiqueta="Justificación" ayuda={`${largo} de 10 letras como mínimo`}>
               <Textarea id="ef-just" rows={3} value={justificacion} onChange={(e) => setJustificacion(e.target.value)}

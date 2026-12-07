@@ -537,7 +537,7 @@ export const DocumentEditor = () => {
                       <div className="sm:col-span-3">
                         <Select value={f.severity} onValueChange={(v) => findingsOps.update(k, { severity: v as Severity })}>
                           <SelectTrigger className="rounded-none"><SelectValue /></SelectTrigger>
-                          <SelectContent>{(Object.keys(SEVERITY_LABEL) as Severity[]).map((s) => <SelectItem key={s} value={s}>Severidad {SEVERITY_LABEL[s].toLowerCase()}</SelectItem>)}</SelectContent>
+                          <SelectContent>{(Object.keys(SEVERITY_LABEL) as Severity[]).map((s) => <SelectItem key={s} value={s}>Riesgo {SEVERITY_LABEL[s].toLowerCase()}</SelectItem>)}</SelectContent>
                         </Select>
                       </div>
                       <Textarea className="rounded-none sm:col-span-12 text-sm" rows={2} placeholder="Descripción del hallazgo" value={f.description} onChange={(e) => findingsOps.update(k, { description: e.target.value })} />

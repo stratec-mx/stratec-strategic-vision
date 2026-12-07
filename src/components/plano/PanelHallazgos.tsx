@@ -72,8 +72,8 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
                   </label>
                   <FotosElemento fotos={h.fotos} cambiar={(fotos) => cambiarH(h.id, { fotos })} />
                   <div>
-                    <span className={etiqueta}>Severidad</span>
-                    <div className="grid grid-cols-4 gap-1" role="group" aria-label="Severidad">
+                    <span className={etiqueta}>Riesgo</span>
+                    <div className="grid grid-cols-4 gap-1" role="group" aria-label="Riesgo">
                       {SEVERIDADES.map((s) => (
                         <button
                           key={s}

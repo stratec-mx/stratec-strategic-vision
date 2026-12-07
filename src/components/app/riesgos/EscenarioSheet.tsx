@@ -14,7 +14,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  CRITERIOS_ESCALAMIENTO, ETIQUETAS_IMPACTO, etiquetaNivel, ETIQUETAS_PROBABILIDAD, FENOMENOS, PREFIJOS, PREFIJO_SIN_DATOS_PROBABILIDAD,
+  AYUDAS, CRITERIOS_ESCALAMIENTO, ETIQUETAS_IMPACTO, etiquetaNivel, ETIQUETAS_PROBABILIDAD, FENOMENOS, PREFIJOS, PREFIJO_SIN_DATOS_PROBABILIDAD,
   TIPOS_VULNERABILIDAD, borrar, desligar, errorMdesr, etiquetaEscalamiento, evaluarRiesgo, fechaCorta, guardarEscenario,
   ligar, minimoJustificacion, nivelDe, siguienteCodigo,
   type Banda, type Escenario, type EvaluacionRiesgo, type Expediente, type TablaLiga,
@@ -138,7 +138,7 @@ export function EscenarioSheet(p: {
               <Input id="e-code" className="h-9 font-mono" value={f.code} disabled={!puede} onChange={(e) => setF({ ...f, code: e.target.value })} />
             </Campo>
             <div className="col-span-3">
-              <Campo id="e-title" etiqueta="Título del escenario">
+              <Campo id="e-title" etiqueta="Título del escenario" ayuda={AYUDAS.escenario.titulo}>
                 <Input id="e-title" className="h-9" value={f.title} disabled={!puede} maxLength={200} placeholder="Ej. Intrusión fuera del horario"
                   onChange={(e) => setF({ ...f, title: e.target.value })} />
               </Campo>
@@ -147,16 +147,16 @@ export function EscenarioSheet(p: {
           <div className="grid grid-cols-2 gap-3">
             <Lista etiqueta="Amenaza" valor={f.threat_id} opciones={amenazas} deshabilitado={!puede} vacio="Elige la amenaza"
               onCambio={(v) => setF({ ...f, threat_id: v })} />
-            <Lista etiqueta="Área" valor={f.area_id} opciones={areas} deshabilitado={!puede} vacio="Todo el inmueble"
+            <Lista etiqueta="Área" valor={f.area_id} opciones={areas} deshabilitado={!puede} vacio="Todo el inmueble" ayuda={AYUDAS.escenario.area}
               onCambio={(v) => setF({ ...f, area_id: v })} />
           </div>
-          <Campo id="e-cause" etiqueta="Causa o condición que lo facilita">
+          <Campo id="e-cause" etiqueta="Causa o condición que lo facilita" ayuda={AYUDAS.escenario.causa}>
             <Textarea id="e-cause" rows={2} value={f.cause} disabled={!puede} onChange={(e) => setF({ ...f, cause: e.target.value })} />
           </Campo>
           <Campo id="e-desc" etiqueta="Descripción">
             <Textarea id="e-desc" rows={2} value={f.description} disabled={!puede} onChange={(e) => setF({ ...f, description: e.target.value })} />
           </Campo>
-          <Campo id="e-cons" etiqueta="Consecuencia posible">
+          <Campo id="e-cons" etiqueta="Consecuencia posible" ayuda={AYUDAS.escenario.consecuencia}>
             <Textarea id="e-cons" rows={2} value={f.consequence} disabled={!puede} onChange={(e) => setF({ ...f, consequence: e.target.value })}
               placeholder="Qué pasaría con las personas, los bienes o la operación." />
           </Campo>
@@ -350,11 +350,11 @@ function Evaluar(p: {
   return (
     <Seccion titulo="Evaluar">
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-        <Lista etiqueta="Tipo de evaluación" valor={tipo}
+        <Lista etiqueta="Tipo de evaluación" valor={tipo} ayuda={AYUDAS.riesgo.tipo_evaluacion}
           opciones={tiposDisponibles} onCambio={(v) => { if (v && (v === "inherente" || inherente)) setTipo(v); }} />
         <div className="grid grid-cols-2 gap-3">
-          <Lista etiqueta="Probabilidad" valor={prob} opciones={opcionesEje(ETIQUETAS_PROBABILIDAD)} onCambio={setProb} vacio="Elige" />
-          <Lista etiqueta="Impacto" valor={imp} opciones={opcionesEje(ETIQUETAS_IMPACTO)} onCambio={setImp} vacio="Elige" />
+          <Lista etiqueta="Probabilidad" valor={prob} opciones={opcionesEje(ETIQUETAS_PROBABILIDAD)} onCambio={setProb} vacio="Elige" ayuda={AYUDAS.riesgo.probabilidad} />
+          <Lista etiqueta="Impacto" valor={imp} opciones={opcionesEje(ETIQUETAS_IMPACTO)} onCambio={setImp} vacio="Elige" ayuda={AYUDAS.riesgo.impacto} />
         </div>
         <label className="flex items-start gap-2 text-[13px] text-pn-texto">
           <Checkbox className="mt-0.5" checked={sinDatos} onCheckedChange={(v) => setSinDatos(!!v)} />

@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AVISO_OBSERVACION, ESTADOS_ACCION, ESTRATEGIAS, ETIQUETA_GRUPO_PLAZO, FRECUENCIAS, PREFIJOS, RESPONSABLES,
+  AYUDAS, AVISO_OBSERVACION, ESTADOS_ACCION, ESTRATEGIAS, ETIQUETA_GRUPO_PLAZO, FRECUENCIAS, PREFIJOS, RESPONSABLES,
   accionVencida, borrar, esObservacion, fechaCorta, grupoPlazo, guardarAccion, guardarIndicador, ligar, siguienteCodigo,
   subirEvidencia, urlEvidencia,
   type Accion, type Expediente, type GrupoPlazo, type Indicador,
@@ -262,7 +262,7 @@ export function FormularioAccion(p: PropsSeccion & { accion?: Accion; onCerrar: 
             <Lista etiqueta="Recomendación" valor={f.recommendation_id} onCambio={(v) => cambiar("recommendation_id", v)}
               opciones={exp.recomendaciones.map((r) => ({ id: r.id, label: `${r.code} · ${r.title}` }))} />
           </Campo>
-          <Campo etiqueta="Tratamiento (opcional)">
+          <Campo etiqueta="Tratamiento (opcional)" ayuda={AYUDAS.accion.tratamiento}>
             <Lista etiqueta="Tratamiento" valor={f.treatment_id} onCambio={(v) => cambiar("treatment_id", v)} vacio="Sin tratamiento" opciones={tratamientos} />
           </Campo>
           <Campo etiqueta="Acción" htmlFor="a-title">
@@ -272,7 +272,7 @@ export function FormularioAccion(p: PropsSeccion & { accion?: Accion; onCerrar: 
             <Textarea id="a-desc" rows={2} value={f.description} onChange={(e) => cambiar("description", e.target.value)} />
           </Campo>
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Responsable">
+            <Campo etiqueta="Responsable" ayuda={AYUDAS.accion.responsable}>
               <Lista etiqueta="Responsable" valor={f.responsible_party} opciones={RESPONSABLES}
                 onCambio={(v) => v && cambiar("responsible_party", v as Accion["responsible_party"])} />
             </Campo>
@@ -280,16 +280,16 @@ export function FormularioAccion(p: PropsSeccion & { accion?: Accion; onCerrar: 
               <Input id="a-resp" className="h-9" value={f.responsible_name} onChange={(e) => cambiar("responsible_name", e.target.value)} placeholder="Ej. Gerente de tienda" />
             </Campo>
           </div>
-          <Campo etiqueta="Fecha compromiso" htmlFor="a-fecha">
+          <Campo etiqueta="Fecha compromiso" htmlFor="a-fecha" ayuda={AYUDAS.accion.fecha}>
             <Input id="a-fecha" type="date" className="h-9" value={f.due_date} onChange={(e) => cambiar("due_date", e.target.value)} />
           </Campo>
           {observacion && (
             <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">{AVISO_OBSERVACION}</p>
           )}
-          <Campo etiqueta="Recurso" htmlFor="a-recurso" ayuda={sin15 ? REQUIERE_15 : "Personal, presupuesto, proveedor o equipo que hace falta."}>
+          <Campo etiqueta="Recurso" htmlFor="a-recurso" ayuda={sin15 ? REQUIERE_15 : AYUDAS.accion.recurso}>
             <Input id="a-recurso" className="h-9" disabled={sin15} value={f.resource} onChange={(e) => cambiar("resource", e.target.value)} />
           </Campo>
-          <Campo etiqueta="Indicador" htmlFor="a-ind" ayuda={sin15 ? `${REQUIERE_15}. Puedes crear un indicador formal.` : "Cómo se sabrá que la acción funcionó."}>
+          <Campo etiqueta="Indicador" htmlFor="a-ind" ayuda={sin15 ? `${REQUIERE_15}. Puedes crear un indicador formal.` : AYUDAS.accion.indicador}>
             <Input id="a-ind" className="h-9" disabled={sin15} value={f.indicator_note} onChange={(e) => cambiar("indicator_note", e.target.value)} />
           </Campo>
           <div className="rounded-md border border-pn-borde px-3 py-2">
@@ -302,13 +302,13 @@ export function FormularioAccion(p: PropsSeccion & { accion?: Accion; onCerrar: 
                   <Input id="i-nombre" className="h-9" value={nuevoIndicador.name} onChange={(e) => setNuevoIndicador({ ...nuevoIndicador, name: e.target.value })} />
                 </Campo>
                 <div className="grid grid-cols-3 gap-3">
-                  <Campo etiqueta="Unidad" htmlFor="i-unidad">
+                  <Campo etiqueta="Unidad" htmlFor="i-unidad" ayuda={AYUDAS.indicador.unidad}>
                     <Input id="i-unidad" className="h-9" value={nuevoIndicador.unit} onChange={(e) => setNuevoIndicador({ ...nuevoIndicador, unit: e.target.value })} placeholder="%" />
                   </Campo>
-                  <Campo etiqueta="Meta" htmlFor="i-meta">
+                  <Campo etiqueta="Meta" htmlFor="i-meta" ayuda={AYUDAS.indicador.meta}>
                     <Input id="i-meta" className="h-9" inputMode="decimal" value={nuevoIndicador.target} onChange={(e) => setNuevoIndicador({ ...nuevoIndicador, target: e.target.value })} />
                   </Campo>
-                  <Campo etiqueta="Frecuencia">
+                  <Campo etiqueta="Frecuencia" ayuda={AYUDAS.indicador.frecuencia}>
                     <Lista etiqueta="Frecuencia" valor={nuevoIndicador.frequency} opciones={FRECUENCIAS}
                       onCambio={(v) => v && setNuevoIndicador({ ...nuevoIndicador, frequency: v as Indicador["frequency"] })} />
                   </Campo>
@@ -320,7 +320,7 @@ export function FormularioAccion(p: PropsSeccion & { accion?: Accion; onCerrar: 
               </div>
             )}
           </div>
-          <Campo etiqueta="Evidencia de cierre esperada" htmlFor="a-cierre" ayuda={sin15 ? REQUIERE_15 : "Qué se entregará para dar la acción por cerrada (foto, constancia, bitácora)."}>
+          <Campo etiqueta="Evidencia de cierre esperada" htmlFor="a-cierre" ayuda={sin15 ? REQUIERE_15 : AYUDAS.accion.evidencia_cierre}>
             <Input id="a-cierre" className="h-9" disabled={sin15} value={f.closure_evidence} onChange={(e) => cambiar("closure_evidence", e.target.value)} />
           </Campo>
           <div className="grid grid-cols-2 gap-3">

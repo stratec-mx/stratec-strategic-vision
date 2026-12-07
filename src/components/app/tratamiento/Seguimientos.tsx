@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tarjeta, Vacio } from "@/components/app/mdesr/ui";
-import { TIPOS_SEGUIMIENTO, fechaCorta, hoyMx, registrarSeguimiento, type Seguimiento } from "@/lib/mdesr";
+import { AYUDAS, TIPOS_SEGUIMIENTO, fechaCorta, hoyMx, registrarSeguimiento, type Seguimiento } from "@/lib/mdesr";
 import { Campo, Lista } from "./comun";
 import { mensajeError, type PropsSeccion } from "./logica";
 
@@ -89,7 +89,7 @@ function FormularioSeguimiento(p: PropsSeccion & { onCerrar: () => void }) {
         </SheetHeader>
         <form onSubmit={guardar} className="mt-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Tipo">
+            <Campo etiqueta="Tipo" ayuda={AYUDAS.seguimiento.tipo}>
               <Lista etiqueta="Tipo de revisión" valor={f.review_type} opciones={TIPOS_SEGUIMIENTO}
                 onCambio={(v) => v && cambiar("review_type", v as Seguimiento["review_type"])} />
             </Campo>

@@ -591,7 +591,7 @@ export async function guardarAmenaza(
 export async function guardarHallazgo(
   sb: Sb, h: Partial<Hallazgo> & Pick<Hallazgo, "assessment_id" | "code" | "title" | "description" | "finding_type">, extras: Extras15,
 ): Promise<string> {
-  if (h.finding_type !== "buena_practica" && !h.severity) throw new MdesrError("Indica la severidad del hallazgo.");
+  if (h.finding_type !== "buena_practica" && !h.severity) throw new MdesrError("Indica el nivel de riesgo del hallazgo.");
   return guardarFila(sb, "findings", h, "No se pudo guardar el hallazgo", extras);
 }
 

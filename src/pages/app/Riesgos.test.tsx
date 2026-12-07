@@ -117,7 +117,7 @@ const rpc = vi.fn((nombre: string) =>
   Promise.resolve(nombre === "mdesr_project_people" ? { data: [{ user_id: "u1", full_name: "Consultora Uno" }], error: null } : { data: null, error: null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => consulta(t), rpc: (n: string) => rpc(n) } }));
 
-import { MENSAJE_FALTA_15, reiniciarExtras } from "@/lib/mdesr";
+import { AYUDAS, MENSAJE_FALTA_15, reiniciarExtras } from "@/lib/mdesr";
 import Riesgos from "./Riesgos";
 
 const pintar = (ruta = "/app/riesgos?diagnostico=a1") => render(
@@ -167,6 +167,15 @@ describe("Análisis de riesgos", { timeout: 20000 }, () => {
     const ctrl = llamadas.find((l) => l.tabla === "risk_evaluation_controls")!;
     expect(ctrl.payload).toEqual([{ risk_evaluation_id: (alta.payload as Fila).id, control_id: "c1", effectiveness_review_id: "r1" }]);
     expect(await screen.findByText(/Resultado de la base/)).toBeInTheDocument();
+  });
+
+  it("explica probabilidad, impacto y tipo de evaluación al evaluar", async () => {
+    pintar();
+    fireEvent.click(await screen.findByText("Intrusión fuera del horario"));
+    await screen.findByText("Guardar evaluación");
+    expect(screen.getByText(AYUDAS.riesgo.probabilidad)).toBeInTheDocument();
+    expect(screen.getByText(AYUDAS.riesgo.impacto)).toBeInTheDocument();
+    expect(screen.getByText(AYUDAS.riesgo.tipo_evaluacion)).toBeInTheDocument();
   });
 
   it("no envía una justificación corta", async () => {

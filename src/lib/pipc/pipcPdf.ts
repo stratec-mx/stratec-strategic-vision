@@ -551,7 +551,7 @@ export async function buildPipcPdf(input: DocumentPdfInput, fileName: string): P
         { header: "Hallazgo", width: 160, text: (h) => h.titulo || "Hallazgo sin título", bold: true },
         { header: "Descripción", width: CW - 30 - 160 - 78, text: (h) => h.descripcion ?? "" },
         {
-          header: "Severidad",
+          header: "Riesgo",
           width: 78,
           align: "center",
           text: () => "",

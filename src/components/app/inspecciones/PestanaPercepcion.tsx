@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Aviso, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AVISO_PERCEPCION_RESULTADOS, AVISO_PRIVACIDAD_PERCEPCION, GRUPO_MINIMO, METODOS_PERCEPCION, OPCIONES_ESCALA_1_5, PREGUNTAS_INVERSAS,
+  AYUDAS, AVISO_PERCEPCION_RESULTADOS, AVISO_PRIVACIDAD_PERCEPCION, GRUPO_MINIMO, METODOS_PERCEPCION, OPCIONES_ESCALA_1_5, PREGUNTAS_INVERSAS,
   actualizarDiagnostico, distribucionDe, guardarRespuesta, perfilDe, preguntasPorInstrumento, resultadoPercepcion, resumenPercepcion,
   type Distribucion, type PerfilIntegral, type Pregunta, type Respuesta,
 } from "@/lib/mdesr";
@@ -50,14 +50,14 @@ export function PestanaPercepcion({ exp, ctx, editable, recargar, actualizarExp 
       <Aviso>{AVISO_PRIVACIDAD_PERCEPCION}</Aviso>
       <Tarjeta titulo="Aplicación del cuestionario" descripcion="Se reportan n, tasa de respuesta, método y fechas." acciones={<Requiere15 activo={extras} />}>
         <fieldset disabled={!ed15} className="grid gap-3 md:grid-cols-4">
-          <Campo id="pc-inv" etiqueta="Personas invitadas">
+          <Campo id="pc-inv" etiqueta="Personas invitadas" ayuda={AYUDAS.percepcion.invitados}>
             <Input id="pc-inv" type="number" min={0} className="h-9" value={meta.invitados ?? ""} onChange={(e) => setMeta({ ...meta, invitados: num(e.target.value) })} />
           </Campo>
           <Campo id="pc-resp" etiqueta="Respuestas recibidas">
             <Input id="pc-resp" type="number" min={0} className="h-9" value={meta.respuestas ?? ""} onChange={(e) => setMeta({ ...meta, respuestas: num(e.target.value) })} />
           </Campo>
           <Campo etiqueta="Tasa de respuesta"><div className="flex h-9 items-center text-[13px] tnum">{tasa != null ? `${tasa} %` : "—"}</div></Campo>
-          <Campo etiqueta="Método">
+          <Campo etiqueta="Método" ayuda={AYUDAS.percepcion.metodo}>
             <ListaSimple etiqueta="Método de aplicación" valor={meta.metodo ?? null} opciones={METODOS_PERCEPCION} vacio="Sin indicar" disabled={!ed15}
               onCambio={(v) => setMeta({ ...meta, metodo: (v ?? undefined) as Meta["metodo"] })} />
           </Campo>

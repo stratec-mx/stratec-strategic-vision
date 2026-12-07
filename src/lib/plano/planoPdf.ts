@@ -575,7 +575,7 @@ async function buildPlanoPdf(input: PlanoPdfInput, anexo?: { doc: any; folio: st
       doc.text(h.titulo || "Hallazgo sin título", M + 10, y + 4);
       font("helvetica", "normal", 7.5);
       color(STEEL);
-      textRight([sev ? `Severidad ${sev.etiqueta.toLowerCase()}` : "", h.estado === "propuesta" ? "pendiente de revisión" : "revisado"].filter(Boolean).join(" · "), W - M - 8, y + 4);
+      textRight([sev ? `Riesgo ${sev.etiqueta.toLowerCase()}` : "", h.estado === "propuesta" ? "pendiente de revisión" : "revisado"].filter(Boolean).join(" · "), W - M - 8, y + 4);
       y += 22;
       const el = etiquetaElemento(h);
       if (el) {

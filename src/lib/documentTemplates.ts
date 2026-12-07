@@ -266,7 +266,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
       { type: "text", key: "resumen", title: "Resumen ejecutivo", hint: RESUMEN_HINT },
       { type: "text", key: "objetivo", title: "Objetivo y alcance de la auditoría", hint: "Áreas, procesos y periodo auditados." },
       { type: "text", key: "criterios", title: "Criterios de auditoría", hint: "Normas, políticas internas, procedimientos y requisitos contra los que se evaluó." },
-      { type: "findings", title: "Hallazgos y no conformidades", hint: "Cada desviación respecto a los criterios, con su severidad." },
+      { type: "findings", title: "Hallazgos y no conformidades", hint: "Cada desviación respecto a los criterios, con su nivel de riesgo." },
       { type: "actions", title: "Acciones correctivas", hint: "Corrección propuesta para cada no conformidad, con responsable y plazo." },
       { type: "text", key: "conclusiones", title: "Conclusiones", hint: CONCLUSIONES_HINT },
     ],
@@ -393,7 +393,7 @@ export const findTemplate = (id: string) => {
 
 // ─── Escalas y etiquetas ────────────────────────────────────────────────────
 
-export const SEVERITY_LABEL: Record<Severity, string> = { baja: "Baja", media: "Media", alta: "Alta", critica: "Crítica" };
+export const SEVERITY_LABEL: Record<Severity, string> = { baja: "Bajo", media: "Medio", alta: "Alto", critica: "Crítico" };
 export const PRIORITY_LABEL: Record<Priority, string> = { alta: "Alta", media: "Media", baja: "Baja" };
 export const TERM_LABEL: Record<Term, string> = {
   inmediato: "Inmediato (hasta 1 mes)",

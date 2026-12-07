@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BotonSecundario, NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AVISO_ETICA, DIMENSIONES_PESTEL, FENOMENOS, MdesrError, PREFIJOS, TIPOS_EVIDENCIA_AMENAZA, asegurarArea, borrar, guardarAmenaza,
+  AYUDAS, AVISO_ETICA, DIMENSIONES_PESTEL, FENOMENOS, MdesrError, PREFIJOS, TIPOS_EVIDENCIA_AMENAZA, asegurarArea, borrar, guardarAmenaza,
   guardarEscenario, nivelEscenario, perfilDe, rutaModulo, siguienteCodigo,
   type Amenaza, type AmenazaCatalogo, type Escenario, type Fenomeno, type TipoEvidenciaAmenaza,
 } from "@/lib/mdesr";
@@ -250,19 +250,19 @@ function FormularioAmenaza({
         </SheetHeader>
         <form onSubmit={guardar} className="mt-5 space-y-4">
           <fieldset disabled={!editable} className="space-y-4">
-            <Campo id="am-nom" etiqueta="Amenaza"><Input id="am-nom" className="h-9" value={a.name ?? ""} onChange={(e) => cambiar("name", e.target.value)} /></Campo>
+            <Campo id="am-nom" etiqueta="Amenaza" ayuda={AYUDAS.amenaza.nombre}><Input id="am-nom" className="h-9" value={a.name ?? ""} onChange={(e) => cambiar("name", e.target.value)} /></Campo>
             <Campo id="am-desc" etiqueta="Descripción"><Textarea id="am-desc" rows={2} value={a.description ?? ""} onChange={(e) => cambiar("description", e.target.value)} /></Campo>
             <div className="grid gap-3 md:grid-cols-2">
-              <Campo etiqueta="Fenómeno">
+              <Campo etiqueta="Fenómeno" ayuda={AYUDAS.amenaza.fenomeno}>
                 <ListaSimple etiqueta="Fenómeno" valor={a.phenomenon ?? "delictivo"} opciones={FENOMENOS} disabled={!editable}
                   onCambio={(v) => cambiar("phenomenon", (v ?? "delictivo") as Fenomeno)} />
               </Campo>
-              <Campo etiqueta="Tipo de evidencia" ayuda={<Requiere15 activo={extras} />}>
+              <Campo etiqueta="Tipo de evidencia" ayuda={<>{AYUDAS.amenaza.tipo_evidencia} <Requiere15 activo={extras} /></>}>
                 <ListaSimple etiqueta="Tipo de evidencia" valor={a.evidence_kind ?? null} opciones={TIPOS_EVIDENCIA_AMENAZA} vacio="Sin indicar"
                   disabled={!editable || !extras} onCambio={(v) => cambiar("evidence_kind", v as TipoEvidenciaAmenaza | null)} />
               </Campo>
             </div>
-            <Campo etiqueta="Factor PESTEL relacionado">
+            <Campo etiqueta="Factor PESTEL relacionado" ayuda={AYUDAS.amenaza.factor_pestel}>
               <ListaSimple etiqueta="Factor PESTEL relacionado" valor={a.pestel_factor_id ?? null} vacio="Sin factor" disabled={!editable}
                 opciones={exp.factores.map((f) => ({ id: f.id, label: `${DIMENSIONES_PESTEL.label(f.dimension)} · ${f.title}` }))}
                 onCambio={(v) => cambiar("pestel_factor_id", v)} />
@@ -339,7 +339,7 @@ function FormularioEscenario({
           <fieldset disabled={!editable} className="space-y-4">
             <div className="grid grid-cols-[120px_1fr] gap-3">
               <Campo id="es-code" etiqueta="Código"><Input id="es-code" className="h-9 font-mono" value={e.code} onChange={(x) => cambiar("code", x.target.value.toUpperCase())} /></Campo>
-              <Campo id="es-tit" etiqueta="Escenario">
+              <Campo id="es-tit" etiqueta="Escenario" ayuda={AYUDAS.escenario.titulo}>
                 <Input id="es-tit" className="h-9" placeholder="Intrusión fuera del horario" value={e.title} onChange={(x) => cambiar("title", x.target.value)} />
               </Campo>
             </div>
@@ -347,16 +347,16 @@ function FormularioEscenario({
               <ListaSimple etiqueta="Amenaza del escenario" valor={e.threat_id} disabled={!editable}
                 opciones={exp.amenazas.map((t) => ({ id: t.id, label: t.name }))} onCambio={(v) => cambiar("threat_id", v)} />
             </Campo>
-            <Campo id="es-causa" etiqueta="Causa o condición que lo facilita">
+            <Campo id="es-causa" etiqueta="Causa o condición que lo facilita" ayuda={AYUDAS.escenario.causa}>
               <Textarea id="es-causa" rows={2} value={e.cause} onChange={(x) => cambiar("cause", x.target.value)} />
             </Campo>
-            <Campo id="es-cons" etiqueta="Consecuencia">
+            <Campo id="es-cons" etiqueta="Consecuencia" ayuda={AYUDAS.escenario.consecuencia}>
               <Textarea id="es-cons" rows={2} value={e.consequence} onChange={(x) => cambiar("consequence", x.target.value)} />
             </Campo>
             <Campo id="es-desc" etiqueta="Descripción (opcional)">
               <Textarea id="es-desc" rows={2} value={e.description} onChange={(x) => cambiar("description", x.target.value)} />
             </Campo>
-            <Campo etiqueta="Área">
+            <Campo etiqueta="Área" ayuda={AYUDAS.escenario.area}>
               <CampoArea exp={exp} areaId={e.area_id} nueva={e.areaNueva} disabled={!editable}
                 onCambio={(a, n) => setE((x) => ({ ...x, area_id: a, areaNueva: n }))} />
             </Campo>

@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Aviso, BotonSecundario, Tarjeta } from "@/components/app/mdesr/ui";
 import {
-  AVISO_PESTEL, DIMENSIONES_PESTEL, EFECTOS_PESTEL, HORIZONTES, INCERTIDUMBRES, MdesrError, TENDENCIAS, borrar, guardarFactor,
+  AYUDAS, AVISO_PESTEL, DIMENSIONES_PESTEL, EFECTOS_PESTEL, HORIZONTES, INCERTIDUMBRES, MdesrError, TENDENCIAS, borrar, guardarFactor,
   type DimensionPestel, type FactorPestel,
 } from "@/lib/mdesr";
 import { Campo, Confirmar, Encabezados, ListaSimple, Requiere15, celda, fila, useEjecutar, type PropsPestana } from "./comun";
@@ -126,27 +126,27 @@ function FormularioFactor({
         <form onSubmit={guardar} className="mt-5 space-y-4">
           <fieldset disabled={!editable} className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
-              <Campo etiqueta="Dimensión">
+              <Campo etiqueta="Dimensión" ayuda={DIMENSIONES_PESTEL.find((x) => x.id === (f.dimension ?? dimension))?.ayuda ?? AYUDAS.pestel.dimension}>
                 <ListaSimple etiqueta="Dimensión" valor={f.dimension ?? dimension} opciones={DIMENSIONES_PESTEL} disabled={!editable}
                   onCambio={(v) => cambiar("dimension", (v ?? dimension) as DimensionPestel)} />
               </Campo>
-              <Campo id="pf-rel" etiqueta="Relevancia (1 a 5)">
+              <Campo id="pf-rel" etiqueta="Relevancia (1 a 5)" ayuda={AYUDAS.pestel.relevancia}>
                 <Input id="pf-rel" type="number" min={1} max={5} className="h-9" value={f.relevance ?? 3}
                   onChange={(e) => cambiar("relevance", Math.min(5, Math.max(1, Number(e.target.value) || 1)))} />
               </Campo>
             </div>
-            <Campo id="pf-tit" etiqueta="Factor"><Input id="pf-tit" className="h-9" value={f.title ?? ""} onChange={(e) => cambiar("title", e.target.value)} /></Campo>
+            <Campo id="pf-tit" etiqueta="Factor" ayuda={AYUDAS.pestel.factor}><Input id="pf-tit" className="h-9" value={f.title ?? ""} onChange={(e) => cambiar("title", e.target.value)} /></Campo>
             <Campo id="pf-desc" etiqueta="Descripción"><Textarea id="pf-desc" rows={2} value={f.description ?? ""} onChange={(e) => cambiar("description", e.target.value)} /></Campo>
             <div className="grid gap-3 md:grid-cols-3">
-              <Campo etiqueta="Efecto posible">
+              <Campo etiqueta="Efecto posible" ayuda={AYUDAS.pestel.efecto}>
                 <ListaSimple etiqueta="Efecto posible" valor={f.effect ?? "amenaza"} opciones={EFECTOS_PESTEL} disabled={!editable}
                   onCambio={(v) => cambiar("effect", (v ?? "neutral") as FactorPestel["effect"])} />
               </Campo>
-              <Campo etiqueta="Horizonte">
+              <Campo etiqueta="Horizonte" ayuda={AYUDAS.pestel.horizonte}>
                 <ListaSimple etiqueta="Horizonte" valor={f.time_horizon ?? null} opciones={HORIZONTES} vacio="Sin indicar" disabled={!editable}
                   onCambio={(v) => cambiar("time_horizon", v)} />
               </Campo>
-              <Campo etiqueta="Tendencia">
+              <Campo etiqueta="Tendencia" ayuda={AYUDAS.pestel.tendencia}>
                 <ListaSimple etiqueta="Tendencia" valor={f.trend ?? null} opciones={TENDENCIAS} vacio="Sin indicar" disabled={!editable}
                   onCambio={(v) => cambiar("trend", v)} />
               </Campo>
@@ -154,13 +154,13 @@ function FormularioFactor({
           </fieldset>
           <fieldset disabled={!ed15} className="space-y-3 rounded-md border border-pn-borde p-3">
             <legend className="px-1 text-[12px] font-medium text-pn-texto">Lectura para el inmueble <Requiere15 activo={extras} /></legend>
-            <Campo id="pf-ev" etiqueta="Evidencia o fuente"><Textarea id="pf-ev" rows={2} value={f.evidence_note ?? ""} onChange={(e) => cambiar("evidence_note", e.target.value)} /></Campo>
+            <Campo id="pf-ev" etiqueta="Evidencia o fuente" ayuda={AYUDAS.pestel.evidencia}><Textarea id="pf-ev" rows={2} value={f.evidence_note ?? ""} onChange={(e) => cambiar("evidence_note", e.target.value)} /></Campo>
             <div className="grid gap-3 md:grid-cols-[180px_1fr]">
-              <Campo etiqueta="Incertidumbre">
+              <Campo etiqueta="Incertidumbre" ayuda={AYUDAS.pestel.incertidumbre}>
                 <ListaSimple etiqueta="Incertidumbre" valor={f.uncertainty ?? null} opciones={INCERTIDUMBRES} vacio="Sin indicar" disabled={!ed15}
                   onCambio={(v) => cambiar("uncertainty", v as FactorPestel["uncertainty"])} />
               </Campo>
-              <Campo id="pf-imp" etiqueta="Implicación para el inmueble">
+              <Campo id="pf-imp" etiqueta="Implicación para el inmueble" ayuda={AYUDAS.pestel.implicacion}>
                 <Textarea id="pf-imp" rows={2} value={f.implication ?? ""} onChange={(e) => cambiar("implication", e.target.value)} />
               </Campo>
             </div>

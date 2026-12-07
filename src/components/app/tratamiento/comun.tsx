@@ -1,6 +1,7 @@
 // Piezas comunes de la pantalla Planes de tratamiento.
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Label } from "@/components/ui/label";
+import { useAyudaCampo } from "@/components/app/mdesr/ayudaCampo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -9,25 +10,29 @@ import {
 
 
 
-export const Campo = ({ etiqueta, htmlFor, ayuda, children }: { etiqueta: string; htmlFor?: string; ayuda?: ReactNode; children: ReactNode }) => (
-  <div className="space-y-1">
-    <Label htmlFor={htmlFor} className="text-[12px] text-pn-sub">{etiqueta}</Label>
-    {children}
-    {ayuda && <p className="text-[12px] text-pn-sub">{ayuda}</p>}
-  </div>
-);
+export const Campo = ({ etiqueta, htmlFor, ayuda, children }: { etiqueta: string; htmlFor?: string; ayuda?: ReactNode; children: ReactNode }) => {
+  const { ayudaId, hijo } = useAyudaCampo(ayuda, children);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={htmlFor} className="text-[12px] text-pn-sub">{etiqueta}</Label>
+      {hijo}
+      {ayuda && <p id={ayudaId} className="text-[11px] text-pn-sub">{ayuda}</p>}
+    </div>
+  );
+};
 
 
 /** Select de shadcn para catálogos { id, label }. `vacio` agrega una opción "sin valor". */
 export function Lista<T extends string>(p: {
   etiqueta: string; valor: T | "" | null | undefined; opciones: readonly { id: string; label: string }[];
   onCambio: (v: T | "") => void; vacio?: string; deshabilitado?: boolean; className?: string;
+  "aria-describedby"?: string;
 }) {
   const NADA = "__nada__";
   return (
     <Select value={p.valor ? p.valor : p.vacio ? NADA : undefined} disabled={p.deshabilitado}
       onValueChange={(v) => p.onCambio(v === NADA ? "" : (v as T))}>
-      <SelectTrigger className={`h-9 ${p.className ?? ""}`} aria-label={p.etiqueta}><SelectValue placeholder="Elige" /></SelectTrigger>
+      <SelectTrigger className={`h-9 ${p.className ?? ""}`} aria-label={p.etiqueta} aria-describedby={p["aria-describedby"]}><SelectValue placeholder="Elige" /></SelectTrigger>
       <SelectContent>
         {p.vacio && <SelectItem value={NADA}>{p.vacio}</SelectItem>}
         {p.opciones.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
