@@ -39,7 +39,7 @@ export default function Riesgos() {
     <div>
       <PageHeader
         title="Análisis de riesgos"
-        description="Valora cada escenario con la escala de probabilidad e impacto, antes y después de los controles, y prioriza su atención. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos)."
+        description="Valora cada escenario con la escala de probabilidad e impacto, antes y después de los controles, y prioriza su atención. Solo ves los diagnósticos de los proyectos a los que estás asignado (el Administrador ve todos; con la revisión por cliente activada, el Consultor también ve los de los clientes que el Administrador le asigna)."
         actions={
           <BotonSecundario onClick={() => void ctx.recargar()} disabled={cargando}>
             <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} /> Actualizar

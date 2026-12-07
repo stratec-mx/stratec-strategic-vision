@@ -1,8 +1,12 @@
 // Proyectos M-DESR: cada servicio contratado con su etapa, responsable, avance
 // y fecha de entrega. Tablas del script 10 (projects, project_phases,
 // project_members, project_log_entries, vista mdesr_project_overview); ayudas
-// del 13 (nombres del equipo, folio y fases para el admin). La RLS decide qué
-// proyectos ve cada quien: el admin todos; los demás, los asignados.
+// del 13 (nombres del equipo, folio y fases para el admin) y del 16 (el
+// Consultor ve los proyectos, su contenido y el cliente de los clientes que
+// el Administrador le asigna —todos, mientras sea el único Consultor— y
+// gestiona sus fases; responsable por fase). La RLS decide qué proyectos ve
+// cada quien: el admin todos; el Consultor, según el 16; los demás, los
+// asignados. El panel no repite la regla: muestra lo que la base devuelve.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/app/PageHeader";
+import { StatusBadge } from "@/components/app/StatusBadge";
 import { useUsuariosConRol } from "@/components/app/Responsable";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,10 +30,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { motivoValido } from "@/lib/responsables";
 import {
-  COLUMNAS_PROYECTO, ESTADOS, ESTADOS_FASE, FASES, FILTROS_INICIALES, FUNCIONES, MENSAJE_FALTA_10, MODULOS_SECTOR,
+  CLIENTE_NO_VISIBLE, COLUMNAS_FASE, COLUMNAS_FASE_16, COLUMNAS_PROYECTO, ESTADOS, ESTADOS_FASE, FASES, FILTROS_INICIALES, FUNCIONES, MENSAJE_FALTA_10, MODULOS_SECTOR,
   aFila, avance, entregaVencida, errorProyecto, etiquetaEstado, etiquetaEstadoFase, etiquetaFuncion, etiquetaSector,
-  faltaObjeto, fechaCorta, filtrar, folioSugerido, funcionesDe, nombreFase, puedeAsignar, puedeCrear, puedeEditar,
-  puedeMarcarFases, validar,
+  faltaColumna, faltaObjeto, fechaCorta, fechaDeMomento, filtrar, folioSugerido, funcionesDe, nombreFase, personasDe,
+  alcanceProyectos, eligeCualquierResponsable, puedeAsignar, puedeCrear, puedeEditar, puedeLeerContenido, puedeMarcarFases, validar,
   type Fase, type Filtros, type Formulario, type Miembro, type Proyecto, type Sesion,
 } from "@/lib/proyectos";
 
@@ -85,6 +90,7 @@ function useProyectos() {
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [hay13, setHay13] = useState(true);
+  const [hay16, setHay16] = useState(false);
   const [falta10, setFalta10] = useState(false);
   const [cargando, setCargando] = useState(true);
 
@@ -93,7 +99,7 @@ function useProyectos() {
     const [p, o, f, m, g] = await Promise.all([
       sb.from("projects").select(COLUMNAS_PROYECTO).order("created_at", { ascending: false }),
       sb.from("mdesr_project_overview").select("id, client_name"),
-      sb.from("project_phases").select("project_id, phase, status, started_at, completed_at, notes"),
+      sb.from("project_phases").select(COLUMNAS_FASE_16),
       sb.from("project_members").select("id, project_id, user_id, project_function, assigned_at, reason").is("removed_at", null),
       sb.rpc("mdesr_project_people"),
     ]);
@@ -105,8 +111,17 @@ function useProyectos() {
     }
     setFalta10(false);
     const clientes = new Map(((o.data ?? []) as { id: string; client_name: string }[]).map((x) => [x.id, x.client_name]));
-    setProyectos(((p.data ?? []) as Proyecto[]).map((x) => ({ ...x, cliente: clientes.get(x.id) ?? "—" })));
-    setFases((f.data ?? []) as Fase[]);
+    // Si la vista no trae el cliente de un proyecto (no debería pasar), se dice.
+    setProyectos(((p.data ?? []) as Proyecto[]).map((x) => ({ ...x, cliente: clientes.get(x.id) ?? CLIENTE_NO_VISIBLE })));
+    // Sin el script 16 no existe assigned_to: se leen las fases sin él.
+    let filasFase = f.data as Fase[] | null;
+    const con16 = !f.error;
+    if (faltaColumna(f.error)) {
+      const r = await sb.from("project_phases").select(COLUMNAS_FASE);
+      filasFase = r.data as Fase[] | null;
+    }
+    setHay16(con16);
+    setFases(filasFase ?? []);
     setMiembros((m.data ?? []) as Miembro[]);
     // Nombres: función del 13; sin ella, lo que deje leer profiles (el admin, todos).
     let personas = (g.data ?? []) as { user_id: string; full_name: string }[];
@@ -121,7 +136,7 @@ function useProyectos() {
   }, []);
 
   useEffect(() => { void cargar(); }, [cargar]);
-  return { proyectos, fases, miembros, nombres, hay13, falta10, cargando, cargar };
+  return { proyectos, fases, miembros, nombres, hay13, hay16, falta10, cargando, cargar };
 }
 
 const nombreDe = (id: string | null | undefined, nombres: Record<string, string>) =>
@@ -133,7 +148,7 @@ export default function Proyectos() {
   const sesion: Sesion = { roles, hasCapability };
   const navigate = useNavigate();
   const datos = useProyectos();
-  const { proyectos, fases, miembros, nombres, falta10, cargando, cargar } = datos;
+  const { proyectos, fases, miembros, nombres, hay16, falta10, cargando, cargar } = datos;
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [alta, setAlta] = useState(false);
 
@@ -142,12 +157,15 @@ export default function Proyectos() {
   const validadorDe = (id: string) => miembros.find((m) => m.project_id === id && m.project_function === "consultor_validador")?.user_id;
   const abiertos = proyectos.filter((p) => ["propuesta", "activo", "suspendido"].includes(p.status) && !p.is_demo);
   const vencidos = abiertos.filter((p) => entregaVencida(p)).length;
+  // Con el 16, el Consultor lee los clientes que revisa (C-1) aunque no tenga
+  // el módulo Clientes: aquí los ve, solo de lectura.
+  const verClientes = hay16 && !falta10 && roles.includes("consultant") && !roles.includes("admin");
 
   return (
     <div>
       <PageHeader
         title="Proyectos"
-        description="Cada servicio contratado con su etapa en la metodología M-DESR, el responsable, el avance de las 8 fases y la fecha de entrega. Solo ves los proyectos a los que estás asignado (el Administrador ve todos)."
+        description={`Cada servicio contratado con su etapa en la metodología M-DESR, el responsable, el avance de las 8 fases y la fecha de entrega. ${alcanceProyectos(sesion, hay16)}`}
         actions={
           <>
             <BotonSecundario onClick={() => void cargar()} disabled={cargando}>
@@ -247,9 +265,14 @@ export default function Proyectos() {
         </table>
       </div>
 
+      {verClientes && (
+        <ClientesDelConsultor proyectos={proyectos}
+          onVerProyectos={(nombre) => setFiltros({ ...filtros, estado: "todos", texto: nombre })} />
+      )}
+
       {alta && (
         <FormularioProyecto
-          abierto={alta} onCerrar={() => setAlta(false)} sesion={sesion} usuarioId={user?.id}
+          abierto={alta} onCerrar={() => setAlta(false)} sesion={sesion} usuarioId={user?.id} hay16={hay16}
           codigos={proyectos.map((p) => p.code)} nombres={nombres}
           onGuardado={(id) => { setAlta(false); navigate(`/app/proyectos/${id}`); }}
         />
@@ -258,9 +281,70 @@ export default function Proyectos() {
   );
 }
 
+// ═══ Clientes que revisa el Consultor (solo lectura, con el 16) ═════════════
+type ClienteLectura = { id: string; name: string; industry: string | null; status: string };
+
+function ClientesDelConsultor({ proyectos, onVerProyectos }: { proyectos: Fila[]; onVerProyectos: (nombre: string) => void }) {
+  const [clientes, setClientes] = useState<ClienteLectura[] | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      const { data } = await sb.from("clients").select("id, name, industry, status").order("name");
+      if (vigente) setClientes((data ?? []) as ClienteLectura[]);
+    })();
+    return () => { vigente = false; };
+  }, []);
+  const cuantos = (id: string) => proyectos.filter((p) => p.client_id === id).length;
+
+  return (
+    <section aria-labelledby="clientes-consultor" className="mt-6">
+      <h2 id="clientes-consultor" className="text-[15px] font-semibold text-pn-texto">Clientes que revisas</h2>
+      <p className="mb-3 mt-0.5 text-[12px] text-pn-sub">
+        Solo de lectura. Son los clientes que el Administrador te asignó (Clientes → Personas asignadas, papel Consultor); mientras seas el único Consultor registrado, aparecen todos.
+      </p>
+      <div className="overflow-x-auto rounded-lg border border-pn-borde bg-white">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="text-left text-[12px] text-pn-sub">
+              {["Cliente", "Sector", "Estado", "Proyectos"].map((t) => (
+                <th key={t} className="border-b border-pn-borde bg-pn-calido px-3 py-2.5">{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {clientes === null && (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-pn-sub"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Cargando clientes" /></td></tr>
+            )}
+            {clientes?.length === 0 && (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-pn-sub">Todavía no tienes clientes asignados.</td></tr>
+            )}
+            {clientes?.map((c) => {
+              const n = cuantos(c.id);
+              return (
+                <tr key={c.id} className="border-b border-pn-borde last:border-0">
+                  <td className="px-3 py-2.5 font-medium text-pn-texto">{c.name}</td>
+                  <td className="px-3 py-2.5 text-pn-texto">{c.industry || "—"}</td>
+                  <td className="px-3 py-2.5"><StatusBadge status={c.status} /></td>
+                  <td className="px-3 py-2.5">
+                    {n === 0 ? <span className="text-pn-sub">Sin proyectos</span> : (
+                      <button type="button" className="text-pn-texto underline-offset-2 hover:underline" onClick={() => onVerProyectos(c.name)}>
+                        {n === 1 ? "1 proyecto" : `${n} proyectos`}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 // ═══ Formulario de alta y edición ═══════════════════════════════════════════
 function FormularioProyecto({
-  abierto, onCerrar, onGuardado, sesion, usuarioId, codigos, nombres, proyecto,
+  abierto, onCerrar, onGuardado, sesion, usuarioId, codigos, nombres, proyecto, hay16 = false,
 }: {
   abierto: boolean;
   onCerrar: () => void;
@@ -270,6 +354,7 @@ function FormularioProyecto({
   codigos: string[];
   nombres: Record<string, string>;
   proyecto?: Proyecto;
+  hay16?: boolean;
 }) {
   const { toast } = useToast();
   const esAdmin = sesion.roles.includes("admin");
@@ -369,8 +454,14 @@ function FormularioProyecto({
                 {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
-            {!proyecto && clientes.length === 0 && (
+            {!proyecto && hay16 && sesion.roles.includes("consultant") && !esAdmin && (
+              <p className="text-[12px] text-pn-sub">{clientes.length === 0 ? "No ves ningún cliente. " : ""}Como Consultor ves los clientes que el Administrador te asigna (mientras seas el único Consultor, todos). Si falta uno, pide al Administrador que te lo asigne (Clientes → Personas asignadas, papel Consultor).</p>
+            )}
+            {!proyecto && !hay16 && clientes.length === 0 && sesion.roles.includes("consultant") && !esAdmin && (
               <p className="text-[12px] text-pn-sub">No ves ningún cliente. El Consultor solo ve los clientes de sus proyectos: pide al Administrador que dé de alta el proyecto o te asigne uno.</p>
+            )}
+            {!proyecto && clientes.length === 0 && (!sesion.roles.includes("consultant") || esAdmin) && (
+              <p className="text-[12px] text-pn-sub">No ves ningún cliente. Da de alta el cliente en Clientes antes de crear su proyecto.</p>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -449,7 +540,7 @@ export function ProyectoDetalle() {
   const { roles, hasCapability, user } = useAuth();
   const sesion: Sesion = { roles, hasCapability };
   const { toast } = useToast();
-  const { proyectos, fases, miembros, nombres, hay13, falta10, cargando, cargar } = useProyectos();
+  const { proyectos, fases, miembros, nombres, hay13, hay16, falta10, cargando, cargar } = useProyectos();
   const [editar, setEditar] = useState(false);
   const [bitacora, setBitacora] = useState<Nota[]>([]);
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
@@ -465,7 +556,8 @@ export function ProyectoDetalle() {
   const susFases = fases.filter((f) => f.project_id === id).sort((a, b) => a.phase - b.phase);
   const equipo = miembros.filter((m) => m.project_id === id);
   const misFunciones = funcionesDe(miembros, id, user?.id);
-  const marcaFases = puedeMarcarFases(sesion, misFunciones, hay13);
+  const marcaFases = puedeMarcarFases(sesion, misFunciones, hay13, hay16);
+  const veContenido = puedeLeerContenido(sesion, misFunciones, hay16);
 
   const cargarBitacora = useCallback(async () => {
     const { data } = await sb.from("project_log_entries").select("id, entry_type, occurred_at, summary, author_id")
@@ -475,6 +567,14 @@ export function ProyectoDetalle() {
   useEffect(() => { void cargarBitacora(); }, [cargarBitacora]);
 
   const recargar = async () => { await cargar(); await cargarBitacora(); };
+
+  const asignarFase = async (fase: number, persona: string | null) => {
+    const { data, error } = await sb.from("project_phases").update({ assigned_to: persona })
+      .eq("project_id", id).eq("phase", fase).select("phase");
+    if (error || !data?.length) { toast({ title: errorProyecto(error ?? { code: "42501" }, "No se pudo cambiar el responsable"), variant: "destructive" }); return; }
+    toast({ title: `Fase ${fase}: ${persona ? `responsable ${nombreDe(persona, nombres)}` : "sin responsable"}` });
+    await cargar();
+  };
 
   const cambiarFase = async (fase: number, status: string, notas?: string) => {
     const actual = susFases.find((f) => f.phase === fase);
@@ -546,6 +646,12 @@ export function ProyectoDetalle() {
   const personasAsignables = esAdmin
     ? usuariosAdmin.map((u) => ({ id: u.id, nombre: u.nombre }))
     : Object.entries(nombres).map(([uid, nombre]) => ({ id: uid, nombre }));
+  // Admin y Consultor eligen a cualquiera; los demás, solo al equipo del
+  // proyecto (la base lo exige con el 16).
+  const delProyecto = new Set([...equipo.map((m) => m.user_id), proyecto.owner_id].filter(Boolean));
+  const personasFase = eligeCualquierResponsable(sesion, hay16)
+    ? personasDe(nombres)
+    : personasDe(nombres).filter((u) => delProyecto.has(u.id));
   const vencida = entregaVencida(proyecto);
 
   return (
@@ -591,19 +697,46 @@ export function ProyectoDetalle() {
             <p className="px-4 pt-3 text-[12px] text-pn-sub">
               {esAdmin && !hay13
                 ? "Para marcar fases sin estar asignado falta ejecutar supabase/setup/propuestas/13-proyectos-panel.sql."
-                : "Marcan las fases el elaborador y el consultor validador del proyecto."}
+                : hay16
+                  ? "Marcan las fases el Administrador, el Consultor del cliente y el elaborador o consultor validador del proyecto."
+                  : "Marcan las fases el elaborador y el consultor validador del proyecto."}
             </p>
           )}
           <ol className="divide-y divide-pn-borde">
             {FASES.map((nombre, i) => {
               const n = i + 1;
               const f = susFases.find((x) => x.phase === n);
+              const responsable = f?.assigned_to ?? null;
               return (
                 <li key={n} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px] ${n === proyecto.current_phase ? "bg-pn-calido/60" : ""}`}>
                   <div className="min-w-0">
                     <div className="text-pn-texto">{n}. {nombre}{n === proyecto.current_phase && <span className="ml-1.5 text-[11px] text-pn-sub">(actual)</span>}</div>
+                    {hay16 && f && !marcaFases && (
+                      <div className="text-[11px] text-pn-sub">Responsable: {nombreDe(responsable, nombres)}</div>
+                    )}
+                    {f?.started_at && f.status !== "pendiente" && (
+                      <div className="text-[11px] text-pn-sub">Iniciada el {fechaDeMomento(f.started_at)}</div>
+                    )}
+                    {f?.status === "completada" && f.completed_at && (
+                      <div className="text-[11px] text-pn-sub">
+                        Completada el {fechaDeMomento(f.completed_at)}{f.completed_by && nombres[f.completed_by] ? ` por ${nombres[f.completed_by]}` : ""}
+                      </div>
+                    )}
                     {f?.notes && <div className="text-[11px] text-pn-sub">{f.notes}</div>}
                   </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                  {hay16 && marcaFases && f && (
+                    <Select value={responsable ?? NADIE} onValueChange={(v) => void asignarFase(n, v === NADIE ? null : v)}>
+                      <SelectTrigger className="h-8 w-44 text-[12px]" aria-label={`Responsable de la fase ${n}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NADIE}>Sin asignar</SelectItem>
+                        {responsable && !personasFase.some((u) => u.id === responsable) && (
+                          <SelectItem value={responsable}>{nombreDe(responsable, nombres)}</SelectItem>
+                        )}
+                        {personasFase.map((u) => <SelectItem key={u.id} value={u.id}>{u.nombre}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
                   {marcaFases && f ? (
                     <Select value={f.status} onValueChange={(v) => {
                       if (v === "no_aplica") { setMotivo(""); setPendiente({ tipo: "no_aplica", fase: n }); }
@@ -615,6 +748,7 @@ export function ProyectoDetalle() {
                   ) : (
                     <span className="text-[12px] text-pn-sub">{f ? etiquetaEstadoFase(f.status) : "—"}</span>
                   )}
+                  </div>
                 </li>
               );
             })}
@@ -663,12 +797,18 @@ export function ProyectoDetalle() {
 
           <section className="rounded-lg border border-pn-borde bg-white">
             <h3 className="border-b border-pn-borde px-4 py-3 text-[14px] font-semibold text-pn-texto">Bitácora</h3>
-            <div className="flex gap-2 px-4 pt-3">
-              <Input className="h-9 text-[12px]" placeholder="Agregar una nota" aria-label="Nota para la bitácora" value={nota} onChange={(e) => setNota(e.target.value)} />
-              <BotonSecundario onClick={() => void agregarNota()} disabled={ocupado || nota.trim().length < 3}>Agregar</BotonSecundario>
-            </div>
+            {veContenido && (
+              <div className="flex gap-2 px-4 pt-3">
+                <Input className="h-9 text-[12px]" placeholder="Agregar una nota" aria-label="Nota para la bitácora" value={nota} onChange={(e) => setNota(e.target.value)} />
+                <BotonSecundario onClick={() => void agregarNota()} disabled={ocupado || nota.trim().length < 3}>Agregar</BotonSecundario>
+              </div>
+            )}
             <ul className="max-h-80 divide-y divide-pn-borde overflow-y-auto">
-              {bitacora.length === 0 && <li className="px-4 py-3 text-[13px] text-pn-sub">Sin registros.</li>}
+              {bitacora.length === 0 && (
+                <li className="px-4 py-3 text-[13px] text-pn-sub">
+                  {veContenido ? "Sin registros." : (hay16 ? "La bitácora solo la ven el Administrador, el Consultor del cliente y las personas asignadas al proyecto." : "La bitácora solo la ven las personas asignadas al proyecto.")}
+                </li>
+              )}
               {bitacora.map((b) => (
                 <li key={b.id} className="px-4 py-2.5 text-[13px]">
                   <div className="text-pn-texto">{b.summary}</div>

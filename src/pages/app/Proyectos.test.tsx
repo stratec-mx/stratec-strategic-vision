@@ -40,12 +40,15 @@ const proyectos = [
   },
 ];
 const fases = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
-  project_id: "p1", phase: n, status: n <= 2 ? "completada" : n === 3 ? "en_curso" : "pendiente", started_at: null, completed_at: null, notes: null,
+  project_id: "p1", phase: n, status: n <= 2 ? "completada" : n === 3 ? "en_curso" : "pendiente", started_at: null,
+  completed_at: n === 1 ? "2026-11-05T18:00:00Z" : null, completed_by: n === 1 ? "u-cons" : null, notes: null,
+  assigned_to: n === 3 ? "u-cons" : null,
 }));
 const miembros = [{ id: "m1", project_id: "p1", user_id: "u-cons", project_function: "consultor_validador", assigned_at: "2026-11-01T00:00:00Z", reason: "Inicio" }];
 
 let errorProyectos: { code: string; message: string } | null = null;
 let falta13 = false;
+let falta16 = false;
 const llamadas: { tabla: string; op: string; valor?: unknown; filtros: unknown[] }[] = [];
 const rpc = vi.fn();
 
@@ -61,14 +64,17 @@ const consulta = (tabla: string) => {
     profiles: [{ id: "u-admin", full_name: "Admin Uno", email: null }, { id: "u-cons", full_name: "Consultora Dos", email: null }],
     user_roles: [{ user_id: "u-admin", role: "admin" }, { user_id: "u-cons", role: "consultant" }],
   };
-  const registro = { tabla, op: "select", valor: undefined as unknown, filtros: [] as unknown[] };
+  const registro = { tabla, op: "select", valor: undefined as unknown, filtros: [] as unknown[], columnas: "" };
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit", "is"]) q[m] = () => q;
+  for (const m of ["order", "limit", "is"]) q[m] = () => q;
+  q.select = (c?: string) => { if (registro.op === "select") registro.columnas = c ?? ""; return q; };
   q.eq = (...a: unknown[]) => { registro.filtros.push(a); return q; };
   q.insert = (v: unknown) => { registro.op = "insert"; registro.valor = v; llamadas.push(registro); return q; };
   q.update = (v: unknown) => { registro.op = "update"; registro.valor = v; llamadas.push(registro); return q; };
   q.then = (ok: (v: unknown) => unknown) => {
-    const error = tabla === "projects" && registro.op === "select" ? errorProyectos : null;
+    const sin16 = falta16 && tabla === "project_phases" && registro.op === "select" && registro.columnas.includes("assigned_to");
+    const error = tabla === "projects" && registro.op === "select" ? errorProyectos
+      : sin16 ? { code: "42703", message: "column project_phases.assigned_to does not exist" } : null;
     const data = registro.op === "select" ? (error ? null : datos[tabla]) : [{ id: "x", phase: 1 }];
     return Promise.resolve({ data, error }).then(ok);
   };
@@ -94,6 +100,7 @@ describe("Proyectos", () => {
     auth.user = { id: "u-admin" };
     errorProyectos = null;
     falta13 = false;
+    falta16 = false;
     llamadas.length = 0;
     toast.mockClear();
     rpc.mockReset();
@@ -136,6 +143,49 @@ describe("Proyectos", () => {
     pintar();
     await screen.findByText("Diagnóstico planta Jiutepec");
     expect(screen.queryByRole("button", { name: /Nuevo proyecto/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Solo ves los proyectos a los que estás asignado/)).toBeInTheDocument();
+  });
+
+  it("con el 16, al Consultor se le explica que ve los proyectos de sus clientes asignados", async () => {
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.getByText(/clientes que te asignó el Administrador/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ves todos los proyectos/)).not.toBeInTheDocument();
+  });
+
+  it("con el 16, el Consultor ve sus clientes (solo lectura) con cuántos proyectos tiene cada uno", async () => {
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    const tabla = (await screen.findByRole("heading", { name: "Clientes que revisas" })).closest("section")!;
+    const fila = (await within(tabla).findByText("Familia Pérez")).closest("tr")!;
+    fireEvent.click(within(fila).getByRole("button", { name: "1 proyecto" }));
+    // Lleva al proyecto del cliente aunque esté cerrado.
+    expect(await screen.findByText("Residencia Lomas")).toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar")).toHaveValue("Familia Pérez");
+  });
+
+  it("sin el 16 el Consultor no tiene la lista de clientes y el alta no promete la regla nueva", async () => {
+    falta16 = true;
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.queryByRole("heading", { name: "Clientes que revisas" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Nuevo proyecto/ }));
+    await screen.findByLabelText("Folio");
+    expect(screen.queryByText(/Como Consultor ves los clientes que el Administrador te asigna/)).not.toBeInTheDocument();
+  });
+
+  it("el Administrador no ve la lista de clientes del Consultor", async () => {
+    pintar();
+    await screen.findByText("Diagnóstico planta Jiutepec");
+    expect(screen.queryByRole("heading", { name: "Clientes que revisas" })).not.toBeInTheDocument();
   });
 
   it("da de alta con el folio de la base y sin .select()", async () => {
@@ -208,6 +258,7 @@ describe("Proyectos", () => {
 
   it("el admin sin el 13 no puede marcar fases y se le explica", async () => {
     falta13 = true;
+    falta16 = true;
     pintar("/app/proyectos/p1");
     await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
     expect(screen.queryByLabelText("Estado de la fase 3")).not.toBeInTheDocument();
@@ -232,6 +283,7 @@ describe("Proyectos", () => {
     auth.roles = ["analyst"];
     auth.caps = ["mdesr.prepare"];
     auth.user = { id: "u-ana" };
+    falta16 = true;
     pintar("/app/proyectos/p1");
     await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
     expect(screen.queryByRole("button", { name: /Dar de baja/ })).not.toBeInTheDocument();
@@ -247,6 +299,92 @@ describe("Proyectos", () => {
     await waitFor(() => expect(llamadas.find((l) => l.op === "insert" && l.tabla === "project_log_entries")?.valor).toEqual({
       project_id: "p1", entry_type: "nota", summary: "Se reprogramó la visita", author_id: "u-admin",
     }));
+  });
+
+  it("con el 16, el Consultor que no es del equipo (cliente asignado) ve el estado y el responsable de las fases", async () => {
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
+    expect(screen.getByLabelText("Estado de la fase 3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Responsable de la fase 3")).toHaveTextContent("Consultora Dos");
+    expect(screen.getByLabelText("Responsable de la fase 4")).toHaveTextContent("Sin asignar");
+    expect(screen.getByText(/Completada el 5 nov 2026 por Consultora Dos/)).toBeInTheDocument();
+    // Regla C-1 del 16: si la RLS le muestra el proyecto (cliente asignado o
+    // único Consultor), lee y escribe la bitácora aunque no sea del equipo.
+    expect(screen.getByLabelText("Nota para la bitácora")).toBeInTheDocument();
+  });
+
+  it("sin el 16, el Consultor que no es del equipo no ve la bitácora", async () => {
+    falta16 = true;
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
+    expect(screen.queryByLabelText("Nota para la bitácora")).not.toBeInTheDocument();
+  });
+
+  it("con el 16, el Consultor que no es del equipo (cliente asignado) cambia el responsable de una fase", async () => {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    proto.hasPointerCapture = () => false;
+    proto.releasePointerCapture = () => {};
+    proto.scrollIntoView = () => {};
+    auth.roles = ["consultant"];
+    auth.caps = ["mdesr.validate"];
+    auth.user = { id: "u-otro" };
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
+    const abrir = (etiqueta: string) =>
+      fireEvent.keyDown(screen.getByLabelText(etiqueta), { key: "Enter" });
+
+    abrir("Responsable de la fase 4");
+    fireEvent.click(await screen.findByRole("option", { name: "Consultora Dos" }));
+    await waitFor(() => expect(llamadas.find((l) => l.op === "update" && l.tabla === "project_phases")).toBeTruthy());
+    const asignar = llamadas.find((l) => l.op === "update" && l.tabla === "project_phases")!;
+    expect(asignar.valor).toEqual({ assigned_to: "u-cons" });
+    expect(asignar.filtros).toEqual([["project_id", "p1"], ["phase", 4]]);
+
+    llamadas.length = 0;
+    abrir("Responsable de la fase 3");
+    fireEvent.click(await screen.findByRole("option", { name: "Sin asignar" }));
+    await waitFor(() => expect(llamadas.find((l) => l.op === "update" && l.tabla === "project_phases")).toBeTruthy());
+    const quitar = llamadas.find((l) => l.op === "update" && l.tabla === "project_phases")!;
+    expect(quitar.valor).toEqual({ assigned_to: null });
+    expect(quitar.filtros).toEqual([["project_id", "p1"], ["phase", 3]]);
+  });
+
+  it("sin el 16 no hay selector de responsable ni error a la vista", async () => {
+    falta16 = true;
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
+    expect(screen.getByLabelText("Estado de la fase 3")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Responsable de la fase 3")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Responsable: /)).not.toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("un miembro sin función de fases ve quién es responsable de cada una", async () => {
+    auth.roles = ["analyst"];
+    auth.caps = ["mdesr.review"];
+    auth.user = { id: "u-ana" };
+    pintar("/app/proyectos/p1");
+    await screen.findByRole("heading", { name: "Diagnóstico planta Jiutepec" });
+    expect(screen.queryByLabelText("Estado de la fase 3")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Responsable: Consultora Dos")).toHaveLength(1);
+    expect(screen.getAllByText("Responsable: Sin asignar")).toHaveLength(7);
+  });
+
+  it("si no se ve el cliente lo dice en lugar de dejarlo vacío", async () => {
+    proyectos.push({ ...proyectos[0], id: "p3", code: "PRY-2026-003", name: "Proyecto de otro", client_id: "c9" });
+    try {
+      pintar();
+      const fila = (await screen.findByText("Proyecto de otro")).closest("tr")!;
+      expect(within(fila).getByText("Cliente no visible")).toBeInTheDocument();
+    } finally {
+      proyectos.pop();
+    }
   });
 
   it("un proyecto que no se puede ver lo dice", async () => {

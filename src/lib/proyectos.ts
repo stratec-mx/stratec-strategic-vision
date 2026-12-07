@@ -1,4 +1,4 @@
-// Proyectos de M-DESR (tablas del script 10; ayudas del 13).
+// Proyectos de M-DESR (tablas del script 10; ayudas del 13 y del 16).
 // Etapa = projects.current_phase (catálogo C-01) y projects.status.
 // Avance = fases completadas o que no aplican, entre 8 (project_phases).
 // Los permisos repiten la RLS del 10 para mostrar u ocultar botones; quien
@@ -77,7 +77,18 @@ export type Proyecto = {
 export const COLUMNAS_PROYECTO =
   "id, code, name, client_id, sector_module, objective, scope, status, current_phase, requires_independence, start_date, target_end_date, closed_at, owner_id, is_demo, created_at, updated_at";
 
-export type Fase = { project_id: string; phase: number; status: string; started_at: string | null; completed_at: string | null; notes: string | null };
+export type Fase = {
+  project_id: string; phase: number; status: string; started_at: string | null; completed_at: string | null;
+  completed_by: string | null; notes: string | null;
+  /** Responsable de la fase (script 16). Sin el 16 no viene. */
+  assigned_to?: string | null;
+};
+export const COLUMNAS_FASE = "project_id, phase, status, started_at, completed_at, completed_by, notes";
+/** Con el script 16 se lee también el responsable de cada fase. */
+export const COLUMNAS_FASE_16 = `${COLUMNAS_FASE}, assigned_to`;
+
+/** Proyecto cuyo cliente no llega en la vista mdesr_project_overview (no debería pasar). */
+export const CLIENTE_NO_VISIBLE = "Cliente no visible";
 export type Miembro = {
   id: string; project_id: string; user_id: string; project_function: string;
   assigned_at: string; reason: string | null;
@@ -106,6 +117,14 @@ export function fechaCorta(iso: string | null | undefined): string {
   return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString("es-MX", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 }
 
+/** "12 dic 2026" de un momento (timestamptz), con el día de Cuernavaca. */
+export function fechaDeMomento(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "numeric" });
+}
+
 /** Folio sugerido PRY-AAAA-NNN con los folios que uno ve (si falta el script 13). */
 export function folioSugerido(codigos: string[], anio = Number(hoyMx().slice(0, 4))): string {
   const prefijo = `PRY-${anio}-`;
@@ -132,7 +151,7 @@ export function filtrar<T extends Proyecto & { cliente: string }>(filas: T[], f:
   });
 }
 
-// ── Permisos (espejo de la RLS del 10 y del 13) ─────────────────────────────
+// ── Permisos (espejo de la RLS del 10, del 13 y del 16) ─────────────────────
 export type Sesion = { roles: readonly string[]; hasCapability: (c: Capability) => boolean };
 
 /** Alta: Administrador o Consultor ("mdesr alta" en projects). */
@@ -142,9 +161,45 @@ export const puedeCrear = (s: Sesion) => s.roles.includes("admin") || s.roles.in
 export const puedeEditar = (s: Sesion, funciones: readonly string[]) =>
   s.roles.includes("admin") || funciones.includes("consultor_validador");
 
-/** Marcar fases: elaborador o consultor validador; el admin, con el script 13. */
-export const puedeMarcarFases = (s: Sesion, funciones: readonly string[], hay13: boolean) =>
-  funciones.includes("elaborador") || funciones.includes("consultor_validador") || (hay13 && s.roles.includes("admin"));
+/**
+ * Marcar fases (y, con el 16, elegir su responsable): elaborador o consultor
+ * validador del proyecto; el admin con el script 13 (o el 16); el Consultor
+ * con el 16 en los proyectos que la RLS le deja ver (mdesr_can_manage_phases:
+ * los de sus clientes asignados, o todos mientras sea el único Consultor).
+ * Solo se evalúa para proyectos ya visibles, así que no hace falta repetir
+ * aquí la regla de asignación.
+ */
+export const puedeMarcarFases = (s: Sesion, funciones: readonly string[], hay13: boolean, hay16 = false) =>
+  funciones.includes("elaborador") || funciones.includes("consultor_validador")
+  || ((hay13 || hay16) && s.roles.includes("admin"))
+  || (hay16 && s.roles.includes("consultant"));
+
+/** Ve todos los proyectos sin excepción: solo el Administrador. */
+export const veTodosLosProyectos = (s: Sesion) => s.roles.includes("admin");
+
+/**
+ * Elige como responsable de fase a cualquier persona con rol: admin siempre;
+ * el Consultor con el 16 (mdesr_project_people le da a todos).
+ */
+export const eligeCualquierResponsable = (s: Sesion, hay16: boolean) =>
+  s.roles.includes("admin") || (hay16 && s.roles.includes("consultant"));
+
+/** Qué proyectos ve cada quien, para el encabezado de Proyectos (espejo de la RLS). */
+export const alcanceProyectos = (s: Sesion, hay16: boolean) =>
+  veTodosLosProyectos(s)
+    ? "Ves todos los proyectos."
+    : hay16 && s.roles.includes("consultant")
+      ? "Ves los proyectos de los clientes que te asignó el Administrador y aquellos en los que participas (mientras seas el único Consultor, todos)."
+      : "Solo ves los proyectos a los que estás asignado (el Administrador ve todos).";
+
+/**
+ * Leer el contenido del proyecto y escribir en su bitácora (mdesr_can_read):
+ * miembros y admin; con el 16 también el Consultor en los proyectos de sus
+ * clientes asignados (o todos, mientras sea el único). Como solo se evalúa
+ * con proyectos que la RLS ya dejó ver, basta con el rol.
+ */
+export const puedeLeerContenido = (s: Sesion, funciones: readonly string[], hay16 = false) =>
+  s.roles.includes("admin") || funciones.length > 0 || (hay16 && s.roles.includes("consultant"));
 
 /** Asignar y dar de baja personas, y cambiar el responsable: facultad admin.reassign_clients_projects. */
 export const puedeAsignar = (s: Sesion) => s.hasCapability("admin.reassign_clients_projects");
@@ -188,6 +243,16 @@ export const aFila = (f: Formulario) => ({
   is_demo: f.is_demo,
 });
 
+/** Personas para elegir, ordenadas por nombre, a partir del mapa id → nombre. */
+export const personasDe = (nombres: Record<string, string>) =>
+  Object.entries(nombres)
+    .map(([id, nombre]) => ({ id, nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+/** Error de "esa columna no existe" (p. ej. assigned_to sin el script 16). */
+export const faltaColumna = (e: { code?: string } | null | undefined) =>
+  !!e && ["42703", "PGRST204"].includes(e.code ?? "");
+
 /** Errores de "falta la función o la tabla" (script sin aplicar). */
 export const faltaObjeto = (e: { code?: string } | null | undefined) =>
   !!e && ["42P01", "PGRST205", "42883", "PGRST202"].includes(e.code ?? "");
@@ -201,6 +266,8 @@ export function errorProyecto(e: { code?: string; message?: string } | null | un
   const m = e.message ?? "";
   if (e.code === "23505") return "Ya existe un proyecto con ese folio. Usa otro.";
   if (e.code === "42501" || /row-level security|permission denied/i.test(m)) return "Tu usuario no tiene permiso para este cambio en este proyecto.";
+  if (/responsable de la fase debe estar asignado/i.test(m)) return "El responsable de la fase debe estar asignado al proyecto.";
+  if (/responsable de la fase/i.test(m)) return "El responsable de la fase debe ser una persona con rol en el panel.";
   if (/facultad que requiere/i.test(m)) return "Esa persona no tiene la facultad que pide esa función (ver Usuarios → Facultades).";
   if (/admin\.reassign_clients_projects/.test(m)) return "Se requiere la facultad de reasignar clientes y proyectos.";
   if (/Escribe el motivo/i.test(m)) return "Escribe el motivo (al menos 5 letras).";
