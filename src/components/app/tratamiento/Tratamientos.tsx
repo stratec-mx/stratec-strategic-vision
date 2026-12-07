@@ -11,9 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
-  AYUDAS, ESTRATEGIAS, NIVELES, RESPONSABLES, borrar, desligar, guardarTratamiento, ligar, matrizRiesgos, rutaModulo,
+  AYUDAS, ESTRATEGIAS, NIVELES, RESPONSABLES, borrar, desligar, guardarTratamiento, ligar, matrizRiesgos,
   type Escenario, type NivelRiesgo, type Tratamiento,
 } from "@/lib/mdesr";
+import { rutaPaso } from "@/lib/proyectoPasos";
 import { BotonTexto, Campo, ConfirmarBorrado, Lista } from "./comun";
 import { mensajeError, type PropsSeccion } from "./logica";
 
@@ -33,7 +34,7 @@ export function Tratamientos(p: PropsSeccion) {
     <Tarjeta titulo="Tratamientos por escenario"
       descripcion="Para cada escenario valorado, define cómo se va a tratar el riesgo y qué recomendaciones lo atienden. Aceptar el riesgo requiere justificación.">
       {filas.length === 0 ? (
-        <Vacio texto="Este diagnóstico aún no tiene escenarios de riesgo. Regístralos en Inspecciones (pestaña Amenazas y escenarios) y valóralos en Análisis de riesgos; después vuelve aquí para definir su tratamiento." />
+        <Vacio texto="Este diagnóstico aún no tiene escenarios de riesgo. Regístralos en el paso 3 (pestaña Amenazas y escenarios) y valóralos en el paso 4 (Riesgos); después vuelve aquí para definir su tratamiento." />
       ) : (
         <div className="space-y-3">
           {filas.map((f) => {
@@ -49,7 +50,7 @@ export function Tratamientos(p: PropsSeccion) {
                   </div>
                   <div className="flex items-center gap-3">
                     {!f.nivel && (
-                      <Link to={rutaModulo("riesgos", exp.diagnostico.id)} className="text-[12px] font-semibold text-pn-navy hover:underline">Valorar en Análisis de riesgos</Link>
+                      <Link to={rutaPaso(exp.diagnostico.project_id, "riesgos", exp.diagnostico.id)} className="text-[12px] font-semibold text-pn-navy hover:underline">Valorar en el paso 4 (Riesgos)</Link>
                     )}
                     {editable && (
                       <BotonTexto onClick={() => setForm({ escenario: f.escenario })}>

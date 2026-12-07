@@ -1,14 +1,15 @@
 // Encabezado del diagnóstico elegido: folio, proyecto, cliente, sede, giro,
-// módulos, estado y nivel general, con ligas a los otros dos módulos.
+// módulos, estado y nivel general, con ligas a los otros dos pasos del proyecto.
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { GIROS, MODULOS_INTEGRALES, perfilDe, rutaModulo, type Expediente } from "@/lib/mdesr";
+import { GIROS, MODULOS_INTEGRALES, perfilDe, type Expediente } from "@/lib/mdesr";
+import { PASO_DE_MODULO, rutaPaso } from "@/lib/proyectoPasos";
 import { EstadoDiagnosticoBadge, NivelBadge } from "./ui";
 
 const MODULOS_PANEL = [
-  { id: "inspecciones", label: "Inspecciones y diagnósticos" },
-  { id: "riesgos", label: "Análisis de riesgos" },
-  { id: "tratamiento", label: "Planes de tratamiento" },
+  { id: "inspecciones", label: "Paso 3: Diagnóstico" },
+  { id: "riesgos", label: "Paso 4: Riesgos" },
+  { id: "tratamiento", label: "Paso 5: Tratamiento y seguimiento" },
 ] as const;
 
 export function BarraDiagnostico(p: { exp: Expediente; actual: "inspecciones" | "riesgos" | "tratamiento" }) {
@@ -43,7 +44,7 @@ export function BarraDiagnostico(p: { exp: Expediente; actual: "inspecciones" | 
           </div>
           <div className="flex flex-wrap gap-3">
             {otros.map((m) => (
-              <Link key={m.id} to={rutaModulo(m.id, d.id)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-pn-navy hover:underline">
+              <Link key={m.id} to={rutaPaso(d.project_id, PASO_DE_MODULO[m.id], d.id)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-pn-navy hover:underline">
                 {m.label} <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             ))}

@@ -148,7 +148,7 @@ export function Listado({ ctx, onElegir }: { ctx: ContextoMdesr; onElegir: (id: 
                   <td className={`${celda} max-w-[220px] text-[12px]`}>
                     {perfil?.modulos?.length
                       ? perfil.modulos.map((m) => MODULOS_INTEGRALES.label(m)).join(", ")
-                      : <span className="text-pn-sub">{perfil ? "Solo tronco común" : "—"}</span>}
+                      : <span className="text-pn-sub">{Array.isArray(perfil?.modulos) ? "Solo tronco común" : "—"}</span>}
                   </td>
                   <td className={`${celda} whitespace-nowrap`}>{campo(d)}</td>
                   <td className={`${celda} tnum`}>{d.hallazgos}</td>

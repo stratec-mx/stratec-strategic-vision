@@ -17,7 +17,8 @@ export const Messaging = lazy(() => import("../pages/app/Placeholders.tsx").then
 export const Settings = lazy(() => import("../pages/app/Placeholders.tsx").then((m) => ({ default: m.Settings })));
 export const Conversaciones = lazy(() => import("../pages/app/Conversaciones.tsx"));
 export const Proyectos = lazy(() => import("../pages/app/Proyectos.tsx"));
-export const ProyectoDetalle = lazy(() => import("../pages/app/Proyectos.tsx").then((m) => ({ default: m.ProyectoDetalle })));
+/** Proyecto por pasos (datos, inmueble, diagnóstico, riesgos, tratamiento e informe). */
+export const ProyectoPasos = lazy(() => import("../pages/app/ProyectoPasos.tsx"));
 export const Inmuebles = lazy(() => import("../pages/app/Inmuebles.tsx"));
 export const Inspecciones = lazy(() => import("../pages/app/Inspecciones.tsx"));
 export const Riesgos = lazy(() => import("../pages/app/Riesgos.tsx"));

@@ -7,7 +7,7 @@ import { lazyWithPreload } from "./lazyWithPreload";
 import { CoverageLocality, DictamenSeguridad, Index, NotFound, VideovigilanciaCctv } from "./pages";
 import { pagesFor, preloadRoute } from "./preloadRoute";
 import { routeElements, routeObjects } from "./routes";
-import { Inspecciones, Riesgos, Tratamiento } from "./panelPages";
+import { Inspecciones, ProyectoPasos, Riesgos, Tratamiento } from "./panelPages";
 
 describe("pagesFor: qué página se descarga antes de montar", () => {
   it("resuelve rutas fijas y con barra final", () => {
@@ -121,12 +121,19 @@ describe("lazyWithPreload", () => {
 });
 
 describe("módulos M-DESR del panel", () => {
-  it("inspecciones, riesgos y tratamiento abren su pantalla (ya no \"En preparación\")", () => {
+  it("inspecciones, riesgos y tratamiento siguen abriendo (vista general o, con ?diagnostico=, el paso del proyecto)", () => {
     const app = routeObjects.find((r) => r.path === "/app");
     const hijo = (path: string) => app?.children?.find((c) => c.path === path)?.element as { type?: unknown } | undefined;
     expect(hijo("inspecciones")?.type).toBe(Inspecciones);
     expect(hijo("riesgos")?.type).toBe(Riesgos);
     expect(hijo("tratamiento")?.type).toBe(Tratamiento);
+  });
+
+  it("cada proyecto se abre por pasos: /app/proyectos/:id y /app/proyectos/:id/:paso", () => {
+    const app = routeObjects.find((r) => r.path === "/app");
+    const hijo = (path: string) => app?.children?.find((c) => c.path === path)?.element as { type?: unknown } | undefined;
+    expect(hijo("proyectos/:id")?.type).toBe(ProyectoPasos);
+    expect(hijo("proyectos/:id/:paso")?.type).toBe(ProyectoPasos);
   });
 });
 

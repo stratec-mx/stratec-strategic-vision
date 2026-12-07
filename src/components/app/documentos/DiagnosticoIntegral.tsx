@@ -19,7 +19,7 @@ import { SelectorDiagnostico } from "@/components/app/mdesr/SelectorDiagnostico"
 import {
   AVISO_OBSERVACION, AVISO_PESTEL, CIRCULACION, DIMENSIONES_PESTEL, GIROS, INCERTIDUMBRES, MENSAJE_FALTA_10,
   MODULOS_INTEGRALES, MODULOS_ORIGEN, TIPOS_DATO, cargarExpediente, clienteMdesr, errorMdesr, listarDiagnosticos,
-  listarProyectos, rutaModulo,
+  listarProyectos,
   type DiagnosticoResumen, type ModuloIntegral, type ProyectoVisible,
 } from "@/lib/mdesr";
 import {
@@ -432,7 +432,7 @@ export function TraerDelDiagnostico({ data, onAplicar }: { data: DocumentData; o
             <DialogTitle className="font-display text-navy">Traer del diagnóstico</DialogTitle>
             <DialogDescription className="text-steel">
               Copia al documento la ficha, el PESTEL, los hallazgos, la matriz de riesgos y el plan de mejora del diagnóstico que elijas en
-              Inspecciones y diagnósticos. Los textos que ya escribiste se conservan; solo se llenan los apartados vacíos.
+              el paso 3 (Diagnóstico) de su proyecto. Los textos que ya escribiste se conservan; solo se llenan los apartados vacíos.
             </DialogDescription>
           </DialogHeader>
           {cargando ? (
@@ -441,11 +441,11 @@ export function TraerDelDiagnostico({ data, onAplicar }: { data: DocumentData; o
             <p className="text-sm border border-amber-300 bg-amber-50 p-3 text-navy">{error}</p>
           ) : proyectos.length === 0 && !error ? (
             <p className="text-sm text-steel">
-              No hay proyectos que puedas ver. Primero crea un proyecto en <Link to="/app/proyectos" className="underline">Proyectos</Link> y su diagnóstico en Inspecciones y diagnósticos.
+              No hay proyectos que puedas ver. Primero crea un proyecto en <Link to="/app/proyectos" className="underline">Proyectos</Link> y su diagnóstico en el paso 3 (Diagnóstico) del proyecto.
             </p>
           ) : diagnosticos.length === 0 && !error ? (
             <p className="text-sm text-steel">
-              Aún no hay diagnósticos. Créalo en <Link to={rutaModulo("inspecciones")} className="underline">Inspecciones y diagnósticos</Link> y vuelve aquí para traer sus datos.
+              Aún no hay diagnósticos. Créalo en el paso 3 (Diagnóstico) de su proyecto, en <Link to="/app/proyectos" className="underline">Proyectos</Link>, y vuelve aquí para traer sus datos.
             </p>
           ) : (
             <SelectorDiagnostico proyectos={proyectos} diagnosticos={diagnosticos} valor={elegido} onCambio={setElegido} />

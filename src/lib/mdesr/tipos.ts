@@ -49,7 +49,16 @@ export interface PerfilIntegral {
     desde?: string; hasta?: string; aviso_privacidad?: boolean; notas?: string;
   };
   resumen?: { prioridades?: string; fortalezas?: string };
+  /** Pasos o partes que no se revisaron, con motivo, quién y cuándo (ver omisiones.ts). */
+  omisiones?: Partial<Record<string, RegistroOmision>>;
 }
+/** Registro de una parte omitida del trabajo. Nunca borra datos capturados. */
+export interface RegistroOmision {
+  motivo: string; por: string | null; fecha: string;
+  /** Estado y notas que tenían las fases que esta omisión pasó a "No aplica" (para regresarlas al reactivar). */
+  fasesPrevias?: Record<string, FasePrevia>;
+}
+export interface FasePrevia { status: string; notes: string | null }
 
 export interface Diagnostico {
   id: string; project_id: string; study_object_id: string; code: string;

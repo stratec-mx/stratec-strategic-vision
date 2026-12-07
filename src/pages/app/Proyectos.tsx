@@ -7,7 +7,7 @@
 // gestiona sus fases; responsable por fase). La RLS decide qué proyectos ve
 // cada quien: el admin todos; el Consultor, según el 16; los demás, los
 // asignados. El panel no repite la regla: muestra lo que la base devuelve.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Loader2, Pencil, Plus, RefreshCw, UserMinus, UserPlus } from "lucide-react";
@@ -535,7 +535,12 @@ type Pendiente =
   | { tipo: "no_aplica"; fase: number }
   | { tipo: "baja"; miembro: Miembro };
 
-export function ProyectoDetalle() {
+/**
+ * Detalle del proyecto: datos, fases M-DESR, equipo y bitácora. Es el paso 1
+ * del proyecto por pasos (incrustado: sin encabezado propio, porque la página
+ * de pasos ya lo pone). alCambiar avisa cuando cambian el proyecto, sus fases o su equipo.
+ */
+export function ProyectoDetalle({ incrustado = false, alCambiar }: { incrustado?: boolean; alCambiar?: () => void } = {}) {
   const { id = "" } = useParams();
   const { roles, hasCapability, user } = useAuth();
   const sesion: Sesion = { roles, hasCapability };
@@ -567,6 +572,17 @@ export function ProyectoDetalle() {
   useEffect(() => { void cargarBitacora(); }, [cargarBitacora]);
 
   const recargar = async () => { await cargar(); await cargarBitacora(); };
+
+  // La página de pasos recalcula el estado de cada paso (y los permisos) cuando
+  // cambian el proyecto, sus fases o su equipo. La primera carga no cuenta.
+  const avisar = useRef(alCambiar);
+  avisar.current = alCambiar;
+  const primeraCarga = useRef(true);
+  useEffect(() => {
+    if (cargando) return;
+    if (primeraCarga.current) { primeraCarga.current = false; return; }
+    avisar.current?.();
+  }, [proyectos, fases, miembros, cargando]);
 
   const asignarFase = async (fase: number, persona: string | null) => {
     const { data, error } = await sb.from("project_phases").update({ assigned_to: persona })
@@ -654,26 +670,32 @@ export function ProyectoDetalle() {
     : personasDe(nombres).filter((u) => delProyecto.has(u.id));
   const vencida = entregaVencida(proyecto);
 
+  const acciones = (
+    <>
+      <EstadoBadge status={proyecto.status} />
+      <BotonSecundario onClick={() => void recargar()} disabled={cargando}>
+        <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} /> Actualizar
+      </BotonSecundario>
+      {puedeEditar(sesion, misFunciones) && (
+        <Button className="h-9 bg-pn-navy text-[13px] hover:bg-pn-navy/90" onClick={() => setEditar(true)}>
+          <Pencil className="mr-1 h-3.5 w-3.5" /> Editar
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div>
-      <PageHeader
-        eyebrow={`${proyecto.code}${proyecto.is_demo ? " · demostración" : ""}`}
-        title={proyecto.name}
-        description={`${proyecto.cliente} · ${etiquetaSector(proyecto.sector_module)}`}
-        actions={
-          <>
-            <EstadoBadge status={proyecto.status} />
-            <BotonSecundario onClick={() => void recargar()} disabled={cargando}>
-              <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} /> Actualizar
-            </BotonSecundario>
-            {puedeEditar(sesion, misFunciones) && (
-              <Button className="h-9 bg-pn-navy text-[13px] hover:bg-pn-navy/90" onClick={() => setEditar(true)}>
-                <Pencil className="mr-1 h-3.5 w-3.5" /> Editar
-              </Button>
-            )}
-          </>
-        }
-      />
+      {incrustado ? (
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{acciones}</div>
+      ) : (
+        <PageHeader
+          eyebrow={`${proyecto.code}${proyecto.is_demo ? " · demostración" : ""}`}
+          title={proyecto.name}
+          description={`${proyecto.cliente} · ${etiquetaSector(proyecto.sector_module)}`}
+          actions={acciones}
+        />
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Dato titulo="Etapa">{proyecto.current_phase}. {nombreFase(proyecto.current_phase)}</Dato>

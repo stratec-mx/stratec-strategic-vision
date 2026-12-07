@@ -4,13 +4,15 @@ import { MODULOS, esProduccion, migas } from "./panelNav";
 describe("menú del panel", () => {
   it("tiene los módulos del diseño en su orden", () => {
     expect(MODULOS.map((m) => m.label)).toEqual([
-      "Panel general", "Clientes", "Prospectos", "Proyectos", "Inmuebles y sedes", "Inspecciones y diagnósticos",
-      "Análisis de riesgos", "Planes de tratamiento", "Cotizaciones", "Documentos", "Agenda", "Analítica", "Conversaciones", "Configuración",
+      "Panel general", "Clientes", "Prospectos", "Proyectos", "Inmuebles y sedes",
+      "Cotizaciones", "Documentos", "Agenda", "Analítica", "Conversaciones", "Configuración",
     ]);
   });
-  it("ningún módulo queda \"En preparación\": los tres de M-DESR ya abren su pantalla", () => {
+  it("diagnóstico, riesgos y tratamiento ya no son entradas del menú: están dentro de cada proyecto, por pasos", () => {
     expect(MODULOS.filter((m) => "enPreparacion" in m)).toEqual([]);
-    expect(MODULOS.map((m) => m.to)).toEqual(expect.arrayContaining(["/app/inspecciones", "/app/riesgos", "/app/tratamiento"]));
+    const rutas = MODULOS.map((m) => m.to);
+    for (const r of ["/app/inspecciones", "/app/riesgos", "/app/tratamiento"]) expect(rutas).not.toContain(r);
+    expect(rutas).toEqual(expect.arrayContaining(["/app/proyectos", "/app/inmuebles", "/app/documents"]));
   });
   it("Conversaciones solo aparece para el Administrador", () => {
     expect(MODULOS.filter((m) => m.soloAdmin).map((m) => m.to)).toEqual(["/app/conversaciones"]);
@@ -20,6 +22,9 @@ describe("menú del panel", () => {
     expect(migas("/app/leads").map((m) => m.label)).toEqual(["Inicio", "Prospectos"]);
     expect(migas("/app/documents/abc").map((m) => m.label)).toEqual(["Inicio", "Documentos", "Detalle"]);
     expect(migas("/app/proyectos/abc").map((m) => m.label)).toEqual(["Inicio", "Proyectos", "Detalle"]);
+    expect(migas("/app/proyectos/abc/riesgos").map((m) => m.label)).toEqual(["Inicio", "Proyectos", "Detalle"]);
+    // Las vistas generales siguen con nombre aunque no estén en el menú.
+    expect(migas("/app/riesgos").map((m) => m.label)).toEqual(["Inicio", "Riesgos de todos los proyectos"]);
   });
   it("distingue producción del proyecto de prueba", () => {
     expect(esProduccion("https://xtfsqdwkbsghkzszpisz.supabase.co")).toBe(true);

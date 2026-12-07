@@ -60,7 +60,7 @@ import {
   Inmuebles,
   Conversaciones,
   Proyectos,
-  ProyectoDetalle,
+  ProyectoPasos,
 } from "./panelPages";
 
 export const routeElements = (
@@ -129,8 +129,11 @@ export const routeElements = (
       <Route path="inmuebles" element={<Inmuebles />} />
       {/* Proyectos M-DESR: tablas del script 10; la RLS limita a los asignados. */}
       <Route path="proyectos" element={<Proyectos />} />
-      <Route path="proyectos/:id" element={<ProyectoDetalle />} />
-      {/* Módulos M-DESR: tablas del 10 y biblioteca del 15; la RLS limita a los asignados. */}
+      {/* Cada proyecto por pasos: 1 datos, 2 inmueble, 3 diagnóstico, 4 riesgos, 5 tratamiento, 6 informe. */}
+      <Route path="proyectos/:id" element={<ProyectoPasos />} />
+      <Route path="proyectos/:id/:paso" element={<ProyectoPasos />} />
+      {/* Vistas generales sin menú (todos los proyectos). Con ?diagnostico= (ligas viejas)
+          abren el paso del proyecto: diagnóstico, riesgos o tratamiento. */}
       <Route path="inspecciones" element={<Inspecciones />} />
       <Route path="riesgos" element={<Riesgos />} />
       <Route path="tratamiento" element={<Tratamiento />} />

@@ -11,9 +11,10 @@ import { Aviso, BotonSecundario, NivelBadge, Tarjeta, Vacio } from "@/components
 import {
   AYUDAS, AVISO_ETICA, DIMENSIONES_PESTEL, MODULOS_ORIGEN, PREFIJOS, SEVERIDADES, TIPOS_DATO, TIPOS_EVIDENCIA, TIPOS_HALLAZGO,
   TIPOS_VULNERABILIDAD, asegurarArea, borrar, desligar, fechaCorta, fichasHallazgos, guardarHallazgo, guardarVulnerabilidad,
-  ligar, normalizarTexto, posiblesDuplicados, rutaModulo, siguienteCodigo, subirEvidencia,
+  ligar, normalizarTexto, posiblesDuplicados, siguienteCodigo, subirEvidencia,
   MdesrError, type DimensionPestel, type FichaJson, type Hallazgo, type ModuloOrigen, type TipoDato, type Vulnerabilidad,
 } from "@/lib/mdesr";
+import { rutaPaso } from "@/lib/proyectoPasos";
 import { CampoArea, Campo, Confirmar, Encabezados, ListaSimple, Requiere15, celda, fila, sedeDeTrabajo, useEjecutar, type PropsPestana } from "./comun";
 
 const TITULOS = [
@@ -69,7 +70,7 @@ export function PestanaHallazgos(props: PropsPestana) {
                       <td className={celda}>{f.controles || "—"}</td>
                       <td className={celda}>{f.vulnerabilidad || "—"}</td>
                       <td className={celda}><NivelBadge nivel={f.nivel} bandas={ctx.biblioteca?.escala?.bandas} /></td>
-                      <td className={celda}>{f.accion || <Link to={rutaModulo("tratamiento", exp.diagnostico.id)} className="text-pn-navy hover:underline">Definir en Tratamiento</Link>}</td>
+                      <td className={celda}>{f.accion || <Link to={rutaPaso(exp.diagnostico.project_id, "tratamiento", exp.diagnostico.id)} className="text-pn-navy hover:underline">Definir en el paso 5 (Tratamiento)</Link>}</td>
                       <td className={celda}>{f.responsable || "—"}</td>
                       <td className={`${celda} whitespace-nowrap`}>{f.plazo ? fechaCorta(f.plazo) : "—"}</td>
                       <td className={celda}>{f.indicador || "—"}</td>
@@ -99,7 +100,7 @@ export function PestanaHallazgos(props: PropsPestana) {
         )}
         <p className="mt-3 text-[12px] text-pn-sub">
           Acción, responsable, plazo e indicador vienen del plan de mejora: se definen en{" "}
-          <Link to={rutaModulo("tratamiento", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">Planes de tratamiento</Link>.
+          <Link to={rutaPaso(exp.diagnostico.project_id, "tratamiento", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">el paso 5: Tratamiento y seguimiento</Link>.
         </p>
       </Tarjeta>
 
@@ -361,7 +362,7 @@ export function FormularioHallazgo({
           {hallazgo && (
             <div className="rounded-md bg-pn-calido px-3 py-2 text-[12px] text-pn-sub">
               {recs ? `Ligado a ${recs} ${recs === 1 ? "recomendación" : "recomendaciones"}.` : "Sin recomendación todavía."} Acción, responsable, plazo e indicador se definen en{" "}
-              <Link to={rutaModulo("tratamiento", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">Planes de tratamiento</Link>.
+              <Link to={rutaPaso(exp.diagnostico.project_id, "tratamiento", exp.diagnostico.id)} className="font-semibold text-pn-navy hover:underline">el paso 5: Tratamiento y seguimiento</Link>.
             </div>
           )}
 

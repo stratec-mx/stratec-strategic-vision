@@ -25,15 +25,6 @@ export const MODULOS: ModuloNav[] = [
   {
     to: "/app/inmuebles", label: "Inmuebles y sedes", d: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
   },
-  {
-    to: "/app/inspecciones", label: "Inspecciones y diagnósticos", d: "M9 3h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 14l2 2 4-4",
-  },
-  {
-    to: "/app/riesgos", label: "Análisis de riesgos", d: "M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM12 8v5M12 16h.01",
-  },
-  {
-    to: "/app/tratamiento", label: "Planes de tratamiento", d: "M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
-  },
   { to: "/app/quotes", label: "Cotizaciones", resource: "quotes", contador: "cotizacionesSinRespuesta", d: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4" },
   { to: "/app/documents", label: "Documentos", resource: "documents", d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" },
   { to: "/app/agenda", label: "Agenda", resource: "agenda", d: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4" },
@@ -46,6 +37,10 @@ export const MODULOS: ModuloNav[] = [
 const OTRAS: Record<string, string> = {
   "/app/pipeline": "Embudo de negociación",
   "/app/messaging": "Mensajería",
+  // Vistas generales de M-DESR: el trabajo de cada diagnóstico está en su proyecto, por pasos.
+  "/app/inspecciones": "Diagnósticos de todos los proyectos",
+  "/app/riesgos": "Riesgos de todos los proyectos",
+  "/app/tratamiento": "Acciones de todos los proyectos",
 };
 
 /** Ruta de navegación para la barra superior: Inicio / Módulo [/ Detalle]. */
