@@ -93,9 +93,9 @@ export const EFECTOS_PESTEL = catalogo<Opcion<"amenaza" | "oportunidad" | "neutr
   { id: "neutral", label: "Neutral" },
 ]);
 export const INCERTIDUMBRES = catalogo<Opcion<"baja" | "media" | "alta">>([
-  { id: "baja", label: "Baja" },
-  { id: "media", label: "Media" },
-  { id: "alta", label: "Alta" },
+  { id: "baja", label: "Bajo" },
+  { id: "media", label: "Medio" },
+  { id: "alta", label: "Alto" },
 ]);
 export const HORIZONTES = catalogo<Opcion<"corto" | "mediano" | "largo">>([
   { id: "corto", label: "Corto plazo" },
@@ -130,10 +130,10 @@ export const TIPOS_HALLAZGO = catalogo<Opcion<"vulnerabilidad_observada" | "incu
 ]);
 
 export const SEVERIDADES = catalogo<Opcion<"baja" | "media" | "alta" | "critica">>([
-  { id: "baja", label: "Baja" },
-  { id: "media", label: "Media" },
-  { id: "alta", label: "Alta" },
-  { id: "critica", label: "Crítica" },
+  { id: "baja", label: "Bajo" },
+  { id: "media", label: "Medio" },
+  { id: "alta", label: "Alto" },
+  { id: "critica", label: "Crítico" },
 ]);
 
 export const TIPOS_VULNERABILIDAD = catalogo<Opcion<"fisica" | "organizacional" | "tecnologica" | "procedimental" | "humana" | "entorno">>([
@@ -193,9 +193,9 @@ export const ESTRATEGIAS = catalogo<Opcion<"evitar" | "reducir_probabilidad" | "
 ]);
 
 export const PRIORIDADES = catalogo<Opcion<"alta" | "media" | "baja">>([
-  { id: "alta", label: "Alta" },
-  { id: "media", label: "Media" },
-  { id: "baja", label: "Baja" },
+  { id: "alta", label: "Alto" },
+  { id: "media", label: "Medio" },
+  { id: "baja", label: "Bajo" },
 ]);
 
 export const PLAZOS = catalogo<Opcion<"inmediato" | "corto" | "mediano" | "largo">>([
@@ -250,9 +250,9 @@ export const TIPOS_EVIDENCIA = catalogo<Opcion<"foto" | "video" | "audio" | "doc
 
 /** Confiabilidad de la fuente (C-09). */
 export const CONFIABILIDAD = catalogo<Opcion<"alta" | "media" | "baja">>([
-  { id: "alta", label: "Alta" },
-  { id: "media", label: "Media" },
-  { id: "baja", label: "Baja" },
+  { id: "alta", label: "Alto" },
+  { id: "media", label: "Medio" },
+  { id: "baja", label: "Bajo" },
 ]);
 
 export const TIPOS_FUENTE = catalogo<Opcion<"oficial" | "academica" | "prensa" | "organismo_privado" | "cliente" | "observacion_propia">>([

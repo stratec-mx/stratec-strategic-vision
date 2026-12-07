@@ -233,8 +233,8 @@ export function FormularioHallazgo({
                 <ListaSimple etiqueta="Tipo de hallazgo" valor={h.finding_type} opciones={TIPOS_HALLAZGO}
                   onCambio={(v) => cambiar("finding_type", (v ?? "observacion") as Hallazgo["finding_type"])} />
               </Campo>
-              <Campo etiqueta="Severidad">
-                <ListaSimple etiqueta="Severidad" valor={h.severity} opciones={SEVERIDADES} vacio="Sin severidad"
+              <Campo etiqueta="Riesgo">
+                <ListaSimple etiqueta="Riesgo" valor={h.severity} opciones={SEVERIDADES} vacio="Sin nivel de riesgo"
                   onCambio={(v) => cambiar("severity", v as Hallazgo["severity"])} />
               </Campo>
               <Campo id="h-fecha" etiqueta="Fecha de observación">

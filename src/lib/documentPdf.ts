@@ -690,7 +690,7 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
           { header: "#", width: 30, text: (_r, i) => String(i + 1).padStart(2, "0") },
           { header: "Área", width: 110, text: (r) => r.area, bold: true },
           { header: "Hallazgo", width: CW - 30 - 110 - 78, text: (r) => r.description },
-          { header: "Severidad", width: 78, align: "center", text: () => "", pill: (r) => ({ label: SEVERITY_LABEL[r.severity], rgb: LEVEL_RGB[SEVERITY_TO_LEVEL[r.severity]] }) },
+          { header: "Riesgo", width: 78, align: "center", text: () => "", pill: (r) => ({ label: SEVERITY_LABEL[r.severity], rgb: LEVEL_RGB[SEVERITY_TO_LEVEL[r.severity]] }) },
         ],
         data.findings,
       );

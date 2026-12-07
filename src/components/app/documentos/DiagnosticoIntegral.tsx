@@ -213,8 +213,8 @@ export function HallazgoIntegral({ f, index, onChange, onRemove, areaCampo }: {
         <div className="sm:col-span-4">{areaCampo}</div>
         <div className="sm:col-span-3">
           <Select value={f.severity} onValueChange={(v) => onChange({ severity: v as Finding["severity"] })}>
-            <SelectTrigger className="rounded-none" aria-label="Severidad"><SelectValue /></SelectTrigger>
-            <SelectContent>{(Object.keys(SEVERITY_LABEL) as Finding["severity"][]).map((s) => <SelectItem key={s} value={s}>Severidad {SEVERITY_LABEL[s].toLowerCase()}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="rounded-none" aria-label="Riesgo"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(SEVERITY_LABEL) as Finding["severity"][]).map((s) => <SelectItem key={s} value={s}>Riesgo {SEVERITY_LABEL[s].toLowerCase()}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="sm:col-span-3 flex gap-1 justify-end">
@@ -248,7 +248,7 @@ export function HallazgoIntegral({ f, index, onChange, onRemove, areaCampo }: {
             <Select value={nivel || SIN} onValueChange={(v) => onChange({ level: (v === SIN ? "" : v) as Finding["level"] })}>
               <SelectTrigger className="rounded-none" aria-label="Nivel"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={SIN}><span className="text-steel">Nivel (según severidad)</span></SelectItem>
+                <SelectItem value={SIN}><span className="text-steel">Nivel (según el riesgo)</span></SelectItem>
                 {NIVELES.map((n) => <SelectItem key={n} value={n}>Nivel {RISK_LEVEL_LABEL[n].toLowerCase()}</SelectItem>)}
               </SelectContent>
             </Select>

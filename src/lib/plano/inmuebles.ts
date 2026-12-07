@@ -131,10 +131,10 @@ export interface ElementoMapa extends DatosElemento {
 export const SEVERIDADES = ["baja", "media", "alta", "critica"] as const;
 export type Severidad = (typeof SEVERIDADES)[number];
 export const SEVERIDAD_INFO: Record<Severidad, { etiqueta: string; color: string }> = {
-  baja: { etiqueta: "Baja", color: "#287A59" },
-  media: { etiqueta: "Media", color: "#B7791F" },
-  alta: { etiqueta: "Alta", color: "#C2410C" },
-  critica: { etiqueta: "Crítica", color: "#B42318" },
+  baja: { etiqueta: "Bajo", color: "#287A59" },
+  media: { etiqueta: "Medio", color: "#B7791F" },
+  alta: { etiqueta: "Alto", color: "#C2410C" },
+  critica: { etiqueta: "Crítico", color: "#B42318" },
 };
 
 /**
