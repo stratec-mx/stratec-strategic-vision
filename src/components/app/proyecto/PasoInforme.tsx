@@ -11,7 +11,7 @@ import { Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import { cargarExpediente, type DiagnosticoResumen, type ProyectoVisible } from "@/lib/mdesr";
 import { lineasNoRevisado } from "@/lib/mdesr/omisiones";
 import { DIAGNOSTICO_INTEGRAL_ID, emptyDocumentData, findTemplate } from "@/lib/documentTemplates";
-import { documentoDesdeExpediente } from "@/lib/diagnosticoIntegralDoc";
+import { documentoConRegistroFotografico } from "@/lib/diagnosticoIntegralDoc";
 import { fechaDeMomento } from "@/lib/proyectos";
 import { folioSiguiente, type DocumentoProyecto } from "./informe";
 
@@ -38,7 +38,7 @@ export function PasoInforme({
     setCreando(true);
     try {
       const exp = await cargarExpediente(ctx.sb, diag.id);
-      const data = documentoDesdeExpediente(exp, emptyDocumentData(t));
+      const data = documentoConRegistroFotografico(exp, emptyDocumentData(t));
       const prev = await ctx.sb.from("documents").select("folio").like("folio", `${t.folioPrefix}-%`);
       const folio = folioSiguiente(t.folioPrefix, ((prev.data ?? []) as { folio: string }[]).map((x) => x.folio));
       const { data: fila, error } = await ctx.sb.from("documents")
