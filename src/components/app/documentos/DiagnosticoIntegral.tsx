@@ -27,7 +27,7 @@ import {
   type Action, type DocumentData, type Finding, type IntegralData, type PestelRow, type Risk, type RiskLevel,
 } from "@/lib/documentTemplates";
 import { accionEsObservacion } from "@/lib/documentPdf";
-import { documentoDesdeExpediente, tieneListas } from "@/lib/diagnosticoIntegralDoc";
+import { documentoConRegistroFotografico, tieneListas } from "@/lib/diagnosticoIntegralDoc";
 
 type Patch = (fn: (d: DocumentData) => DocumentData) => void;
 
@@ -409,7 +409,7 @@ export function TraerDelDiagnostico({ data, onAplicar }: { data: DocumentData; o
     setError(null);
     try {
       const exp = await cargarExpediente(clienteMdesr(), elegido);
-      onAplicar(documentoDesdeExpediente(exp, data), `Se trajeron los datos de ${exp.diagnostico.code}. Revisa y ajusta el texto antes de entregar.`);
+      onAplicar(documentoConRegistroFotografico(exp, data), `Se trajeron los datos de ${exp.diagnostico.code}. Revisa y ajusta el texto antes de entregar.`);
       setAbierto(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo leer el diagnóstico.");

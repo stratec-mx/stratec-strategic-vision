@@ -10,10 +10,14 @@ import {
   SEVERITY_LABEL, PRIORITY_LABEL, TERM_LABEL, VERDICT_LABEL, RISK_LEVEL_LABEL, LEVEL_RGB, SEVERITY_TO_LEVEL,
   PROBABILITY_LABEL, IMPACT_LABEL, riskScore, riskLevel,
   type Action, type Block, type Finding, type Risk,
-  bloqueVisible, numeraEnTitulo, numerarApartados,
+  bloqueVisible, numeraEnTitulo, numerarApartados, photoLogConFotos,
 } from "@/lib/documentTemplates";
 import { AVISO_OBSERVACION, AVISO_PESTEL, CIRCULACION, DIMENSIONES_PESTEL, GIROS, MODULOS_INTEGRALES, TIPOS_DATO, INCERTIDUMBRES } from "@/lib/mdesr/catalogos";
 import { PIPC_TEMPLATE_ID } from "@/lib/pipc/plantilla";
+import {
+  NOTA_REGISTRO, cargarFotosRegistro, dibujarRegistroFotografico, filasRegistro, fotosParaDibujo, idsRegistro, quitarExcluidas,
+  type CargarFoto, type FotoCargada, type ResultadoFoto,
+} from "@/lib/registroFotograficoPdf";
 
 type RGB = [number, number, number];
 
@@ -25,6 +29,8 @@ export interface DocumentPdfInput {
   /** Anexos que se dibujan al final, antes del pie de página (por ejemplo, el plano del inmueble). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jsPDF sin tipos.
   anexos?: (doc: any, folio: string) => Promise<void>;
+  /** Carga las fotos del registro fotográfico al generar (URL firmada de la evidencia). Sin él, van como "Foto no disponible". */
+  cargarFoto?: CargarFoto;
 }
 
 export const documentFileName = (i: Pick<DocumentPdfInput, "template" | "folio" | "client">) =>
@@ -58,6 +64,7 @@ const tieneContenido = (b: Block, data: DocumentData) => {
   if (b.type === "actions") return data.actions.length > 0;
   if (b.type === "pestel") return (data.integral?.pestel.length ?? 0) > 0;
   if (b.type === "ficha_integral") return false; // va en la ficha del documento
+  if (b.type === "photos") return photoLogConFotos(data.photoLog).length > 0;
   return true;
 };
 
@@ -111,7 +118,16 @@ const VERDICT_RGB: Record<string, RGB> = {
 };
 
 async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fileName: string }> {
-  const { template, folio, data, client } = input;
+  const { template, folio, client } = input;
+  // Fotos del registro fotográfico: se cargan primero. Las que ya no se pueden
+  // publicar salen del registro antes de decidir qué apartados se imprimen.
+  const fotosCargadas: Map<string, ResultadoFoto> = apartadosImpresos(template, input.data).some((a) => a.b.type === "photos" && a.conContenido)
+    ? await cargarFotosRegistro(idsRegistro(filasRegistro(input.data.photoLog)), input.cargarFoto)
+    : new Map();
+  const data: DocumentData = fotosCargadas.size
+    ? { ...input.data, photoLog: quitarExcluidas(input.data.photoLog, fotosCargadas) }
+    : input.data;
+  const fotos: Map<string, FotoCargada | null> = fotosParaDibujo(fotosCargadas);
   const jsPDF = await loadJsPdf();
   const mark = await loadImageDataUrl("/brand/stratec-mark-white.png");
 
@@ -233,6 +249,7 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
 
   // Índice: se numera cada apartado que se va a imprimir (los subapartados no van en el índice)
   const printable = apartadosImpresos(template, data);
+  const filasFotos = printable.some((a) => a.b.type === "photos" && a.conContenido) ? filasRegistro(data.photoLog) : [];
 
   font("helvetica", "bold", 8);
   color(NAVY);
@@ -682,6 +699,9 @@ async function buildDocumentPdf(input: DocumentPdfInput): Promise<{ doc: any; fi
       planDeMejora(data.actions);
     } else if (b.type === "pestel") {
       tablaPestel();
+    } else if (b.type === "photos") {
+      nota(NOTA_REGISTRO);
+      dibujarRegistroFotografico({ doc, x: M, ancho: CW, getY: () => y, setY: (v) => { y = v; }, ensure }, filasFotos, fotos);
     } else if (b.type === "text") {
       richText(data.sections[b.key] ?? "");
     } else if (b.type === "findings") {

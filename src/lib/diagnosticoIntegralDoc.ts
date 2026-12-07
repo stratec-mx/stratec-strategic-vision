@@ -292,3 +292,42 @@ export function documentoDesdeExpediente(exp: Expediente, actual: DocumentData):
 /** El documento ya tiene listas capturadas que "Traer del diagnóstico" reemplazaría. */
 export const tieneListas = (d: Pick<DocumentData, "findings" | "risks" | "actions" | "integral">) =>
   d.findings.length > 0 || d.risks.length > 0 || d.actions.length > 0 || (d.integral?.pestel.length ?? 0) > 0;
+
+// ── Registro fotográfico ────────────────────────────────────────────────────
+import { fichaHallazgo, fechaFoto, fotosHallazgos, type Evidencia } from "@/lib/mdesr";
+import type { PhotoItem, PhotoLogEntry } from "@/lib/documentTemplates";
+
+const aFoto = (ev: Evidencia, previas: Map<string, boolean>): PhotoItem => ({
+  evidenceId: ev.id,
+  date: fechaFoto(ev),
+  caption: (ev.description ?? "").trim(),
+  include: previas.get(ev.id) ?? true,
+});
+
+/**
+ * Registro fotográfico del documento: por hallazgo con fotos, las de antes
+ * (evidencia del hallazgo) y las de después (cierre de sus acciones). Guarda
+ * solo ids y leyendas; conserva qué fotos se habían quitado en el documento.
+ */
+export function registroFotograficoDesdeExpediente(exp: Expediente, previo: PhotoLogEntry[] = []): PhotoLogEntry[] {
+  const previas = new Map(previo.flatMap((e) => [...e.before, ...e.after]).map((p) => [p.evidenceId, p.include]));
+  return fotosHallazgos(exp)
+    .filter((f) => f.antes.length > 0 || f.despues.length > 0)
+    .map((f) => {
+      const h = exp.hallazgos.find((x) => x.id === f.findingId)!;
+      const ficha = fichaHallazgo(exp, h.id);
+      return {
+        findingId: h.id,
+        code: h.code,
+        title: h.title,
+        severity: h.severity ?? (ficha.nivel ? NIVEL_A_SEVERIDAD[ficha.nivel] : "media"),
+        before: f.antes.map((ev) => aFoto(ev, previas)),
+        after: f.despues.map((ev) => aFoto(ev, previas)),
+      };
+    });
+}
+
+/** documentoDesdeExpediente más el registro fotográfico. */
+export function documentoConRegistroFotografico(exp: Expediente, actual: DocumentData): DocumentData {
+  return { ...documentoDesdeExpediente(exp, actual), photoLog: registroFotograficoDesdeExpediente(exp, actual.photoLog ?? []) };
+}

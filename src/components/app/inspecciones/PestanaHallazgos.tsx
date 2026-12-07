@@ -1,7 +1,7 @@
 // Hallazgos con su ficha completa (enfoque criminológico) y su formulario.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Camera, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Aviso, BotonSecundario, NivelBadge, Tarjeta, Vacio } from "@/components/app/mdesr/ui";
 import {
   AYUDAS, AVISO_ETICA, DIMENSIONES_PESTEL, MODULOS_ORIGEN, PREFIJOS, SEVERIDADES, TIPOS_DATO, TIPOS_EVIDENCIA, TIPOS_HALLAZGO,
-  TIPOS_VULNERABILIDAD, asegurarArea, borrar, desligar, fechaCorta, fichasHallazgos, guardarHallazgo, guardarVulnerabilidad,
+  TIPOS_VULNERABILIDAD, asegurarArea, borrar, conteoFotos, desligar, fechaCorta, fichasHallazgos, guardarHallazgo, guardarVulnerabilidad,
   ligar, normalizarTexto, posiblesDuplicados, siguienteCodigo, subirEvidencia,
   MdesrError, type DimensionPestel, type FichaJson, type Hallazgo, type ModuloOrigen, type TipoDato, type Vulnerabilidad,
 } from "@/lib/mdesr";
@@ -29,6 +29,7 @@ export function PestanaHallazgos(props: PropsPestana) {
   const [aBorrar, setABorrar] = useState<Hallazgo | null>(null);
   const fichas = useMemo(() => fichasHallazgos(exp), [exp]);
   const duplicados = useMemo(() => posiblesDuplicados(exp.hallazgos), [exp.hallazgos]);
+  const fotos = useMemo(() => conteoFotos(exp), [exp]);
   const codigo = (id: string) => exp.hallazgos.find((h) => h.id === id)?.code ?? "";
 
   return (
@@ -62,6 +63,13 @@ export function PestanaHallazgos(props: PropsPestana) {
                         <div className="font-mono font-semibold text-pn-texto">{f.codigo}</div>
                         <div className="min-w-[160px] text-pn-texto">{f.titulo}</div>
                         <div className="text-[11px] text-pn-sub">{TIPOS_HALLAZGO.label(h.finding_type)}</div>
+                        {(fotos[f.id]?.antes || fotos[f.id]?.despues) ? (
+                          <div className="mt-1 flex items-center gap-1 text-[11px] text-pn-sub"
+                            title="Fotos para el registro fotográfico: antes (del hallazgo) y después (del cierre de sus acciones). No cuenta fotos retiradas ni con datos personales.">
+                            <Camera className="h-3 w-3" aria-hidden />
+                            <span>Antes {fotos[f.id].antes} · Después {fotos[f.id].despues}</span>
+                          </div>
+                        ) : null}
                       </td>
                       <td className={celda}>{f.area || "—"}</td>
                       <td className={celda}>{f.amenaza || "—"}</td>
