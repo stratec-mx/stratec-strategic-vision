@@ -66,7 +66,7 @@ export const ChatLauncher = () => {
       )}
 
       {!abierto && (
-        <div className="fixed right-[28px] bottom-[96px] z-[810] flex flex-col items-end gap-2">
+        <div className="chat-lanzador fixed right-[28px] bottom-[96px] z-[810] flex flex-col items-end gap-2">
           {aviso && !SIN_AVISO_EN.some((r) => r.test(pathname)) && (
             <div className="relative max-w-[240px] rounded-2xl rounded-br-md bg-white ring-1 ring-navy/10 shadow-xl px-4 py-3 pr-8 text-[0.98rem] text-navy animate-in fade-in slide-in-from-bottom-2">
               <button type="button" onClick={cerrarAviso} aria-label="Cerrar aviso" className="absolute top-1.5 right-1.5 p-1 text-steel hover:text-navy">

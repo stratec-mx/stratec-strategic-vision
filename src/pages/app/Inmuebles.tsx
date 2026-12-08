@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Building2, ChevronRight, Cloud, CloudOff, FileText, FolderOpen, HardDrive, Loader2, Map as MapaIcono, Moon, PencilRuler, Plus, Sun, X } from "lucide-react";
+import { Building2, Check, ChevronRight, Cloud, CloudOff, FileText, FolderOpen, HardDrive, Layers, Loader2, Map as MapaIcono, Maximize2, Minimize2, Moon, PencilRuler, Plus, Sun, Undo2, X } from "lucide-react";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
@@ -33,6 +33,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { PdfPreviewDialog, type PdfPreview } from "@/components/app/PdfPreviewDialog";
 import { previewPlanoPdf, TIPO_DOCUMENTO_ETIQUETA, type TipoDocumentoPlano } from "@/lib/plano/planoPdf";
 import { CroquisEditor } from "@/components/plano/CroquisEditor";
+import { BarraTrabajo } from "@/components/plano/BarraTrabajo";
+import { ajustarAEsquina, type AccionTrabajo, colocarConConfirmacion, estaColocando } from "@/lib/plano/trabajoMapa";
 
 const AYUDA_MAPA: Partial<Record<HerramientaMapa, string>> = {
   ubicar: "Toca el mapa donde está el inmueble.",
@@ -141,11 +143,16 @@ export default function Inmuebles() {
   const esAncho = useEsAncho();
   const [nivelCajon, setNivelCajon] = usePreferencia<NivelCajon>("inmuebles.cajon", "medio");
   const [arrastrandoElemento, setArrastrandoElemento] = useState(false);
+  // Modo de trabajo: el inmueble abierto ocupa toda la pantalla, con barras de herramientas (se recuerda).
+  const [trabajo, setTrabajo] = usePreferencia("inmuebles.trabajo", true);
+  // En teléfono, colocar es tocar y confirmar: aquí queda el punto tocado hasta "Confirmar ubicación".
+  const [pendiente, setPendiente] = useState<{ clase: "elemento" | "hallazgo"; tipo: TipoSimbolo; lngLat: LngLat } | null>(null);
+  const [altoCajonVisible, setAltoCajonVisible] = useState(ALTO_CERRADO);
   // En teléfono, el mapa llena lo que queda de la pantalla hasta el cajón cerrado.
   const cajaMapa = useRef<HTMLDivElement>(null);
   const [altoMapaMovil, setAltoMapaMovil] = useState<number | null>(null);
   useEffect(() => {
-    if (esAncho) return setAltoMapaMovil(null);
+    if (esAncho || (trabajo && selId)) return setAltoMapaMovil(null);
     const medir = () => {
       const el = cajaMapa.current;
       if (!el || !el.offsetParent) return;
@@ -155,7 +162,7 @@ export default function Inmuebles() {
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, [esAncho, vista, selId, elementoSel, hallazgoSel]);
+  }, [esAncho, vista, selId, elementoSel, hallazgoSel, trabajo]);
   const [pestana, setPestana] = usePreferencia<SeccionExterior>("inmuebles.pestana", "datos");
   // Proyectos del panel (solo lectura) y filtro de la cartera por proyecto ("" = todos).
   const [proyectos, setProyectos] = useState<ProyectoPlano[] | null>(null);
@@ -194,6 +201,19 @@ export default function Inmuebles() {
   const mapa = useRef<MapaHandle>(null);
 
   const sel = datos.inmuebles.find((i) => i.id === selId) ?? null;
+  const enTrabajo = !!sel && trabajo;
+  // La app no debe hacer zoom del navegador al trabajar con los dedos sobre el mapa.
+  useEffect(() => {
+    if (!enTrabajo) return;
+    document.body.classList.add("trabajo-activo");
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const antes = meta?.content ?? "";
+    if (meta) meta.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+    return () => {
+      document.body.classList.remove("trabajo-activo");
+      if (meta) meta.content = antes;
+    };
+  }, [enTrabajo]);
   // En el mapa: los del proyecto elegido (y el que está abierto).
   const visibles = useMemo(
     () => (filtroProyecto ? datos.inmuebles.filter((i) => i.proyectoId === filtroProyecto || i.id === selId) : datos.inmuebles),
@@ -400,21 +420,70 @@ export default function Inmuebles() {
       cambiar((i) => ({ ...i, ubicacion: { lng: p[0], lat: p[1], fecha: new Date().toISOString() } }));
       setHerramienta("navegar");
     } else if (herramienta === "hallazgo") {
-      const id = nuevoId("h");
-      cambiar((i) => ({ ...i, hallazgos: [...(i.hallazgos ?? []), { id, titulo: "", fecha: new Date().toISOString(), lng: p[0], lat: p[1], fotos: [], estado: "propuesta" }] }));
-      setHallazgoSel(id);
-      setHerramienta("navegar");
+      if (colocarConConfirmacion(esAncho)) return setPendiente({ clase: "hallazgo", tipo: "riesgo_puntual", lngLat: p });
+      ponerHallazgo(p);
     } else if (herramienta === "medidas") {
       setInicioMedidas(p);
     } else if (herramienta === "vertices") {
       setRecorrido((r) => [...r, { lng: p[0], lat: p[1], origen: "manual" }]);
     } else if (herramienta.startsWith("simbolo:")) {
       const tipo = herramienta.slice(8) as TipoSimbolo;
-      const id = nuevoId("x");
-      cambiar((i) => ({ ...i, elementos: [...i.elementos, { id, tipo, lng: p[0], lat: p[1], ...(tipo === "camara" ? { camara: { ...CAMARA_INICIAL } } : {}) }] }));
-      setElementoSel(id);
-      setHerramienta("navegar");
+      // Una cámara cerca de una esquina del predio se pega a la esquina.
+      const q = tipo === "camara" ? ajustarAEsquina(p, esquinasPredio) : p;
+      if (colocarConConfirmacion(esAncho)) return setPendiente({ clase: "elemento", tipo, lngLat: q });
+      ponerElemento(tipo, q);
     }
+  };
+  const esquinasPredio: LngLat[] = (sel?.perimetro ?? []).map((v) => [v.lng, v.lat]);
+  const ponerHallazgo = (p: LngLat) => {
+    const id = nuevoId("h");
+    cambiar((i) => ({ ...i, hallazgos: [...(i.hallazgos ?? []), { id, titulo: "", fecha: new Date().toISOString(), lng: p[0], lat: p[1], fotos: [], estado: "propuesta" }] }));
+    setHallazgoSel(id);
+    setPendiente(null);
+    setHerramienta("navegar");
+  };
+  const ponerElemento = (tipo: TipoSimbolo, p: LngLat) => {
+    const id = nuevoId("x");
+    cambiar((i) => ({ ...i, elementos: [...i.elementos, { id, tipo, lng: p[0], lat: p[1], ...(tipo === "camara" ? { camara: { ...CAMARA_INICIAL } } : {}) }] }));
+    setElementoSel(id);
+    setPendiente(null);
+    setHerramienta("navegar");
+  };
+  const confirmarPendiente = () => {
+    if (!pendiente) return;
+    if (pendiente.clase === "hallazgo") ponerHallazgo(pendiente.lngLat);
+    else ponerElemento(pendiente.tipo, pendiente.lngLat);
+  };
+  // Al cambiar de herramienta se descarta el punto sin confirmar.
+  useEffect(() => setPendiente(null), [herramienta]);
+
+  // Barra de herramientas del modo de trabajo.
+  const alAccion = (a: AccionTrabajo) => {
+    if (a === "navegar") cambiarHerramienta("navegar");
+    else if (a === "camara") cambiarHerramienta("simbolo:camara");
+    else if (a === "hallazgo") cambiarHerramienta("hallazgo");
+    else if (a === "contorno") cambiarHerramienta((sel?.perimetro.length ?? 0) >= 3 ? "editar" : "vertices");
+    else if (a === "elemento") {
+      cambiarHerramienta("navegar");
+      abrirPestana("elementos");
+    } else if (a === "ubicacion") {
+      if (!("geolocation" in navigator)) return setAvisoMapa("Este equipo no da la ubicación.");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => mapa.current?.volarA([pos.coords.longitude, pos.coords.latitude], 19),
+        (e) => (e.code === e.PERMISSION_DENIED ? setAyudaGps(true) : setAvisoMapa("No se pudo obtener tu ubicación. Intenta al aire libre.")),
+        { enableHighAccuracy: true, timeout: 15000 },
+      );
+    }
+  };
+  const alClicVacio = () => {
+    setHallazgoSel(null);
+    setLadoSel(null);
+    if (!esAncho) setNivelCajon("cerrado");
+  };
+  // Cambia entre los fondos disponibles (mapa de calles y satélite).
+  const siguienteFondo = () => {
+    const k = fondos.findIndex((f) => f.id === fondo);
+    cambiarFondo(fondos[(k + 1) % fondos.length].id);
   };
 
   // ── Edición del predio con el dedo ──
@@ -634,9 +703,63 @@ export default function Inmuebles() {
     </nav>
   );
 
+  const chipGuardado = (
+    <span
+      role="status"
+      title={estadoGuardado.detalle}
+      className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${estadoGuardado.alerta ? "border-[#F3C98B] bg-[#FFF7E8] text-[#7A4B00]" : "border-pn-borde bg-white text-pn-sub"}`}
+    >
+      <estadoGuardado.icono className={`h-3 w-3 ${estadoGuardado.icono === Loader2 ? "animate-spin" : ""}`} aria-hidden /> <span className={enTrabajo ? "hidden sm:inline" : ""}>{estadoGuardado.texto}</span>
+    </span>
+  );
+  const selectorVista = (compacto: boolean) => (
+    <div className="flex rounded-md border border-pn-borde bg-white p-0.5" role="tablist" aria-label="Vista">
+      {([["mapa", "Exterior (mapa)", "Exterior", MapaIcono], ["croquis", "Croquis interior", "Interior", PencilRuler]] as const).map(([v, t, corto, Icono]) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={vista === v}
+          aria-label={compacto ? t : undefined}
+          onClick={() => setVista(v)}
+          className={`flex min-h-[40px] items-center gap-1.5 rounded px-2.5 py-2 text-[13px] font-medium sm:px-3 ${vista === v ? "bg-pn-navy text-white" : "text-pn-texto hover:bg-pn-calido"}`}
+        >
+          <Icono className="h-4 w-4" /> {compacto ? <span className="hidden sm:inline">{corto}</span> : t}
+        </button>
+      ))}
+    </div>
+  );
+  const botonBarra = "flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-md border border-pn-borde bg-white px-2.5 text-[13px] font-medium text-pn-texto hover:bg-pn-calido";
+  const fondoActual = fondos.find((f) => f.id === fondo);
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={enTrabajo ? "modo-trabajo fixed inset-0 z-40 flex flex-col gap-2 bg-[#EEF1F4] p-2" : "flex flex-col gap-3"}>
+      {enTrabajo && sel && (
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-pn-borde bg-white p-1.5 shadow-sm">
+          <button type="button" onClick={() => setTrabajo(false)} aria-label="Salir de pantalla completa" title="Salir de pantalla completa" className={botonBarra}>
+            <Minimize2 className="h-4 w-4" />
+          </button>
+          <div className="min-w-0 flex-1 px-1">
+            <div className="truncate text-[13.5px] font-semibold leading-tight text-pn-texto">{sel.nombre}</div>
+            <div className="truncate text-[11.5px] leading-tight text-pn-sub">{[sel.municipio, vista === "mapa" ? "Exterior" : "Croquis interior"].filter(Boolean).join(" · ")}</div>
+          </div>
+          {/* En teléfono el estado del guardado solo sale si hay un problema, para dejar lugar al nombre. */}
+          <div className={estadoGuardado.alerta ? "" : "hidden sm:block"}>{chipGuardado}</div>
+          {selectorVista(true)}
+          {vista === "mapa" && fondos.length > 1 && (
+            <button type="button" onClick={siguienteFondo} aria-label={`Capas: ${fondoActual?.etiqueta ?? "Mapa"}`} title="Cambiar entre mapa y satélite" className={botonBarra}>
+              <Layers className="h-4 w-4" /> <span className="hidden sm:inline">{fondoActual?.etiqueta ?? "Mapa"}</span>
+            </button>
+          )}
+          <button type="button" onClick={() => restaurarVersion("deshacer")} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" className={botonBarra}>
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => setDocAbierto(true)} aria-label="Documento" title="Documento del plano" className={botonBarra}>
+            <FileText className="h-4 w-4" /> <span className="hidden md:inline">Documento</span>
+          </button>
+        </div>
+      )}
+      <div className={enTrabajo ? "hidden" : "flex flex-wrap items-center justify-between gap-2"}>
         <div className="flex flex-wrap items-center gap-2">
           <VolverAlProyecto className="mr-2" />
           <button
@@ -650,33 +773,17 @@ export default function Inmuebles() {
             Inmuebles ({datos.inmuebles.length})
           </button>
           {migas}
-          <span
-            role="status"
-            title={estadoGuardado.detalle}
-            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${estadoGuardado.alerta ? "border-[#F3C98B] bg-[#FFF7E8] text-[#7A4B00]" : "border-pn-borde bg-white text-pn-sub"}`}
-          >
-            <estadoGuardado.icono className={`h-3 w-3 ${estadoGuardado.icono === Loader2 ? "animate-spin" : ""}`} aria-hidden /> {estadoGuardado.texto}
-          </span>
+          {chipGuardado}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sel && (<>
+          <button type="button" onClick={() => setTrabajo(true)} className="flex items-center gap-1.5 rounded-md border border-pn-navy bg-pn-navy px-3 py-2 text-[13px] font-medium text-white hover:opacity-90">
+            <Maximize2 className="h-4 w-4" /> Pantalla completa
+          </button>
           <button type="button" onClick={() => setDocAbierto(true)} className="flex items-center gap-1.5 rounded-md border border-pn-borde bg-white px-3 py-2 text-[13px] font-medium text-pn-texto hover:bg-pn-calido">
             <FileText className="h-4 w-4" /> Documento
           </button>
-          <div className="flex rounded-md border border-pn-borde bg-white p-0.5" role="tablist" aria-label="Vista">
-            {([["mapa", "Exterior (mapa)", MapaIcono], ["croquis", "Croquis interior", PencilRuler]] as const).map(([v, t, Icono]) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={vista === v}
-                onClick={() => setVista(v)}
-                className={`flex items-center gap-1.5 rounded px-3 py-2 text-[13px] font-medium ${vista === v ? "bg-pn-navy text-white" : "text-pn-texto hover:bg-pn-calido"}`}
-              >
-                <Icono className="h-4 w-4" /> {t}
-              </button>
-            ))}
-          </div>
+          {selectorVista(false)}
           </>)}
         </div>
       </div>
@@ -752,12 +859,12 @@ export default function Inmuebles() {
 
       {/* En teléfono, las pestañas van en una fila con nombre; en computadora, en la columna junto al panel. */}
 
-      <div className={vista === "mapa" ? "flex flex-col gap-3 lg:flex-row" : "hidden"}>
+      <div className={vista !== "mapa" ? "hidden" : enTrabajo ? "flex min-h-0 flex-1 flex-col gap-2 lg:flex-row" : "flex flex-col gap-3 lg:flex-row"}>
         <aside
           aria-label="Inmuebles registrados"
           aria-hidden={!verLista || undefined}
           ref={(el) => el && (verLista ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
-          className={`hidden shrink-0 rounded-md bg-white transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:block lg:h-[calc(100dvh-230px)] ${
+          className={`${enTrabajo ? "!hidden" : ""} hidden shrink-0 rounded-md bg-white transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:block lg:h-[calc(100dvh-230px)] ${
             verLista ? "w-56 overflow-y-auto border border-pn-borde opacity-100" : "-mr-3 w-0 overflow-hidden border-0 opacity-0"
           }`}
         >
@@ -771,9 +878,9 @@ export default function Inmuebles() {
         </aside>
         <div
           ref={cajaMapa}
-          style={altoMapaMovil ? { height: altoMapaMovil } : undefined}
-          className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
-          {!verLista && (
+          style={enTrabajo ? (esAncho ? undefined : { marginBottom: ALTO_CERRADO - 4 }) : altoMapaMovil ? { height: altoMapaMovil } : undefined}
+          className={`relative w-full overflow-hidden rounded-md border border-pn-borde lg:w-auto lg:min-w-0 lg:flex-1 ${enTrabajo ? "min-h-0 flex-1 lg:h-full" : "h-[58vh] min-h-[340px] lg:h-[calc(100dvh-230px)]"}`}>
+          {!verLista && !enTrabajo && (
             <BotonPanel direccion="derecha" etiqueta="Mostrar la lista de inmuebles" onClick={() => setVerLista(true)} className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
           )}
           <MapaInmuebles
@@ -801,7 +908,18 @@ export default function Inmuebles() {
             onElegirVertice={setVerticeSel}
             onRutaDibujada={alRutaDibujada}
             onElegirElemento={setElementoSel}
-            onMoverElemento={(id, p) => cambiar((i) => ({ ...i, elementos: i.elementos.map((e) => (e.id === id ? { ...e, lng: p[0], lat: p[1] } : e)) }))}
+            onMoverElemento={(id, p) =>
+              cambiar((i) => ({
+                ...i,
+                elementos: i.elementos.map((e) => {
+                  if (e.id !== id) return e;
+                  const q = e.tipo === "camara" ? ajustarAEsquina(p, esquinasPredio) : p;
+                  return { ...e, lng: q[0], lat: q[1] };
+                }),
+              }))
+            }
+            onClicVacio={alClicVacio}
+            pendiente={pendiente}
             onCamara={(id, c) => cambiar((i) => ({ ...i, elementos: i.elementos.map((e) => (e.id === id && e.camara ? { ...e, camara: { ...e.camara, ...c } } : e)) }))}
             onElegirLado={(i) => setLadoSel((l) => (l === i ? null : i))}
             hallazgoSel={hallazgoSel}
@@ -809,7 +927,7 @@ export default function Inmuebles() {
           />
 
           {/* Fondo: mapa de calles (OpenStreetMap) o satélite (Esri, solo en pantalla) */}
-          <div className="absolute bottom-9 left-2 flex flex-wrap gap-1">
+          <div className={`absolute flex flex-wrap gap-1 ${enTrabajo ? "left-2 top-2" : "bottom-9 left-2"}`}>
           {sel?.elementos.some((e) => e.camara) && (
             <button
               type="button"
@@ -821,7 +939,7 @@ export default function Inmuebles() {
               {vision === "dia" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />} {vision === "dia" ? "Día" : "Noche"}
             </button>
           )}
-          {fondos.length > 1 && (
+          {fondos.length > 1 && !enTrabajo && (
             <div className="flex flex-wrap rounded-md border border-pn-borde bg-white p-0.5 shadow-sm" role="group" aria-label="Fondo del mapa">
               {fondos.map((f) => (
                 <button
@@ -843,10 +961,33 @@ export default function Inmuebles() {
             </div>
           )}
 
+          {/* Herramientas del modo de trabajo: columna a la izquierda en computadora */}
+          {enTrabajo && esAncho && (
+            <BarraTrabajo herramienta={herramienta} vertical onAccion={alAccion} className="absolute left-2 top-1/2 z-10 -translate-y-1/2" />
+          )}
+
+          {/* Teléfono: el punto tocado espera "Confirmar ubicación" */}
+          {pendiente && (
+            <div className="absolute inset-x-2 bottom-2 z-20 flex items-center gap-2 rounded-xl border border-pn-borde bg-white p-2 shadow-lg">
+              <button type="button" onClick={() => setPendiente(null)} className="h-11 flex-1 rounded-lg border border-pn-borde text-[14px] font-medium text-pn-texto">
+                Cancelar
+              </button>
+              <button type="button" onClick={confirmarPendiente} className="flex h-11 flex-[2] items-center justify-center gap-1.5 rounded-lg bg-[#287A59] text-[14px] font-semibold text-white">
+                <Check className="h-4 w-4" /> Confirmar ubicación
+              </button>
+            </div>
+          )}
+
           {/* Ayuda de la herramienta activa */}
           {(AYUDA_MAPA[herramienta] || herramienta.startsWith("simbolo:")) && (
             <div className="absolute left-2 right-12 top-2 flex items-start justify-between gap-2 rounded-md bg-pn-navy/95 px-3 py-2 text-[13px] text-white shadow sm:right-auto sm:max-w-md">
-              <span>{herramienta.startsWith("simbolo:") ? `Toca el mapa donde va: ${SIMBOLOS[herramienta.slice(8) as TipoSimbolo].etiqueta.toLowerCase()}.` : AYUDA_MAPA[herramienta]}</span>
+              <span>
+                {pendiente
+                  ? "Revisa el punto. Toca otro lugar para moverlo o confirma."
+                  : herramienta.startsWith("simbolo:")
+                    ? `Toca el mapa donde va: ${SIMBOLOS[herramienta.slice(8) as TipoSimbolo].etiqueta.toLowerCase()}.${herramienta === "simbolo:camara" ? " Cerca de una esquina se pega a ella." : ""}`
+                    : AYUDA_MAPA[herramienta]}
+              </span>
               <button type="button" onClick={() => setHerramienta("navegar")} className="shrink-0 rounded bg-white/15 px-2 py-0.5 text-[12px]">
                 {herramienta === "editar" ? "Listo" : "Cancelar"}
               </button>
@@ -933,7 +1074,7 @@ export default function Inmuebles() {
           )}
 
           {/* Edición: borrar el vértice elegido */}
-          {(herramienta === "editar" || herramienta === "navegar") && verticeSel !== null && sel && (
+          {herramienta === "editar" && verticeSel !== null && sel && (
             <div className="absolute inset-x-2 bottom-16 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pn-borde bg-white/95 p-3 shadow-lg sm:left-auto sm:w-[340px] sm:max-w-[calc(100%-1rem)]">
               <span className="text-[13px] font-semibold text-pn-texto">
                 Vértice {verticeSel + 1} <span className="font-normal text-pn-sub">· Supr lo borra</span>
@@ -1052,22 +1193,35 @@ export default function Inmuebles() {
               <aside
                 aria-hidden={!verLateral || undefined}
                 ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
-                className={`shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:h-[calc(100dvh-230px)] ${
+                className={`shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${enTrabajo ? "lg:h-full" : "lg:h-[calc(100dvh-230px)]"} ${
                   verLateral ? "w-[320px] overflow-y-auto opacity-100" : "-ml-3 w-0 overflow-hidden opacity-0"
                 }`}
               >
                 <div className="w-[320px]">{contenido}</div>
               </aside>
             );
-          const colocando = herramienta.startsWith("simbolo:");
+          const colocando = estaColocando(herramienta);
           const seccion = sel ? SECCIONES_EXTERIOR.find((x) => x.id === pestana)?.etiqueta : "Cartera";
           return (
+            <>
+            {enTrabajo && !pendiente && altoCajonVisible < window.innerHeight * 0.7 && (
+              <BarraTrabajo
+                herramienta={herramienta}
+                vertical={false}
+                onAccion={alAccion}
+                className="fixed left-1/2 z-[45] -translate-x-1/2"
+                style={{ bottom: altoCajonVisible + 8 }}
+              />
+            )}
             <CajonInferior
               nivel={nivelCajon}
               setNivel={setNivelCajon}
-              plegado={colocando || arrastrandoElemento}
+              plegado={colocando || arrastrandoElemento || !!pendiente}
+              onAlto={setAltoCajonVisible}
               resumen={
-                colocando
+                herramienta === "hallazgo"
+                  ? "Toca el mapa donde está el hallazgo"
+                  : colocando
                   ? `Toca el mapa donde va: ${SIMBOLOS[herramienta.slice(8) as TipoSimbolo].etiqueta.toLowerCase()}`
                   : sel
                     ? `${seccion} · ${sel.nombre}`
@@ -1077,11 +1231,13 @@ export default function Inmuebles() {
             >
               {contenido}
             </CajonInferior>
+            </>
           );
         })()}
       </div>
 
       {vista === "croquis" && sel && (
+        <div className={enTrabajo ? "min-h-0 flex-1 overflow-auto rounded-md bg-white p-2" : "contents"}>
         <CroquisEditor
           key={sel.id}
           croquis={sel.croquis}
@@ -1095,6 +1251,7 @@ export default function Inmuebles() {
             setHallazgoSel(id);
           }}
         />
+        </div>
       )}
     </div>
   );

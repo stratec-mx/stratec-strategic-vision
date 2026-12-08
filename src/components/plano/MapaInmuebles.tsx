@@ -36,6 +36,8 @@ export interface MapaHandle {
 }
 
 interface Props {
+  /** Elemento por colocar (teléfono): se ve en el mapa hasta que se confirma. */
+  pendiente?: { tipo: TipoSimbolo; lngLat: LngLat } | null;
   /** Empieza o termina el arrastre de un elemento o de la punta de una cámara (para bajar el cajón en teléfono). */
   onArrastrando?: (activo: boolean) => void;
   inmuebles: Inmueble[];
@@ -54,6 +56,8 @@ interface Props {
   onErrorFondo(mensaje: string): void;
   onElegirInmueble(id: string): void;
   onClicMapa(p: LngLat): void;
+  /** Clic en el mapa vacío (sin herramienta): cierra la ficha abierta. */
+  onClicVacio?(): void;
   /** Edición del predio con el dedo: mover, insertar y elegir (para borrar) un vértice. */
   verticeSel: number | null;
   onMoverVertice(i: number, p: LngLat): void;
@@ -85,6 +89,8 @@ function flechaRuta(): ImageData {
   g.fill();
   return g.getImageData(0, 0, 24, 24);
 }
+
+const elementoMarcadorMarker = (el: HTMLElement) => new maplibregl.Marker({ element: el });
 
 function elementoMarcador(html: string, clase: string): HTMLDivElement {
   const el = document.createElement("div");
@@ -319,6 +325,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       else if (h === "navegar" && e.originalEvent.target === map.getCanvas()) {
         cb.current.onElegirElemento(null);
         cb.current.onElegirVertice(null);
+        const enLado = map.getLayer("predio-toque") && map.queryRenderedFeatures(e.point, { layers: ["predio-toque"] }).length;
+        if (!enLado) cb.current.onClicVacio?.();
       }
     });
 
@@ -563,9 +571,10 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       }
     }
 
-    // Edición del predio: un punto por vértice (arrastrar, o tocar para elegirlo) y un "+" a la mitad
-    // de cada lado (con "Mover vértices" en todos; si no, en los lados del vértice elegido). Las esquinas se arrastran también sin entrar a ese modo.
-    if (sel && (herramienta === "editar" || herramienta === "navegar") && sel.perimetro.length >= 3) {
+    // Edición del predio, solo en "Editar contorno": un punto por vértice (arrastrar, o tocar para elegirlo)
+    // y un "+" a la mitad de cada lado. Fuera de ese modo el contorno es solo línea, para que las manijas
+    // no estorben al poner cámaras en las esquinas.
+    if (sel && herramienta === "editar" && sel.perimetro.length >= 3) {
       const per = sel.perimetro;
       per.forEach((v, i) => {
         poner(
@@ -643,6 +652,28 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       );
     }
 
+    // Elemento por colocar: se ve dónde quedará antes de confirmar.
+    const pend = props.pendiente;
+    if (pend) {
+      poner(
+        "pendiente",
+        pend.lngLat,
+        () => elementoMarcadorMarker(elementoMarcador("", "plano-simbolo plano-pendiente")),
+        (m) => {
+          m.setLngLat(pend.lngLat);
+          const el = m.getElement();
+          const def = SIMBOLOS[pend.tipo];
+          el.style.background = def?.color ?? "#667085";
+          if (el.dataset.tipo !== pend.tipo) {
+            el.dataset.tipo = pend.tipo;
+            const svg = iconoSvg(pend.tipo, 16);
+            if (svg) el.innerHTML = svg;
+            else el.textContent = def?.glifo ?? "?";
+          }
+        },
+      );
+    }
+
     // Etiqueta de cada lado del predio con su colindancia.
     if (sel && sel.perimetro.length >= 3 && herramienta !== "editar") {
       const ls = lados(sel.perimetro.map((v) => [v.lng, v.lat]));
@@ -682,7 +713,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
         marcadores.current.delete(clave);
       }
     }
-  }, [inmuebles, sel, selCompleto, elementoSel, ladoSel, herramienta, listo, verticeSel, props.hallazgoSel]);
+  }, [inmuebles, sel, selCompleto, elementoSel, ladoSel, herramienta, listo, verticeSel, props.hallazgoSel, props.pendiente]);
 
   // ── Navegación tipo Prezi (F-15) ──
   useImperativeHandle(

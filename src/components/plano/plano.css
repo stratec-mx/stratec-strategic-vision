@@ -133,3 +133,48 @@
 .plano-hallazgo-sel .plano-hallazgo-rombo {
   box-shadow: 0 0 0 3px #f59e0b;
 }
+
+/* En pantallas táctiles, las manijas del contorno son más grandes (solo existen en "Editar contorno"). */
+@media (pointer: coarse) {
+  .plano-vertice {
+    width: 40px;
+    height: 40px;
+    font: 700 13px/34px system-ui, sans-serif;
+  }
+  .plano-medio {
+    width: 32px;
+    height: 32px;
+    font: 700 20px/31px system-ui, sans-serif;
+  }
+}
+/* Modo de trabajo: sin zoom accidental del navegador al tocar dos veces, ni al escribir en un campo (iOS
+   acerca la página si la letra del campo es menor de 16 px). */
+.modo-trabajo {
+  touch-action: manipulation;
+}
+@media (max-width: 1023px) {
+  .modo-trabajo input,
+  .modo-trabajo select,
+  .modo-trabajo textarea {
+    font-size: 16px;
+  }
+}
+/* Elemento por colocar: late hasta que se confirma su ubicación. */
+.plano-pendiente {
+  box-shadow: 0 0 0 4px rgba(196, 160, 74, 0.55);
+  animation: plano-late 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes plano-late {
+  50% {
+    box-shadow: 0 0 0 9px rgba(196, 160, 74, 0.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plano-pendiente {
+    animation: none;
+  }
+}
+
+/* En el modo de trabajo del mapa, el asistente no tapa las herramientas. */
+body.trabajo-activo .chat-lanzador { display: none; }

@@ -15,11 +15,13 @@ interface Props {
   /** Va fija arriba del contenido (p. ej. las pestañas). */
   cabecera?: ReactNode;
   children: ReactNode;
+  /** Avisa el alto que tiene a la vista (para acomodar lo que va encima, como la barra de herramientas). */
+  onAlto?: (px: number) => void;
 }
 
 const altoVentana = () => (typeof window === "undefined" ? 800 : window.innerHeight);
 
-export function CajonInferior({ nivel, setNivel, plegado = false, resumen, cabecera, children }: Props) {
+export function CajonInferior({ nivel, setNivel, plegado = false, resumen, cabecera, children, onAlto }: Props) {
   const visible = nivelVisible(nivel, plegado);
   const [alto, setAlto] = useState(() => altoCajon(visible, altoVentana()));
   const arrastre = useRef<{ y0: number; alto0: number; t: number; y: number; movio: boolean } | null>(null);
@@ -32,6 +34,8 @@ export function CajonInferior({ nivel, setNivel, plegado = false, resumen, cabec
     window.addEventListener("resize", alGirar);
     return () => window.removeEventListener("resize", alGirar);
   }, [visible]);
+
+  useEffect(() => onAlto?.(alto), [alto, onAlto]);
 
   const abierto = visible !== "cerrado";
   const etiqueta = abierto ? "Ocultar panel" : "Mostrar panel";
