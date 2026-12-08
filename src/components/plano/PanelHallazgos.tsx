@@ -70,7 +70,7 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
                     <span className={etiqueta}>Título</span>
                     <input value={h.titulo} onChange={(e) => cambiarH(h.id, { titulo: e.target.value })} placeholder="Ej. Extintor vencido y obstruido" className={campo} autoFocus={!h.titulo} />
                   </label>
-                  <FotosElemento fotos={h.fotos} cambiar={(fotos) => cambiarH(h.id, { fotos })} />
+                  <FotosElemento fotos={h.fotos} cambiar={(fotos) => cambiarH(h.id, { fotos })} descripcion={`Hallazgo del plano · ${h.titulo.trim() || "sin título"}`} />
                   <div>
                     <span className={etiqueta}>Riesgo</span>
                     <div className="grid grid-cols-4 gap-1" role="group" aria-label="Riesgo">

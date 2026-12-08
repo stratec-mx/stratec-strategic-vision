@@ -200,7 +200,7 @@ export function FichaElemento({ tipo, datos, cambiar, onHallazgo }: { tipo: Tipo
           className={campo}
         />
       </label>
-      <FotosElemento fotos={datos.fotos ?? []} cambiar={(fotos) => cambiar({ fotos })} />
+      <FotosElemento fotos={datos.fotos ?? []} cambiar={(fotos) => cambiar({ fotos })} descripcion={`Plano · ${defSimbolo(tipo).etiqueta}${datos.nota ? ` · ${datos.nota}` : ""}`} />
       {onHallazgo && (
         <button type="button" onClick={onHallazgo} className="flex items-center justify-center gap-1.5 rounded-md border border-[#F1C5C0] bg-white px-3 py-2 text-[13px] font-medium text-pn-alerta">
           <Flag className="h-4 w-4" /> Marcar hallazgo en este elemento

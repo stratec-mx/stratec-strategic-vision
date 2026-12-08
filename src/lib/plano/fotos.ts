@@ -11,6 +11,8 @@ export interface FotoRef {
   personas: boolean;
   lng?: number;
   lat?: number;
+  /** Evidencia del expediente (tabla evidence) cuando la foto se anexó al diagnóstico. */
+  evidenciaId?: string;
   /** Fotos de ejemplo incluidas en el prototipo (archivo público, no del usuario). */
   url?: string;
 }
@@ -62,12 +64,20 @@ export const leerFoto = (id: string) => operar<Blob | undefined>("readonly", (s)
 export const borrarFoto = (id: string) => operar("readwrite", (s) => s.delete(id));
 
 /** Ubicación aproximada del momento, si el equipo la da rápido (no bloquea la captura). */
-export function ubicacionRapida(): Promise<{ lng: number; lat: number } | null> {
+export function ubicacionRapida(espera = 5000): Promise<{ lng: number; lat: number } | null> {
   return new Promise((ok) => {
     if (!("geolocation" in navigator)) return ok(null);
+    // Si nadie contesta el permiso de ubicación, el navegador no avisa nunca: la foto se guarda igual sin ubicación.
+    const t = setTimeout(() => ok(null), espera);
     navigator.geolocation.getCurrentPosition(
-      (p) => ok({ lng: p.coords.longitude, lat: p.coords.latitude }),
-      () => ok(null),
+      (p) => {
+        clearTimeout(t);
+        ok({ lng: p.coords.longitude, lat: p.coords.latitude });
+      },
+      () => {
+        clearTimeout(t);
+        ok(null);
+      },
       { enableHighAccuracy: false, maximumAge: 120000, timeout: 4000 },
     );
   });

@@ -2,7 +2,9 @@
 // Dibujo en SVG con coordenadas en metros; funciona con ratón y con el dedo.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { AppWindow, ChevronDown, DoorOpen, Fence, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Layers, AppWindow, ChevronDown, DoorOpen, Fence, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { MenuTipo } from "./MenuTipo";
+import { IconoAbertura } from "./IconoAbertura";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
 import {
@@ -58,10 +60,10 @@ const AYUDA: Record<string, string> = {
   seleccionar: "Toca un muro, espacio, puerta o símbolo para editarlo. Arrastrar con un clic desplaza la vista. Para mover un muro o un espacio completo, dale doble clic (o mantenlo presionado) y arrástralo; con Shift eliges varios espacios y los mueves juntos.",
   muro: "Toca para empezar y otra vez en cada esquina. Puedes escribir el largo y pulsar Enter. Al tocar una esquina existente el tramo termina. Doble toque o Esc para terminar.",
   divisoria: "Delimita pasillos, zonas o cajones de estacionamiento donde no hay muro. Se traza igual que un muro: toca en cada esquina. Divide los espacios, pero no lleva puertas ni ventanas.",
-  puerta: "Elige el tipo de puerta junto al botón y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
+  puerta: "Elige el tipo de puerta en el botón con flecha y toca un muro para ponerla. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
   ventana: "Toca un muro para poner una ventana. Toca una puerta o ventana existente para editarla, o arrástrala a lo largo de su muro.",
   barandal: "Traza el barandal igual que un muro: toca en cada esquina (balcón, mezanine, cubo de escalera). Puedes escribir el largo y pulsar Enter. Doble toque o Esc para terminar.",
-  escalera: "Elige el tipo junto al botón y toca dónde va. Después gírala con el círculo azul y elige a qué nivel llega.",
+  escalera: "Elige el tipo en el botón con flecha y toca dónde va. Después gírala con el círculo azul y elige a qué nivel llega.",
   ruta: "Toca cada punto de la ruta de evacuación, en orden hacia la salida. Doble toque o “Terminar ruta” para cerrar.",
 };
 
@@ -787,26 +789,25 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     </button>
   );
 
-  /** Botón de herramienta con su lista de variantes (funciona igual con el dedo). */
+  /** Un solo botón con flecha: despliega los tipos y, al elegir uno, activa la herramienta. */
   const botonConTipo = <T extends string>(
-    h: HerramientaCroquis, etiqueta: string, icono: React.ReactNode, valor: T, opciones: readonly T[], etiquetas: Record<T, string>, cambiar: (v: T) => void, aria: string,
+    h: HerramientaCroquis, icono: React.ReactNode, valor: T, opciones: readonly T[], etiquetas: Record<T, string>, cambiar: (v: T) => void, aria: string,
+    iconos?: (v: T) => React.ReactNode,
   ) => (
-    <div key={h} className="flex shrink-0">
-      {boton(h, etiqueta, icono, true)}
-      <select
-        aria-label={aria}
-        value={valor}
-        onChange={(e) => {
-          cambiar(e.target.value as T);
-          elegir(h);
-        }}
-        className={`-ml-px max-w-[11rem] rounded-r-md border px-1.5 text-[12.5px] ${herramienta === h ? "border-pn-navy bg-[#E8EEF6] text-pn-texto" : "border-pn-borde bg-white text-pn-sub"}`}
-      >
-        {opciones.map((o) => (
-          <option key={o} value={o}>{etiquetas[o]}</option>
-        ))}
-      </select>
-    </div>
+    <MenuTipo<T>
+      key={h}
+      valor={valor}
+      opciones={opciones}
+      etiquetas={etiquetas}
+      icono={icono}
+      iconos={iconos}
+      activo={herramienta === h}
+      aria={aria}
+      onElegir={(v) => {
+        cambiar(v);
+        elegir(h);
+      }}
+    />
   );
 
   const previo = dibujaTramos(herramienta) && cadena && cursor && dist(cadena, cursor.p) > 0.04 ? { desde: cadena, hasta: cursor.p } : null;
@@ -819,10 +820,10 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
           {boton("seleccionar", "Seleccionar", <MousePointer2 className="h-4 w-4" />)}
           {boton("muro", "Muro", <PenLine className="h-4 w-4" />)}
           {boton("divisoria", "Línea divisoria", <span aria-hidden className="block w-4 border-t-2 border-dashed border-current" />)}
-          {botonConTipo<SubtipoPuerta>("puerta", "Puerta", <DoorOpen className="h-4 w-4" />, clasePuerta, SUBTIPOS_PUERTA, ETIQUETA_ABERTURA, setClasePuerta, "Tipo de puerta")}
+          {botonConTipo<SubtipoPuerta>("puerta", <DoorOpen className="h-4 w-4" />, clasePuerta, SUBTIPOS_PUERTA, ETIQUETA_ABERTURA, setClasePuerta, "Tipo de puerta", (v) => <IconoAbertura clase={v} />)}
           {boton("ventana", "Ventana", <AppWindow className="h-4 w-4" />)}
           {boton("barandal", "Barandal", <Fence className="h-4 w-4" />)}
-          {botonConTipo("escalera", "Escalera", <span className="text-[15px] leading-none">⌸</span>, tipoEscalera, TIPOS_ESCALERA, ETIQUETA_ESCALERA, setTipoEscalera, "Tipo de escalera, rampa o elevador")}
+          {botonConTipo("escalera", <span className="text-[15px] leading-none">⌸</span>, tipoEscalera, TIPOS_ESCALERA, ETIQUETA_ESCALERA, setTipoEscalera, "Tipo de escalera, rampa o elevador")}
           {boton("ruta", "Ruta", <Route className="h-4 w-4" />)}
           <button
             type="button"
@@ -922,6 +923,20 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
           </svg>
           {verSatelite && (
             <span className="pointer-events-none absolute bottom-1 left-1 max-w-[70%] truncate rounded bg-white/80 px-1.5 text-[10px] text-pn-sub">Imagen: {ATRIBUCION_ESRI.replace("Source: ", "")}</span>
+          )}
+
+          {/* Capas: el fondo satelital del predio se prende y apaga a la vista */}
+          {teselas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSatelite(!satelite)}
+              aria-pressed={satelite}
+              aria-label={`Capas: ${satelite ? "satélite" : "solo plano"}`}
+              title={satelite ? "Quitar el fondo satelital" : "Poner el fondo satelital"}
+              className={`absolute left-2 top-2 z-10 flex min-h-[40px] items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium shadow-sm ${satelite ? "border-pn-navy bg-pn-navy text-white" : "border-pn-borde bg-white text-pn-texto"}`}
+            >
+              <Layers className="h-4 w-4" aria-hidden /> {satelite ? "Satélite" : "Plano"}
+            </button>
           )}
 
           {/* Controles sobre el lienzo */}

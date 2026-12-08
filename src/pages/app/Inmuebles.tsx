@@ -34,6 +34,10 @@ import { PdfPreviewDialog, type PdfPreview } from "@/components/app/PdfPreviewDi
 import { previewPlanoPdf, TIPO_DOCUMENTO_ETIQUETA, type TipoDocumentoPlano } from "@/lib/plano/planoPdf";
 import { CroquisEditor } from "@/components/plano/CroquisEditor";
 import { BarraTrabajo } from "@/components/plano/BarraTrabajo";
+import { ListaElementosMapa } from "@/components/plano/ListaElementosMapa";
+import type { FilaLista } from "@/lib/plano/listaElementos";
+import { ExpedienteContexto, diagnosticoParaEvidencia, type EstadoExpediente } from "@/lib/plano/expediente";
+import { listarDiagnosticos, subirEvidencia } from "@/lib/mdesr/consultas";
 import { ajustarAEsquina, type AccionTrabajo, colocarConConfirmacion, estaColocando } from "@/lib/plano/trabajoMapa";
 
 const AYUDA_MAPA: Partial<Record<HerramientaMapa, string>> = {
@@ -202,6 +206,40 @@ export default function Inmuebles() {
 
   const sel = datos.inmuebles.find((i) => i.id === selId) ?? null;
   const enTrabajo = !!sel && trabajo;
+  // Diagnóstico del proyecto del inmueble: ahí se anexa la evidencia fotográfica.
+  const proyectoSel = sel?.proyectoId ?? null;
+  const [expediente, setExpediente] = useState<EstadoExpediente>({ estado: "sin_proyecto" });
+  useEffect(() => {
+    if (!proyectoSel) return setExpediente({ estado: "sin_proyecto" });
+    let vivo = true;
+    setExpediente({ estado: "buscando" });
+    listarDiagnosticos(sb, { projectId: proyectoSel })
+      .then((lista) => {
+        if (!vivo) return;
+        const d = diagnosticoParaEvidencia(lista);
+        if (!d) return setExpediente({ estado: "sin_diagnostico" });
+        setExpediente({
+          estado: "listo",
+          codigo: d.code,
+          subir: async (archivo, personas, descripcion) =>
+            (
+              await subirEvidencia(sb, {
+                projectId: d.project_id,
+                assessmentId: d.id,
+                file: archivo,
+                evidence_type: "foto",
+                description: descripcion,
+                contains_personal_data: personas,
+                captured_at: new Date(archivo.lastModified).toISOString(),
+              })
+            ).id,
+        });
+      })
+      .catch(() => vivo && setExpediente({ estado: "error" }));
+    return () => {
+      vivo = false;
+    };
+  }, [proyectoSel]);
   // La app no debe hacer zoom del navegador al trabajar con los dedos sobre el mapa.
   useEffect(() => {
     if (!enTrabajo) return;
@@ -480,6 +518,18 @@ export default function Inmuebles() {
     setLadoSel(null);
     if (!esAncho) setNivelCajon("cerrado");
   };
+  // Desde la lista sobre el mapa: centra el mapa en el elemento y abre su ficha.
+  const irAFila = (f: FilaLista) => {
+    cambiarHerramienta("navegar");
+    mapa.current?.volarA([f.lng, f.lat], 20.5);
+    if (f.clase === "hallazgo") {
+      setElementoSel(null);
+      setHallazgoSel(f.id);
+    } else {
+      setHallazgoSel(null);
+      setElementoSel(f.id);
+    }
+  };
   // Cambia entre los fondos disponibles (mapa de calles y satélite).
   const siguienteFondo = () => {
     const k = fondos.findIndex((f) => f.id === fondo);
@@ -733,6 +783,7 @@ export default function Inmuebles() {
   const fondoActual = fondos.find((f) => f.id === fondo);
 
   return (
+    <ExpedienteContexto.Provider value={expediente}>
     <div className={enTrabajo ? "modo-trabajo fixed inset-0 z-40 flex flex-col gap-2 bg-[#EEF1F4] p-2" : "flex flex-col gap-3"}>
       {enTrabajo && sel && (
         <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-pn-borde bg-white p-1.5 shadow-sm">
@@ -927,7 +978,9 @@ export default function Inmuebles() {
           />
 
           {/* Fondo: mapa de calles (OpenStreetMap) o satélite (Esri, solo en pantalla) */}
-          <div className={`absolute flex flex-wrap gap-1 ${enTrabajo ? "left-2 top-2" : "bottom-9 left-2"}`}>
+          {sel && !enTrabajo && <ListaElementosMapa inm={sel} onElegir={irAFila} className="!absolute left-2 top-2 z-20" />}
+          <div className={`absolute z-20 flex flex-wrap items-start gap-1 ${enTrabajo ? "left-2 top-2" : "bottom-9 left-2"}`}>
+          {sel && enTrabajo && <ListaElementosMapa inm={sel} onElegir={irAFila} />}
           {sel?.elementos.some((e) => e.camara) && (
             <button
               type="button"
@@ -980,7 +1033,7 @@ export default function Inmuebles() {
 
           {/* Ayuda de la herramienta activa */}
           {(AYUDA_MAPA[herramienta] || herramienta.startsWith("simbolo:")) && (
-            <div className="absolute left-2 right-12 top-2 flex items-start justify-between gap-2 rounded-md bg-pn-navy/95 px-3 py-2 text-[13px] text-white shadow sm:right-auto sm:max-w-md">
+            <div className="absolute left-2 right-12 top-2 z-20 flex items-start justify-between gap-2 rounded-md bg-pn-navy/95 px-3 py-2 text-[13px] text-white shadow sm:right-auto sm:max-w-md">
               <span>
                 {pendiente
                   ? "Revisa el punto. Toca otro lugar para moverlo o confirma."
@@ -1254,6 +1307,7 @@ export default function Inmuebles() {
         </div>
       )}
     </div>
+    </ExpedienteContexto.Provider>
   );
 }
 

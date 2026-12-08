@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowUpDown, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, RotateCw, Trash2 } from "lucide-react";
+import { MenuTipo } from "./MenuTipo";
+import { IconoAbertura } from "./IconoAbertura";
 import {
   CLASES_ABERTURA, ETIQUETA_ABERTURA, borrarEspacio, ETIQUETA_ESCALERA, TIPOS_ESCALERA, cambiarAbertura, cambiarClaseAbertura,
   cambiarEscalera, cambiarEspacio, cambiarClaseMuro, cambiarGrosor, claseAbertura, claseMuro, escaleraInicial, fijarLargo, largoMuro,
@@ -470,14 +472,18 @@ function Propiedades(p: Props) {
       <>
         {titulo(ETIQUETA_ABERTURA[clase])}
         <div className="mb-2 grid grid-cols-2 gap-2">
-          <label className="col-span-2">
+          <div className="col-span-2">
             <span className={etiqueta}>Tipo</span>
-            <select value={clase} onChange={(e) => aplicarNivel((n) => cambiarClaseAbertura(n, ab.id, e.target.value as ClaseAbertura))} className={campo}>
-              {CLASES_ABERTURA.map((c) => (
-                <option key={c} value={c}>{ETIQUETA_ABERTURA[c]}</option>
-              ))}
-            </select>
-          </label>
+            <MenuTipo<ClaseAbertura>
+              valor={clase}
+              opciones={CLASES_ABERTURA}
+              etiquetas={ETIQUETA_ABERTURA}
+              iconos={(v) => <IconoAbertura clase={v} />}
+              aria="Tipo de abertura"
+              onElegir={(v) => aplicarNivel((n) => cambiarClaseAbertura(n, ab.id, v))}
+              className="w-full justify-between [&>span]:flex-1 [&>span]:text-left"
+            />
+          </div>
           <label className="col-span-2">
             <span className={etiqueta}>Ancho</span>
             <Numero etiquetaAria="Ancho en metros" valor={ab.ancho} min={0.3} onCambio={(v) => aplicarNivel((n) => cambiarAbertura(n, ab.id, { ancho: v }))} sufijo="m" />
