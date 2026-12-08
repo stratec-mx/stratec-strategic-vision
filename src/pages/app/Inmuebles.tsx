@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useGps } from "@/hooks/useGps";
 import { toast } from "sonner";
 import { usePreferencia } from "@/hooks/usePreferencia";
+import { useEsAncho } from "@/hooks/useEsAncho";
+import { CajonInferior } from "@/components/plano/CajonInferior";
+import { ALTO_CERRADO, type NivelCajon } from "@/lib/plano/cajon";
 import { VolverAlProyecto } from "@/components/app/proyecto/VolverAlProyecto";
 import { HistorialCambios } from "@/lib/plano/historial";
 import { BotonBorrar, BotonPanel } from "@/components/plano/BotonesPanel";
@@ -134,6 +137,25 @@ export default function Inmuebles() {
   // Paneles ocultables para dar más espacio al mapa (se recuerdan en este navegador).
   const [verLista, setVerLista] = usePreferencia("inmuebles.lista", true);
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
+  // En teléfono el panel es un cajón inferior encima del mapa; su altura se recuerda.
+  const esAncho = useEsAncho();
+  const [nivelCajon, setNivelCajon] = usePreferencia<NivelCajon>("inmuebles.cajon", "medio");
+  const [arrastrandoElemento, setArrastrandoElemento] = useState(false);
+  // En teléfono, el mapa llena lo que queda de la pantalla hasta el cajón cerrado.
+  const cajaMapa = useRef<HTMLDivElement>(null);
+  const [altoMapaMovil, setAltoMapaMovil] = useState<number | null>(null);
+  useEffect(() => {
+    if (esAncho) return setAltoMapaMovil(null);
+    const medir = () => {
+      const el = cajaMapa.current;
+      if (!el || !el.offsetParent) return;
+      const arriba = el.getBoundingClientRect().top + window.scrollY;
+      setAltoMapaMovil(Math.max(340, window.innerHeight - arriba - ALTO_CERRADO - 8));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [esAncho, vista, selId, elementoSel, hallazgoSel]);
   const [pestana, setPestana] = usePreferencia<SeccionExterior>("inmuebles.pestana", "datos");
   // Proyectos del panel (solo lectura) y filtro de la cartera por proyecto ("" = todos).
   const [proyectos, setProyectos] = useState<ProyectoPlano[] | null>(null);
@@ -544,7 +566,9 @@ export default function Inmuebles() {
   const abrirPestana = useCallback((s: SeccionExterior) => {
     setPestana(s);
     setVerLateral(true);
-  }, [setPestana, setVerLateral]);
+    // En teléfono, si el cajón estaba cerrado, sube a la mitad para que se vea la sección.
+    setNivelCajon((n) => (n === "cerrado" ? "medio" : n));
+  }, [setPestana, setVerLateral, setNivelCajon]);
   useEffect(() => {
     if (elementoSel) abrirPestana("elementos");
   }, [elementoSel, abrirPestana]);
@@ -727,7 +751,6 @@ export default function Inmuebles() {
       </Sheet>
 
       {/* En teléfono, las pestañas van en una fila con nombre; en computadora, en la columna junto al panel. */}
-      {vista === "mapa" && sel && <FilaPestanas pestanas={pestanasExt} activa={pestana} elegir={abrirPestana} />}
 
       <div className={vista === "mapa" ? "flex flex-col gap-3 lg:flex-row" : "hidden"}>
         <aside
@@ -746,7 +769,10 @@ export default function Inmuebles() {
             <ListaInmuebles datos={datos} proyectos={proyectos} selId={selId} elegir={elegirInmueble} agregar={agregarInmueble} compacta />
           </div>
         </aside>
-        <div className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
+        <div
+          ref={cajaMapa}
+          style={altoMapaMovil ? { height: altoMapaMovil } : undefined}
+          className="relative h-[58vh] min-h-[340px] w-full overflow-hidden rounded-md border border-pn-borde lg:h-[calc(100dvh-230px)] lg:w-auto lg:min-w-0 lg:flex-1">
           {!verLista && (
             <BotonPanel direccion="derecha" etiqueta="Mostrar la lista de inmuebles" onClick={() => setVerLista(true)} className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 lg:flex" />
           )}
@@ -766,6 +792,7 @@ export default function Inmuebles() {
               setAvisoMapa(m);
               setFondo("osm");
             }}
+            onArrastrando={setArrastrandoElemento}
             onElegirInmueble={elegirInmueble}
             onClicMapa={alClicMapa}
             verticeSel={verticeSel}
@@ -975,15 +1002,10 @@ export default function Inmuebles() {
           <RielPestanas pestanas={[{ id: "cartera", etiqueta: "Cartera", icono: Building2 }]} activa="cartera" abierto={verLateral} elegir={() => setVerLateral(true)} alternar={setVerLateral} />
         )}
 
-        <aside
-          aria-hidden={!verLateral || undefined}
-          ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
-          className={`w-full shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:h-[calc(100dvh-230px)] ${
-            verLateral ? "lg:w-[320px] lg:overflow-y-auto lg:opacity-100" : "lg:-ml-3 lg:w-0 lg:overflow-hidden lg:opacity-0"
-          }`}
-        >
-          <div className="lg:w-[320px]">
-          <h2 className="mb-2 hidden px-0.5 text-[13px] font-semibold text-pn-texto lg:block">{sel ? SECCIONES_EXTERIOR.find((s) => s.id === pestana)?.etiqueta : "Cartera"}</h2>
+        {(() => {
+          const contenido = (
+            <>
+          {esAncho && <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-pn-texto">{sel ? SECCIONES_EXTERIOR.find((s) => s.id === pestana)?.etiqueta : "Cartera"}</h2>}
           {sel ? (
             <PanelExterior
               inm={sel}
@@ -1023,8 +1045,40 @@ export default function Inmuebles() {
               cargarEjemplos={cargarEjemplos}
             />
           )}
-          </div>
-        </aside>
+            </>
+          );
+          if (esAncho)
+            return (
+              <aside
+                aria-hidden={!verLateral || undefined}
+                ref={(el) => el && (verLateral ? el.removeAttribute("inert") : el.setAttribute("inert", ""))}
+                className={`shrink-0 transition-[width,opacity,margin] duration-300 ease-out motion-reduce:transition-none lg:h-[calc(100dvh-230px)] ${
+                  verLateral ? "w-[320px] overflow-y-auto opacity-100" : "-ml-3 w-0 overflow-hidden opacity-0"
+                }`}
+              >
+                <div className="w-[320px]">{contenido}</div>
+              </aside>
+            );
+          const colocando = herramienta.startsWith("simbolo:");
+          const seccion = sel ? SECCIONES_EXTERIOR.find((x) => x.id === pestana)?.etiqueta : "Cartera";
+          return (
+            <CajonInferior
+              nivel={nivelCajon}
+              setNivel={setNivelCajon}
+              plegado={colocando || arrastrandoElemento}
+              resumen={
+                colocando
+                  ? `Toca el mapa donde va: ${SIMBOLOS[herramienta.slice(8) as TipoSimbolo].etiqueta.toLowerCase()}`
+                  : sel
+                    ? `${seccion} · ${sel.nombre}`
+                    : `Cartera · ${visibles.length} ${visibles.length === 1 ? "inmueble" : "inmuebles"}`
+              }
+              cabecera={sel ? <FilaPestanas pestanas={pestanasExt} activa={pestana} elegir={abrirPestana} /> : undefined}
+            >
+              {contenido}
+            </CajonInferior>
+          );
+        })()}
       </div>
 
       {vista === "croquis" && sel && (

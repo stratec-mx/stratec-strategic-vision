@@ -36,6 +36,8 @@ export interface MapaHandle {
 }
 
 interface Props {
+  /** Empieza o termina el arrastre de un elemento o de la punta de una cámara (para bajar el cajón en teléfono). */
+  onArrastrando?: (activo: boolean) => void;
   inmuebles: Inmueble[];
   sel: Inmueble | null;
   herramienta: HerramientaMapa;
@@ -119,7 +121,22 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 120 }), "bottom-left");
     mapa.current = map;
     // Si el contenedor cambia de tamaño (pestaña oculta, giro del teléfono), el mapa se reacomoda.
-    const ro = new ResizeObserver(() => map.resize());
+    // Si solo cambió porque se abrió o cerró un panel junto al mapa (la ventana es la misma), lo que se ve
+    // se queda en su lugar en la pantalla: sin moverse ni cambiar de zoom.
+    let previo = caja.current.getBoundingClientRect();
+    let ventana = [window.innerWidth, window.innerHeight];
+    const ro = new ResizeObserver(() => {
+      const r = caja.current?.getBoundingClientRect();
+      const mismaVentana = window.innerWidth === ventana[0] && window.innerHeight === ventana[1];
+      map.resize();
+      if (r && mismaVentana && previo.width > 0 && r.width > 0) {
+        const dx = r.left - previo.left + (r.width - previo.width) / 2;
+        const dy = r.top - previo.top + (r.height - previo.height) / 2;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) map.panBy([dx, dy], { animate: false });
+      }
+      if (r) previo = r;
+      ventana = [window.innerWidth, window.innerHeight];
+    });
     ro.observe(caja.current);
 
     map.on("error", (e) => {
@@ -423,8 +440,15 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
   const arrastrando = useRef(new Set<string>());
   /** Mientras se arrastra un marcador, no se le cambia la posición desde el estado. */
   const vigilarArrastre = (m: maplibregl.Marker, clave: string) => {
-    m.on("dragstart", () => arrastrando.current.add(clave));
-    m.on("dragend", () => arrastrando.current.delete(clave));
+    const deElemento = clave.startsWith("el:") || clave.startsWith("punta:");
+    m.on("dragstart", () => {
+      arrastrando.current.add(clave);
+      if (deElemento) cb.current.onArrastrando?.(true);
+    });
+    m.on("dragend", () => {
+      arrastrando.current.delete(clave);
+      if (deElemento) cb.current.onArrastrando?.(false);
+    });
     return m;
   };
   const { inmuebles } = props;
