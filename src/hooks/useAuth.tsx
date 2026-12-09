@@ -93,6 +93,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
+    // Red de seguridad: si la red o la sesión no responden, no dejar la pantalla en
+    // "Verificando acceso…". Se vuelve a armar cada vez que se empieza a verificar.
+    let limite: ReturnType<typeof setTimeout> | undefined;
+    const quitarLimite = () => { if (limite) clearTimeout(limite); limite = undefined; };
+    const armarLimite = () => {
+      quitarLimite();
+      limite = setTimeout(() => { setAccessFailed(true); setLoading(false); setRolesLoaded(true); }, 12000);
+    };
+    armarLimite();
+
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       setUser(s?.user ?? null);
@@ -102,12 +112,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // así no se desmonta el panel ni se pierde lo que estaba en pantalla.
         const mismoUsuario = usuarioActual.current === s.user.id;
         usuarioActual.current = s.user.id;
-        if (!mismoUsuario) setRolesLoaded(false);
+        if (!mismoUsuario) { setRolesLoaded(false); armarLimite(); }
         // Fuera del callback: consultar Supabase dentro de onAuthStateChange bloquea el candado de la
         // sesión (pasa al renovar un token vencido, típico en el teléfono) y el panel se quedaba en
         // "Verificando acceso…" para siempre.
         const uid = s.user.id;
-        setTimeout(() => { void loadAccess(uid); }, 0);
+        setTimeout(() => { void loadAccess(uid).finally(() => { if (!mismoUsuario) quitarLimite(); }); }, 0);
       } else {
         usuarioActual.current = null;
         setRoles([]);
@@ -117,28 +127,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
 
-    // Red de seguridad: si la red o la sesión no responden, no dejar la pantalla en blanco.
-    const limite = setTimeout(() => { setAccessFailed(true); setLoading(false); setRolesLoaded(true); }, 12000);
-
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
         usuarioActual.current = s.user.id;
-        loadAccess(s.user.id).finally(() => { clearTimeout(limite); setLoading(false); });
+        loadAccess(s.user.id).finally(() => { quitarLimite(); setLoading(false); });
       } else {
-        clearTimeout(limite);
+        quitarLimite();
         setRolesLoaded(true);
         setLoading(false);
       }
     }).catch((err) => {
       console.warn("[useAuth] No se pudo leer la sesión:", err instanceof Error ? err.message : err);
-      clearTimeout(limite);
+      quitarLimite();
       setRolesLoaded(true);
       setLoading(false);
     });
 
-    return () => { clearTimeout(limite); sub.subscription.unsubscribe(); };
+    return () => { quitarLimite(); sub.subscription.unsubscribe(); };
   }, [loadAccess]);
 
   const signOut = async () => { await supabase.auth.signOut(); };

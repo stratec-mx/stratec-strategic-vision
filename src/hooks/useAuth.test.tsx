@@ -130,4 +130,26 @@ describe("useAuth: verificación que no responde", () => {
     expect(screen.getByText("fallo:true")).toBeInTheDocument();
     vi.useRealTimers();
   });
+
+  it("si la sesión llega por aviso pero los permisos no responden, tampoco se queda verificando", async () => {
+    vi.useFakeTimers();
+    leerSesion = () => new Promise(() => {});
+    tables.user_roles = undefined as unknown as Res;
+    const original = tables;
+    tables = new Proxy(original, { get: (o, k) => (k === "user_roles" ? new Promise(() => {}) : (o as Record<string, Res>)[k as string]) }) as typeof tables;
+    const Ver = () => {
+      const { loading, accessFailed } = useAuth();
+      return <div>{loading ? "cargando" : `fallo:${String(accessFailed)}`}</div>;
+    };
+    render(<AuthProvider><Ver /></AuthProvider>);
+    await act(async () => { vi.advanceTimersByTime(8000); });
+    act(() => avisarSesion?.("SIGNED_IN", { user: { id: "u9" } }));
+    await act(async () => { vi.advanceTimersByTime(11000); });
+    expect(screen.getByText("cargando")).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(screen.getByText("fallo:true")).toBeInTheDocument();
+    vi.useRealTimers();
+    tables = original;
+  });
 });
+
