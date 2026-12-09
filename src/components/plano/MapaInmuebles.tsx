@@ -2,7 +2,8 @@
 // MapLibre + OpenStreetMap (OpenFreeMap, estilo liberty) + Terra Draw para dibujar con el dedo.
 // Todo es vectorial: el mapa y los trazos no pierden calidad al acercarse (F-15).
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 busca su "worker" junto a su propio archivo; en el sitio empaquetado hay que decirle dónde quedó.
@@ -39,6 +40,8 @@ export interface MapaHandle {
 }
 
 interface Props {
+  /** Botón que va debajo de acercar y alejar (eliminar lo elegido). */
+  controlExtra?: ReactNode;
   /** Elemento por colocar (teléfono): se ve en el mapa hasta que se confirma. */
   pendiente?: { tipo: TipoSimbolo; lngLat: LngLat } | null;
   /** Empieza o termina el arrastre de un elemento o de la punta de una cámara (para bajar el cajón en teléfono). */
@@ -105,6 +108,7 @@ function elementoMarcador(html: string, clase: string): HTMLDivElement {
 export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmuebles(props, ref) {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
+  const [cajaExtra, setCajaExtra] = useState<HTMLDivElement | null>(null);
   const draw = useRef<TerraDraw | null>(null);
   const [listo, setListo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +131,11 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     });
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    // Grupo propio justo debajo del zoom: ahí va el botón de eliminar (se pinta con un portal de React).
+    const grupoExtra = document.createElement("div");
+    grupoExtra.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    map.addControl({ onAdd: () => grupoExtra, onRemove: () => grupoExtra.remove() }, "top-right");
+    setCajaExtra(grupoExtra);
     map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 120 }), "bottom-left");
     mapa.current = map;
     // Si el contenedor cambia de tamaño (pestaña oculta, giro del teléfono), el mapa se reacomoda.
@@ -813,7 +822,8 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
   );
 
   return (
-    <div className="relative h-full w-full">
+    <div className="mapa-inmuebles relative h-full w-full">
+      {cajaExtra && props.controlExtra ? createPortal(props.controlExtra, cajaExtra) : null}
       <div ref={caja} className="h-full w-full" />
       {derechos !== "" || fondo === "google_sat" || fondo === "google_mapa" ? (
         <div className="pointer-events-none absolute bottom-7 right-2 rounded bg-white/90 px-1.5 py-0.5 text-[10.5px] text-[#3C4043]" aria-label="Google Maps">

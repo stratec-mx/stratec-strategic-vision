@@ -48,3 +48,19 @@ export function agruparElementos(inm: Inmueble, busqueda = ""): GrupoLista[] {
   if (hallazgos.length) lista.push({ clave: "hallazgos", tipo: "riesgo_puntual", etiqueta: "Hallazgos", filas: hallazgos });
   return lista;
 }
+
+/** Nombre corto de un elemento o hallazgo del inmueble, igual que en la lista del mapa ("Cámara 3"). */
+export function nombreEnMapa(inm: Inmueble, id: string): string | null {
+  for (const g of agruparElementos(inm)) {
+    const f = g.filas.find((x) => x.id === id);
+    if (f) return f.texto;
+  }
+  const k = (inm.hallazgos ?? []).findIndex((h) => h.id === id);
+  if (k >= 0) return inm.hallazgos![k].titulo.trim() || `Hallazgo ${k + 1}`;
+  return null;
+}
+
+/** ¿Tiene fotos ya subidas como evidencia del diagnóstico? (se conservan al eliminarlo del mapa) */
+export function tieneEvidencias(x: { fotos?: { evidenciaId?: string }[] } | undefined): boolean {
+  return !!x?.fotos?.some((f) => !!f.evidenciaId);
+}

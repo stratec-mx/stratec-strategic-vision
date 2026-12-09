@@ -178,3 +178,17 @@
 
 /* En el modo de trabajo del mapa, el asistente no tapa las herramientas. */
 body.trabajo-activo .chat-lanzador { display: none; }
+
+/* Botón de eliminar bajo el zoom del mapa: mismo cuadro que acercar y alejar. */
+.maplibregl-ctrl-group button.boton-eliminar-mapa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* En pantallas táctiles, los botones del mapa miden al menos 44 px. */
+@media (pointer: coarse) {
+  .mapa-inmuebles .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}

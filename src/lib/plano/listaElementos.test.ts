@@ -37,3 +37,22 @@ describe("lista de elementos del mapa", () => {
     expect(normalizar("  Cámara ÑANDÚ ")).toBe("camara nandu");
   });
 });
+
+describe("nombre para eliminar", () => {
+  it("numera como la lista del mapa y reconoce las evidencias del diagnóstico", async () => {
+    const { nombreEnMapa, tieneEvidencias } = await import("./listaElementos");
+    const inm = {
+      elementos: [
+        { id: "a", tipo: "camara", lng: 0, lat: 0 },
+        { id: "b", tipo: "extintor", lng: 0, lat: 0 },
+        { id: "c", tipo: "camara", lng: 0, lat: 0 },
+      ],
+      hallazgos: [{ id: "h", titulo: "", fecha: "", lng: 0, lat: 0, fotos: [{ evidenciaId: "ev1" }], estado: "propuesta" }],
+    } as unknown as Parameters<typeof nombreEnMapa>[0];
+    expect(nombreEnMapa(inm, "c")).toBe("Cámara 2");
+    expect(nombreEnMapa(inm, "h")).toBe("Hallazgo 1");
+    expect(nombreEnMapa(inm, "x")).toBeNull();
+    expect(tieneEvidencias(inm.hallazgos![0])).toBe(true);
+    expect(tieneEvidencias(inm.elementos[0])).toBe(false);
+  });
+});

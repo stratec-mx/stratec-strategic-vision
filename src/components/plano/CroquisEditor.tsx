@@ -1,14 +1,16 @@
 // Editor del croquis interior por niveles (Documento 04 §5.2).
 // Dibujo en SVG con coordenadas en metros; funciona con ratón y con el dedo.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Layers, AppWindow, ChevronDown, DoorOpen, Fence, Maximize, Moon, MousePointer2, PenLine, Plus, Redo2, Route, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { MenuTipo } from "./MenuTipo";
 import { IconoAbertura } from "./IconoAbertura";
 import type { ModoVision } from "@/lib/plano/camaraOptica";
 import { useHistorial } from "@/hooks/useHistorial";
+import { toast } from "sonner";
+import { BotonEliminar } from "./BotonEliminar";
 import {
-  EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
+  EPS, ETIQUETA_ABERTURA, ETIQUETA_ESCALERA, claseAbertura, claseMuro, GROSOR_INICIAL, SUBTIPOS_PUERTA, TIPOS_ESCALERA, agregarAbertura, agregarEscalera,
   agregarMuro, anguloHacia, asentar, dentro, poligonoEspacio, borrarAbertura, borrarEspacio, borrarEscalera, borrarMuro, cambiarEscalera, deslizarAbertura, dist,
   escaleraInicial, giroConPaso, iman, proyectar, moverVerticesLibre, muroCercano, nuevoId, predioACroquis,
   type Croquis, type Nivel, type P, type ResultadoIman, type SubtipoPuerta, type TipoEscalera,
@@ -381,10 +383,53 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     setSeleccion(null);
   }, [seleccion, nivel, aplicarNivel, aplicarCroquis, variosEspacios, setSeleccion]);
 
+  // Botón rojo bajo acercar y alejar (y Supr): elimina lo elegido, siempre con confirmación y "Deshacer".
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const nombreSeleccion = useMemo(() => {
+    if (!seleccion || !nivel) return null;
+    const { k, id } = seleccion;
+    if (k === "simbolo") {
+      const s = nivel.simbolos.find((x) => x.id === id);
+      if (!s) return null;
+      return `${defSimbolo(s.tipo).etiqueta} ${nivel.simbolos.filter((x) => x.tipo === s.tipo).indexOf(s) + 1}`;
+    }
+    if (k === "abertura") {
+      const a = nivel.aberturas.find((x) => x.id === id);
+      return a ? ETIQUETA_ABERTURA[claseAbertura(a)] : null;
+    }
+    if (k === "escalera") {
+      const e = nivel.escaleras.find((x) => x.id === id);
+      return e ? ETIQUETA_ESCALERA[e.tipo ?? "recta"] : null;
+    }
+    if (k === "muro") {
+      const m = nivel.muros.find((x) => x.id === id);
+      if (!m) return null;
+      const clase = claseMuro(m);
+      return clase === "divisoria" ? "Línea divisoria" : clase === "barandal" ? "Barandal" : "Muro";
+    }
+    if (k === "vertice") return "Esquina y sus muros";
+    if (k === "ruta") return "Ruta de evacuación";
+    if (k === "espacio") return variosEspacios.length > 1 ? `${variosEspacios.length} espacios` : nivel.espacios.find((x) => x.id === id)?.nombre ?? "Espacio";
+    return null;
+  }, [seleccion, nivel, variosEspacios]);
+  const deshacerRef = useRef(hist.deshacer);
+  deshacerRef.current = hist.deshacer;
+  const eliminarSeleccion = useCallback(() => {
+    const nombre = nombreSeleccion;
+    setConfirmarEliminar(false);
+    borrarSeleccion();
+    toast(`Se eliminó: ${nombre ?? "lo elegido"}`, {
+      action: { label: "Deshacer", onClick: () => deshacerRef.current() },
+      duration: 6000,
+    });
+  }, [nombreSeleccion, borrarSeleccion]);
+
   // ── Teclado ──
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      // Con un diálogo abierto (p. ej., la confirmación de eliminar), el teclado es del diálogo.
+      if (t?.closest?.("[role=dialog],[role=alertdialog]")) return;
       const enCampo = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         if (enCampo) return;
@@ -404,9 +449,9 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
         terminarCadena();
         setRuta([]);
         setSeleccion(null);
-      } else if (e.key === "Delete" || e.key === "Backspace") {
+      } else if ((e.key === "Delete" || e.key === "Backspace") && seleccion) {
         e.preventDefault();
-        borrarSeleccion();
+        setConfirmarEliminar(true);
       } else if (e.key === "Enter" && herramienta === "ruta") {
         terminarRuta();
       } else if (cadena && /^[0-9.,]$/.test(e.key)) {
@@ -417,7 +462,7 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [hist, terminarCadena, borrarSeleccion, cadena, herramienta, terminarRuta, setSeleccion]);
+  }, [hist, terminarCadena, seleccion, cadena, herramienta, terminarRuta, setSeleccion]);
 
   // ── Puntero ──
   const mantener = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -958,9 +1003,20 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
                 ? { t: "Ver las cámaras de noche (alcance del infrarrojo)", i: <Moon className="h-4 w-4" />, f: () => setVision("noche"), ok: true }
                 : { t: "Ver las cámaras de día", i: <Sun className="h-4 w-4" />, f: () => setVision("dia"), ok: true },
             ].map((b) => (
-              <button key={b.t} type="button" title={b.t} aria-label={b.t} disabled={!b.ok} onClick={b.f} className="flex h-10 w-10 items-center justify-center rounded-md border border-pn-borde bg-white text-pn-texto shadow-sm disabled:opacity-40">
-                {b.i}
-              </button>
+              <Fragment key={b.t}>
+                <button type="button" title={b.t} aria-label={b.t} disabled={!b.ok} onClick={b.f} className="flex h-10 w-10 items-center justify-center rounded-md border border-pn-borde bg-white text-pn-texto shadow-sm disabled:opacity-40 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
+                  {b.i}
+                </button>
+                {b.t === "Alejar" && (
+                  <BotonEliminar
+                    variante="croquis"
+                    nombre={nombreSeleccion}
+                    confirmando={confirmarEliminar}
+                    setConfirmando={setConfirmarEliminar}
+                    onEliminar={eliminarSeleccion}
+                  />
+                )}
+              </Fragment>
             ))}
           </div>
 

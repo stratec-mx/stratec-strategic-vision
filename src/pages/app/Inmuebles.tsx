@@ -38,6 +38,8 @@ import { ListaElementosMapa } from "@/components/plano/ListaElementosMapa";
 import type { FilaLista } from "@/lib/plano/listaElementos";
 import { ExpedienteContexto, diagnosticoParaEvidencia, type EstadoExpediente } from "@/lib/plano/expediente";
 import { listarDiagnosticos, subirEvidencia } from "@/lib/mdesr/consultas";
+import { BotonEliminar } from "@/components/plano/BotonEliminar";
+import { nombreEnMapa, tieneEvidencias } from "@/lib/plano/listaElementos";
 import { ajustarAEsquina, type AccionTrabajo, colocarConConfirmacion, estaColocando } from "@/lib/plano/trabajoMapa";
 
 const AYUDA_MAPA: Partial<Record<HerramientaMapa, string>> = {
@@ -394,15 +396,49 @@ export default function Inmuebles() {
       if (!sel) return;
       const indice = sel.elementos.findIndex((e) => e.id === id);
       if (indice < 0) return;
-      const elemento = sel.elementos[indice];
+      const nombre = nombreEnMapa(sel, id) ?? SIMBOLOS[sel.elementos[indice].tipo]?.etiqueta ?? "elemento";
       cambiar((x) => ({ ...x, elementos: x.elementos.filter((e) => e.id !== id) }));
       setElementoSel(null);
-      toast(`Se borró: ${SIMBOLOS[elemento.tipo]?.etiqueta ?? "elemento"}`, {
+      toast(`Se eliminó: ${nombre}`, {
         action: { label: "Deshacer", onClick: () => restaurarVersion("deshacer") },
         duration: 6000,
       });
     },
     [sel, cambiar, restaurarVersion],
+  );
+  const borrarHallazgo = useCallback(
+    (id: string) => {
+      if (!sel) return;
+      const nombre = nombreEnMapa(sel, id) ?? "hallazgo";
+      cambiar((x) => ({ ...x, hallazgos: (x.hallazgos ?? []).filter((h) => h.id !== id) }));
+      setHallazgoSel(null);
+      toast(`Se eliminó: ${nombre}`, {
+        action: { label: "Deshacer", onClick: () => restaurarVersion("deshacer") },
+        duration: 6000,
+      });
+    },
+    [sel, cambiar, restaurarVersion],
+  );
+  // Botón rojo bajo el zoom (y Supr): elimina lo elegido en el mapa, siempre con confirmación.
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const idEliminar = elementoSel ?? hallazgoSel;
+  const nombreEliminar = sel && idEliminar ? nombreEnMapa(sel, idEliminar) : null;
+  const avisoEliminar = sel && idEliminar && tieneEvidencias(sel.elementos.find((e) => e.id === idEliminar) ?? sel.hallazgos?.find((h) => h.id === idEliminar))
+    ? "Las fotos que ya se subieron como evidencia del diagnóstico se conservan en el expediente."
+    : undefined;
+  const controlEliminar = (
+    <BotonEliminar
+      variante="mapa"
+      nombre={nombreEliminar}
+      aviso={avisoEliminar}
+      confirmando={confirmarEliminar}
+      setConfirmando={setConfirmarEliminar}
+      onEliminar={() => {
+        setConfirmarEliminar(false);
+        if (elementoSel) borrarElemento(elementoSel);
+        else if (hallazgoSel) borrarHallazgo(hallazgoSel);
+      }}
+    />
   );
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -418,9 +454,10 @@ export default function Inmuebles() {
         return;
       }
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && elementoSel) {
+      if ((e.key === "Delete" || e.key === "Backspace") && (elementoSel || hallazgoSel)) {
+        // Igual que el botón rojo bajo el zoom: siempre pide confirmación.
         e.preventDefault();
-        borrarElemento(elementoSel);
+        setConfirmarEliminar(true);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         restaurarVersion(e.shiftKey ? "rehacer" : "deshacer");
@@ -431,7 +468,7 @@ export default function Inmuebles() {
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [vista, elementoSel, hallazgoSel, ladoSel, esAncho, setNivelCajon, borrarElemento, restaurarVersion]);
+  }, [vista, elementoSel, hallazgoSel, ladoSel, esAncho, setNivelCajon, restaurarVersion]);
 
   const elegirInmueble = useCallback(
     (id: string) => {
@@ -1025,6 +1062,7 @@ export default function Inmuebles() {
             onElegirLado={(i) => setLadoSel((l) => (l === i ? null : i))}
             hallazgoSel={hallazgoSel}
             onElegirHallazgo={setHallazgoSel}
+            controlExtra={controlEliminar}
           />
 
           {/* Fondo: mapa de calles (OpenStreetMap) o satélite (Esri, solo en pantalla) */}
