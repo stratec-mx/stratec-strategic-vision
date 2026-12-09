@@ -43,8 +43,8 @@ type Arrastre =
    * tocan (sin arrastrar) y la herramienta dibuja (muro, línea divisoria, ruta), el toque coloca
    * un punto como si se hubiera tocado el fondo.
    */
-  | { k: "abertura"; id: string; cx: number; cy: number; movio: boolean; coloca: boolean }
-  | { k: "escalera" | "simbolo"; id: string; dx: number; dy: number; cx: number; cy: number; movio: boolean; coloca: boolean }
+  | { k: "abertura"; id: string; cx: number; cy: number; movio: boolean; coloca: boolean; yaElegido?: boolean }
+  | { k: "escalera" | "simbolo"; id: string; dx: number; dy: number; cx: number; cy: number; movio: boolean; coloca: boolean; yaElegido?: boolean }
   | { k: "giro"; id: string; movio: boolean }
   /** Uno o varios espacios completos: se mueven sus esquinas y lo que tienen adentro (símbolos y escaleras). */
   | { k: "espacios"; inicio: P; vertices: Record<string, P>; simbolos: Record<string, P>; escaleras: Record<string, P>; cx: number; cy: number; movio: boolean; tocado: string; shift: boolean }
@@ -523,16 +523,18 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
     }
     // Con muro, línea divisoria o ruta, un toque sin arrastre sigue colocando el punto.
     const coloca = dibujaTramos(herramienta) || herramienta === "ruta";
+    // Si ya estaba elegido, un toque sin arrastre lo deselecciona (al soltar); arrastrarlo no.
+    const yaElegido = !!seleccion && seleccion.k === k && seleccion.id === id;
     if (k === "abertura" && nivel.aberturas.some((a) => a.id === id)) {
       if (!coloca) setSeleccion({ k: "abertura", id });
-      arrastre.current = { k: "abertura", id, cx: e.clientX, cy: e.clientY, movio: false, coloca };
+      arrastre.current = { k: "abertura", id, cx: e.clientX, cy: e.clientY, movio: false, coloca, yaElegido };
       return;
     }
     if (k === "simbolo" || k === "escalera") {
       const obj = k === "simbolo" ? nivel.simbolos.find((s) => s.id === id) : nivel.escaleras.find((s) => s.id === id);
       if (obj) {
         if (!coloca) setSeleccion({ k, id });
-        arrastre.current = { k, id, dx: obj.x - raw.x, dy: obj.y - raw.y, cx: e.clientX, cy: e.clientY, movio: false, coloca };
+        arrastre.current = { k, id, dx: obj.x - raw.x, dy: obj.y - raw.y, cx: e.clientX, cy: e.clientY, movio: false, coloca, yaElegido };
         return;
       }
     }
@@ -758,6 +760,7 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
       if (!(el.k === "espacio" && seleccion?.k === "espacio" && seleccion.id === el.id && variosEspacios.length <= 1)) setSeleccion(el);
     }
     if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio && ar.coloca) colocar(aMundo(e.clientX, e.clientY));
+    if ((ar.k === "abertura" || ar.k === "escalera" || ar.k === "simbolo") && !ar.movio && !ar.coloca && ar.yaElegido) setSeleccion(null);
     if (ar.k === "espacios" && !ar.movio && !ar.shift && variosEspacios.length > 1 && !movibles.includes(ar.tocado)) setSeleccion({ k: "espacio", id: ar.tocado });
     if ((ar.k === "vertice" || ar.k === "muro" || ar.k === "espacios") && ar.movio) aplicarNivel(asentar, { fusionar: true });
   };

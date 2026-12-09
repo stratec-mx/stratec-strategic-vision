@@ -14,7 +14,7 @@ import { aplicarFichaCamara, necesidadCamara, opticaCamara, usarModelo } from "@
 import { LeyendaDori } from "./LeyendaDori";
 import { Apartado } from "./SeccionPlegable";
 import type { SeccionCroquis } from "./secciones";
-import { BotonBorrar } from "./BotonesPanel";
+import { BotonBorrar, BotonCerrarFicha } from "./BotonesPanel";
 import { ModeloParaCono } from "./ModeloParaCono";
 import { LEYENDA_MEDIDAS } from "@/lib/plano/geo";
 import { SIMBOLOS } from "@/lib/plano/simbolos";
@@ -355,7 +355,10 @@ function Propiedades(p: Props) {
   const titulo = (t: string) => (
     <div className="mb-2 flex items-center justify-between gap-2">
       <h3 className="text-[13px] font-semibold text-pn-texto">{t}</h3>
-      <BotonBorrar etiqueta={etiquetaBorrar} title={`${etiquetaBorrar} (Supr) · Deshacer con Ctrl+Z`} onClick={p.borrarSeleccion} tamano="chico" />
+      <span className="flex items-center gap-1">
+        <BotonBorrar etiqueta={etiquetaBorrar} title={`${etiquetaBorrar} (Supr) · Deshacer con Ctrl+Z`} onClick={p.borrarSeleccion} tamano="chico" />
+        <BotonCerrarFicha onClick={() => p.setSeleccion(null)} />
+      </span>
     </div>
   );
   const caja = (hijos: React.ReactNode) => <section className="rounded-md border-2 border-[#1D4ED8]/40 bg-white p-3" aria-label="Lo seleccionado">{hijos}</section>;

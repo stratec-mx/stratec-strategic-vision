@@ -18,6 +18,7 @@ import { CARA_CORTA, carasColindancias, ESTADO_INFO, puntoInmueble, SEVERIDAD_IN
 import { COLOR_RUTA, CONDICION_INFO, SIMBOLOS, type DatosCamara, type TipoSimbolo } from "@/lib/plano/simbolos";
 import { agregarSatelite, llaveEsri, mostrarSatelite } from "@/lib/plano/satelite";
 import { agregarGoogle, derechosGoogle, llaveGoogle, mostrarGoogle } from "@/lib/plano/google";
+import { alternarSeleccion, crearVigiaArrastre } from "@/lib/plano/toque";
 import type { Fondo } from "@/lib/plano/fondos";
 
 maplibregl.setWorkerUrl(urlWorker);
@@ -32,6 +33,8 @@ export interface MapaHandle {
   volarMunicipio(inm: Inmueble): void;
   volarInmueble(inm: Inmueble, viaMunicipio?: boolean): void;
   volarA(p: LngLat, zoom?: number): void;
+  /** Si el punto queda tapado por la hoja inferior (los `tapadoAbajo` px de abajo de la ventana), corre el mapa lo justo para verlo. */
+  mostrarPunto(p: LngLat, tapadoAbajo: number): void;
   centro(): LngLat;
 }
 
@@ -69,7 +72,7 @@ interface Props {
   onCamara(id: string, cambios: Partial<DatosCamara>): void;
   onElegirLado(i: number): void;
   hallazgoSel: string | null;
-  onElegirHallazgo(id: string): void;
+  onElegirHallazgo(id: string | null): void;
 }
 
 const vacio: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -446,6 +449,24 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
   const marcadores = useRef(new Map<string, maplibregl.Marker>());
   const { verticeSel } = props;
   const arrastrando = useRef(new Set<string>());
+  /** El clic que llega al soltar un arrastre no cuenta como toque (no deselecciona). */
+  const vigia = useRef(crearVigiaArrastre());
+  /**
+   * Los toques sobre un marcador también le llegan al mapa: dos toques rápidos sobre un elemento
+   * (elegir y soltar) acercarían el mapa. Mientras dura ese toque se apaga el acercamiento por doble toque.
+   */
+  const pausaZoom = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sinZoomPorToque = (el: HTMLElement) => {
+    const pausar = () => {
+      const m = mapa.current;
+      if (!m) return;
+      m.doubleClickZoom.disable();
+      if (pausaZoom.current) clearTimeout(pausaZoom.current);
+      pausaZoom.current = setTimeout(() => mapa.current?.doubleClickZoom.enable(), 600);
+    };
+    el.addEventListener("touchstart", pausar, { passive: true });
+    el.addEventListener("dblclick", (ev) => ev.stopPropagation());
+  };
   /** Mientras se arrastra un marcador, no se le cambia la posición desde el estado. */
   const vigilarArrastre = (m: maplibregl.Marker, clave: string) => {
     const deElemento = clave.startsWith("el:") || clave.startsWith("punta:");
@@ -455,6 +476,7 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
     });
     m.on("dragend", () => {
       arrastrando.current.delete(clave);
+      vigia.current.termino(clave);
       if (deElemento) cb.current.onArrastrando?.(false);
     });
     return m;
@@ -513,8 +535,14 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           const el = elementoMarcador("", "plano-simbolo");
           el.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            cb.current.onElegirElemento(el.dataset.id!);
+            if (vigia.current.esDeArrastre(`el:${e.id}`)) return;
+            // Tocar el elemento ya elegido lo deselecciona (y cierra su ficha) sin mover el mapa.
+            const id = alternarSeleccion(cb.current.elementoSel, el.dataset.id!);
+            cb.current.onElegirElemento(id);
+            if (!id) cb.current.onClicVacio?.();
           });
+          // Dos toques seguidos alternan la selección; no deben acercar el mapa.
+          sinZoomPorToque(el);
           const m = vigilarArrastre(new maplibregl.Marker({ element: el, draggable: true }), `el:${e.id}`);
           m.on("dragend", () => {
             const ll = m.getLngLat();
@@ -638,8 +666,11 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
           const el = elementoMarcador('<span class="plano-hallazgo-rombo">!</span>', "plano-hallazgo");
           el.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            cb.current.onElegirHallazgo(el.dataset.id!);
+            const id = alternarSeleccion(cb.current.hallazgoSel, el.dataset.id!);
+            cb.current.onElegirHallazgo(id);
+            if (!id) cb.current.onClicVacio?.();
           });
+          sinZoomPorToque(el);
           return new maplibregl.Marker({ element: el, offset: [14, -14] });
         },
         (m) => {
@@ -762,6 +793,16 @@ export const MapaInmuebles = forwardRef<MapaHandle, Props>(function MapaInmueble
       volarA(p, zoom = 20.5) {
         viaje.current++;
         mapa.current?.flyTo({ center: p, zoom, duration: 1800, essential: true });
+      },
+      mostrarPunto(p, tapadoAbajo) {
+        const m = mapa.current;
+        if (!m || m.isMoving()) return;
+        const caja = m.getContainer().getBoundingClientRect();
+        const abajo = Math.min(caja.height, window.innerHeight - tapadoAbajo - caja.top);
+        const arriba = 64; // botones de arriba del mapa
+        const y = m.project(p).y;
+        if (abajo - arriba < 80 || (y >= arriba && y <= abajo - 24)) return;
+        m.panBy([0, y - (arriba + abajo) / 2], { duration: 350 });
       },
       centro() {
         const c = mapa.current?.getCenter();

@@ -15,7 +15,7 @@ import { avisosElemento, CONDICION_INFO, SIMBOLOS, SITUACION_ETIQUETA, type Dato
 import { Glifo, SelectorSimbolos } from "./SelectorSimbolos";
 import { PanelHallazgos } from "./PanelHallazgos";
 import { Apartado } from "./SeccionPlegable";
-import { BotonBorrar } from "./BotonesPanel";
+import { BotonBorrar, BotonCerrarFicha } from "./BotonesPanel";
 import { nuevoId } from "@/lib/plano/croquis";
 import { aplicarFichaCamara, necesidadCamara, opticaCamara, usarModelo } from "@/lib/plano/camaraOptica";
 import { LeyendaDori } from "./LeyendaDori";
@@ -400,6 +400,7 @@ export function PanelExterior(p: Props) {
                   <ZoomIn className="h-3.5 w-3.5" /> Acercar
                 </button>
                 <BotonBorrar etiqueta="Borrar elemento" title="Borrar (Supr) · Deshacer con Ctrl+Z" onClick={() => p.borrarElemento(elSel.id)} tamano="chico" />
+                <BotonCerrarFicha onClick={() => p.setElementoSel(null)} />
               </span>
             </div>
             {elSel.camara && (

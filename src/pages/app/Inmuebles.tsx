@@ -408,6 +408,15 @@ export default function Inmuebles() {
     const tecla = (e: KeyboardEvent) => {
       if (vista !== "mapa") return; // el croquis tiene su propio teclado
       const t = e.target as HTMLElement | null;
+      // Esc deselecciona y cierra la ficha (sin mover el mapa), salvo dentro de un diálogo o menú abierto.
+      if (e.key === "Escape" && (elementoSel || hallazgoSel || ladoSel !== null)) {
+        if (t?.closest?.("[role=dialog],[role=alertdialog],[role=listbox],[role=menu]")) return;
+        setElementoSel(null);
+        setHallazgoSel(null);
+        setLadoSel(null);
+        if (!esAncho) setNivelCajon("cerrado");
+        return;
+      }
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if ((e.key === "Delete" || e.key === "Backspace") && elementoSel) {
         e.preventDefault();
@@ -422,7 +431,7 @@ export default function Inmuebles() {
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [vista, elementoSel, borrarElemento, restaurarVersion]);
+  }, [vista, elementoSel, hallazgoSel, ladoSel, esAncho, setNivelCajon, borrarElemento, restaurarVersion]);
 
   const elegirInmueble = useCallback(
     (id: string) => {
@@ -721,6 +730,23 @@ export default function Inmuebles() {
   useEffect(() => {
     if (hallazgoSel) abrirPestana("hallazgos");
   }, [hallazgoSel, abrirPestana]);
+  // En teléfono, al elegir algo la hoja inferior sube: si lo tapa, el mapa se corre para que siga
+  // a la vista y se pueda volver a tocar (para deseleccionarlo). Al deseleccionar el mapa no se mueve.
+  const altoTapado = useRef(0);
+  altoTapado.current = altoCajonVisible + (enTrabajo ? 72 : 0);
+  useEffect(() => {
+    if (esAncho || (!elementoSel && !hallazgoSel)) return;
+    const t = setTimeout(() => {
+      const inm = datos.inmuebles.find((i) => i.id === selId);
+      const el = inm?.elementos.find((e) => e.id === elementoSel);
+      const h = inm?.hallazgos?.find((x) => x.id === hallazgoSel);
+      const p: LngLat | null = el ? [el.lng, el.lat] : h && h.lng !== undefined && h.lat !== undefined ? [h.lng, h.lat] : null;
+      if (p) mapa.current?.mostrarPunto(p, altoTapado.current);
+    }, 380);
+    return () => clearTimeout(t);
+    // Solo al cambiar lo elegido, no al editarlo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elementoSel, hallazgoSel, esAncho]);
 
   const pestanasExt = SECCIONES_EXTERIOR.map((s) => ({
     ...s,

@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, MapPin, Trash2 } from "lucide-react";
 import { SEVERIDAD_INFO, SEVERIDADES, type Hallazgo, type Inmueble, type Severidad } from "@/lib/plano/inmuebles";
 import { defSimbolo } from "@/lib/plano/simbolos";
 import type { LngLat } from "@/lib/plano/geo";
+import { BotonCerrarFicha } from "./BotonesPanel";
 import { FotosElemento } from "./FotosElemento";
 
 const campo = "w-full rounded-md border border-pn-borde bg-white px-2.5 py-2 text-[14px] text-pn-texto";
@@ -53,7 +54,8 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
           const el = elementoDe(h);
           return (
             <li key={h.id} className={`rounded-md border ${abierto ? "border-pn-alerta" : "border-pn-borde"}`}>
-              <button type="button" onClick={() => setSel(abierto ? null : h.id)} className="flex w-full items-center gap-2 px-2.5 py-2 text-left" aria-expanded={abierto}>
+              <div className="flex items-center pr-1">
+              <button type="button" onClick={() => setSel(abierto ? null : h.id)} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left" aria-expanded={abierto}>
                 <span className="h-2.5 w-2.5 shrink-0 rotate-45" style={{ background: h.severidad ? SEVERIDAD_INFO[h.severidad].color : "#667085" }} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-pn-texto">{h.titulo || "Hallazgo sin título"}</span>
@@ -64,6 +66,8 @@ export function PanelHallazgos({ inm, cambiar, sel, setSel, marcando, setMarcand
                   </span>
                 </span>
               </button>
+              {abierto && <BotonCerrarFicha etiqueta="Cerrar hallazgo" onClick={() => setSel(null)} />}
+              </div>
               {abierto && (
                 <div className="flex flex-col gap-2 border-t border-pn-borde p-2.5">
                   <label>
