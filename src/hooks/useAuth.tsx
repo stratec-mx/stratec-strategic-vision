@@ -21,6 +21,8 @@ interface AuthCtx {
   hasCapability: (cap: Capability) => boolean;
   /** true si la tabla user_capabilities aún no existe (falta correr el script 09). */
   capabilitiesMissing: boolean;
+  /** true si no se pudo verificar el acceso (red lenta, sesión trabada); se ofrece reintentar. */
+  accessFailed: boolean;
   /** Vuelve a leer roles y permisos (p. ej. después de cambiar la matriz de accesos). */
   refreshAccess: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -39,6 +41,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [capabilitiesMissing, setCapabilitiesMissing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [rolesLoaded, setRolesLoaded] = useState(false);
+  const [accessFailed, setAccessFailed] = useState(false);
   const usuarioActual = useRef<string | null>(null);
 
   const loadAccess = useCallback(async (uid: string) => {
@@ -47,6 +50,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Sin rol o con error: sin acceso. La BD decide los permisos; nunca se asume admin.
       const r = error ? [] : (data ?? []).map((x) => x.role as Role);
       if (error) console.warn("[useAuth] No se pudieron cargar los roles:", error.message);
+      setAccessFailed(!!error);
       setRoles(r);
 
       if (r.includes("admin")) {
@@ -80,6 +84,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setCapabilities(effectiveCapabilities(r, rows));
     } catch (err) {
       console.warn("[useAuth] Error inesperado cargando accesos:", err instanceof Error ? err.message : err);
+      setAccessFailed(true);
       setRoles([]);
       setPermissions({});
       setCapabilities(new Set());
@@ -98,7 +103,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const mismoUsuario = usuarioActual.current === s.user.id;
         usuarioActual.current = s.user.id;
         if (!mismoUsuario) setRolesLoaded(false);
-        loadAccess(s.user.id);
+        // Fuera del callback: consultar Supabase dentro de onAuthStateChange bloquea el candado de la
+        // sesión (pasa al renovar un token vencido, típico en el teléfono) y el panel se quedaba en
+        // "Verificando acceso…" para siempre.
+        const uid = s.user.id;
+        setTimeout(() => { void loadAccess(uid); }, 0);
       } else {
         usuarioActual.current = null;
         setRoles([]);
@@ -108,19 +117,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
 
+    // Red de seguridad: si la red o la sesión no responden, no dejar la pantalla en blanco.
+    const limite = setTimeout(() => { setAccessFailed(true); setLoading(false); setRolesLoaded(true); }, 12000);
+
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
         usuarioActual.current = s.user.id;
-        loadAccess(s.user.id).finally(() => setLoading(false));
+        loadAccess(s.user.id).finally(() => { clearTimeout(limite); setLoading(false); });
       } else {
+        clearTimeout(limite);
         setRolesLoaded(true);
         setLoading(false);
       }
+    }).catch((err) => {
+      console.warn("[useAuth] No se pudo leer la sesión:", err instanceof Error ? err.message : err);
+      clearTimeout(limite);
+      setRolesLoaded(true);
+      setLoading(false);
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => { clearTimeout(limite); sub.subscription.unsubscribe(); };
   }, [loadAccess]);
 
   const signOut = async () => { await supabase.auth.signOut(); };
@@ -142,6 +160,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         capabilities,
         hasCapability,
         capabilitiesMissing,
+        accessFailed,
         refreshAccess,
         signOut,
       }}

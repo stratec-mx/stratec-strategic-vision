@@ -4,6 +4,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 type Res = { data: unknown; error: { code?: string; message: string } | null };
 let tables: Record<string, Res> = {};
 let avisarSesion: ((evento: string, sesion: unknown) => void) | null = null;
+let consultas = 0;
+let leerSesion: () => Promise<unknown> = () => Promise.resolve({ data: { session: { user: { id: "u1" } } } });
 const chain = (table: string) => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in"]) q[m] = () => q;
@@ -13,13 +15,13 @@ const chain = (table: string) => {
 };
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: (t: string) => chain(t),
+    from: (t: string) => { consultas++; return chain(t); },
     auth: {
       onAuthStateChange: (cb: (evento: string, sesion: unknown) => void) => {
         avisarSesion = cb;
         return { data: { subscription: { unsubscribe: () => {} } } };
       },
-      getSession: () => Promise.resolve({ data: { session: { user: { id: "u1" } } } }),
+      getSession: () => leerSesion(),
       signOut: vi.fn(),
     },
   },
@@ -41,7 +43,10 @@ const Probe = () => {
 const montar = () => render(<AuthProvider><Probe /></AuthProvider>);
 
 describe("useAuth.hasCapability", () => {
-  beforeEach(() => { tables = { access_rules: { data: [], error: null } }; });
+  beforeEach(() => {
+    tables = { access_rules: { data: [], error: null } };
+    leerSesion = () => Promise.resolve({ data: { session: { user: { id: "u1" } } } });
+  });
 
   it("analista: facultades del rol, y aprobar no aunque tenga una fila vieja", async () => {
     tables.user_roles = { data: [{ role: "analyst" }], error: null };
@@ -98,5 +103,31 @@ describe("useAuth.hasCapability", () => {
     await waitFor(() => expect(screen.getByTestId("prepare")).toBeInTheDocument());
     act(() => avisarSesion?.("SIGNED_IN", { user: { id: "u2" } }));
     expect(screen.getByText("cargando")).toBeInTheDocument();
+  });
+
+  it("no consulta Supabase dentro del aviso de sesión (evita que el panel se trabe al renovar el token)", async () => {
+    tables.user_roles = { data: [{ role: "analyst" }], error: null };
+    montar();
+    await waitFor(() => expect(screen.getByTestId("prepare")).toBeInTheDocument());
+    const antes = consultas;
+    act(() => avisarSesion?.("SIGNED_IN", { user: { id: "u3" } }));
+    expect(consultas).toBe(antes);
+    await waitFor(() => expect(consultas).toBeGreaterThan(antes));
+  });
+});
+
+describe("useAuth: verificación que no responde", () => {
+  it("si la sesión no responde, deja de cargar y marca el acceso como no verificado", async () => {
+    vi.useFakeTimers();
+    leerSesion = () => new Promise(() => {});
+    const Ver = () => {
+      const { loading, accessFailed } = useAuth();
+      return <div>{loading ? "cargando" : `fallo:${String(accessFailed)}`}</div>;
+    };
+    render(<AuthProvider><Ver /></AuthProvider>);
+    expect(screen.getByText("cargando")).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(12000); });
+    expect(screen.getByText("fallo:true")).toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

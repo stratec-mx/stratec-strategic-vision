@@ -210,7 +210,7 @@ const Perfil = () => {
 };
 
 export const AppShell = ({ children }: { children?: ReactNode }) => {
-  const { session, loading, hasAccess, signOut } = useAuth();
+  const { session, loading, hasAccess, accessFailed, signOut } = useAuth();
   const location = useLocation();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [buscar, setBuscar] = useState(false);
@@ -235,6 +235,22 @@ export const AppShell = ({ children }: { children?: ReactNode }) => {
     return <div className="flex min-h-screen items-center justify-center bg-pn-fondo text-sm text-pn-sub">Verificando acceso…</div>;
   }
   if (!session) return <Navigate to="/auth" state={{ from: location }} replace />;
+
+  if (!hasAccess && accessFailed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-pn-fondo p-4">
+        <div className="max-w-md rounded-lg border border-pn-borde bg-white p-8 text-center">
+          <ShieldAlert className="mx-auto mb-4 h-10 w-10 text-pn-oliva" />
+          <div className="mb-2 text-lg font-semibold text-pn-texto">No se pudo verificar el acceso</div>
+          <p className="mb-4 text-sm text-pn-sub">Revisa tu conexión e inténtalo de nuevo. Si sigue igual, cierra sesión y vuelve a entrar.</p>
+          <div className="flex justify-center gap-4">
+            <button onClick={() => window.location.reload()} className="rounded bg-pn-navy px-4 py-2 text-sm text-white">Reintentar</button>
+            <button onClick={signOut} className="text-sm text-pn-sub underline underline-offset-2 hover:text-pn-navy">Cerrar sesión</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!hasAccess) {
     return (
