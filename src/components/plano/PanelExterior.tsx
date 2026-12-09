@@ -75,6 +75,8 @@ interface Props {
   verSituacion: VerSituacion;
   setVerSituacion: (v: VerSituacion) => void;
   crearPersonal: (p: Omit<SimboloPersonal, "id">) => void;
+  editarPersonal?: (id: string, cambios: Partial<Omit<SimboloPersonal, "id">>) => void;
+  personales?: SimboloPersonal[];
   hallazgoSel: string | null;
   setHallazgoSel: (id: string | null) => void;
 }
@@ -480,6 +482,8 @@ export function PanelExterior(p: Props) {
             setHerramienta(herramienta === h ? "navegar" : h);
           }}
           crear={p.crearPersonal}
+          editar={p.editarPersonal}
+          personales={p.personales}
         />
         <button type="button" onClick={() => setHerramienta(herramienta === "ruta" ? "navegar" : "ruta")} className={`${herramienta === "ruta" ? botonPri : botonSec} mt-2 w-full`}>
           <Route className="h-4 w-4" /> Ruta de evacuación

@@ -10,9 +10,11 @@ interface Props {
   onAccion: (a: AccionTrabajo) => void;
   className?: string;
   style?: React.CSSProperties;
+  /** "Mi ubicación" está siguiendo la posición (botón encendido). */
+  ubicacionActiva?: boolean;
 }
 
-export function BarraTrabajo({ herramienta, vertical, onAccion, className = "", style }: Props) {
+export function BarraTrabajo({ herramienta, vertical, onAccion, className = "", style, ubicacionActiva = false }: Props) {
   const activa = accionActiva(herramienta);
   return (
     <div
@@ -23,14 +25,14 @@ export function BarraTrabajo({ herramienta, vertical, onAccion, className = "", 
       className={`flex gap-1 rounded-xl border border-pn-borde bg-white/95 p-1 shadow-lg backdrop-blur ${vertical ? "flex-col" : "flex-row"} ${className}`}
     >
       {ACCIONES_TRABAJO.map(({ id, etiqueta, icono: Icono }) => {
-        const sel = activa === id && id !== "ubicacion";
+        const sel = id === "ubicacion" ? ubicacionActiva : activa === id;
         return (
           <button
             key={id}
             type="button"
             aria-label={etiqueta}
             title={etiqueta}
-            aria-pressed={id === "ubicacion" ? undefined : sel}
+            aria-pressed={sel}
             onClick={() => onAccion(id)}
             className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-pn-navy ${
               sel ? "bg-pn-navy text-white" : "text-pn-texto hover:bg-pn-calido"

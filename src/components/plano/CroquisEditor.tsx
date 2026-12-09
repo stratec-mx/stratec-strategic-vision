@@ -84,11 +84,13 @@ interface PropsEditor {
   origenGeo?: LngLat;
   /** Crear un elemento propio del catálogo. */
   crearPersonal?: (p: Omit<SimboloPersonal, "id">) => void;
+  editarPersonal?: (id: string, cambios: Partial<Omit<SimboloPersonal, "id">>) => void;
+  personales?: SimboloPersonal[];
   /** Marcar un hallazgo ligado a un elemento del croquis. */
   onHallazgo?: (simboloId: string) => void;
 }
 
-export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPersonal, onHallazgo }: PropsEditor) {
+export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPersonal, editarPersonal, personales, onHallazgo }: PropsEditor) {
   const [verLateral, setVerLateral] = usePreferencia("inmuebles.lateral", true);
   const [seccion, setSeccion] = usePreferencia<SeccionCroquis>("croquis.pestana", "niveles");
   const abrirSeccion = useCallback((s: SeccionCroquis) => {
@@ -847,6 +849,8 @@ export function CroquisEditor({ croquis, onChange, predio, origenGeo, crearPerso
                 setCatalogoAbierto(false);
               }}
               crear={crearPersonal ?? (() => undefined)}
+              editar={editarPersonal}
+              personales={personales}
             />
           </div>
         )}

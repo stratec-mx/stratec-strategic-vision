@@ -257,7 +257,19 @@ export default function Inmuebles() {
     () => (filtroProyecto ? datos.inmuebles.filter((i) => i.proyectoId === filtroProyecto || i.id === selId) : datos.inmuebles),
     [datos.inmuebles, filtroProyecto, selId],
   );
-  const gps = useGps(herramienta === "recorrido");
+  // "Mi ubicación": sigue la posición del equipo y la pinta en el mapa (punto azul) mientras esté activa.
+  const [seguirme, setSeguirme] = useState(false);
+  const centrarEnGps = useRef(false);
+  const gpsActivo = herramienta === "recorrido" || seguirme;
+  const gps = useGps(gpsActivo);
+  useEffect(() => {
+    if (!seguirme || !gps.pos || !centrarEnGps.current) return;
+    centrarEnGps.current = false;
+    mapa.current?.volarA([gps.pos.lng, gps.pos.lat], 19);
+  }, [seguirme, gps.pos]);
+  useEffect(() => {
+    if (seguirme && gps.error) setSeguirme(false);
+  }, [seguirme, gps.error]);
   // Ubicación bloqueada: se abre la ayuda con el botón a la configuración del equipo.
   const [ayudaGps, setAyudaGps] = useState(false);
   useEffect(() => {
@@ -505,12 +517,18 @@ export default function Inmuebles() {
       cambiarHerramienta("navegar");
       abrirPestana("elementos");
     } else if (a === "ubicacion") {
-      if (!("geolocation" in navigator)) return setAvisoMapa("Este equipo no da la ubicación.");
-      navigator.geolocation.getCurrentPosition(
-        (pos) => mapa.current?.volarA([pos.coords.longitude, pos.coords.latitude], 19),
-        (e) => (e.code === e.PERMISSION_DENIED ? setAyudaGps(true) : setAvisoMapa("No se pudo obtener tu ubicación. Intenta al aire libre.")),
-        { enableHighAccuracy: true, timeout: 15000 },
-      );
+      if (!("geolocation" in navigator)) return setAvisoMapa("Este equipo o navegador no da la ubicación.");
+      if (seguirme) {
+        setSeguirme(false);
+        return;
+      }
+      setAvisoMapa(null);
+      centrarEnGps.current = true;
+      setSeguirme(true);
+      if (gps.pos) {
+        centrarEnGps.current = false;
+        mapa.current?.volarA([gps.pos.lng, gps.pos.lat], 19);
+      }
     }
   };
   const alClicVacio = () => {
@@ -642,6 +660,12 @@ export default function Inmuebles() {
     registrarPersonalizados(catalogo);
     setDatos((d) => ({ ...d, catalogo }));
     setHerramienta(`simbolo:personal:${nuevo.id}` as HerramientaMapa);
+  };
+  // Cambia un elemento propio: nombre, icono, color o apartado (al arrastrarlo a otro apartado).
+  const editarPersonal = (id: string, cambios: Partial<Omit<SimboloPersonal, "id">>) => {
+    const catalogo = (datos.catalogo ?? []).map((p) => (p.id === id ? { ...p, ...cambios } : p));
+    registrarPersonalizados(catalogo);
+    setDatos((d) => ({ ...d, catalogo }));
   };
 
   // ── Inmuebles ──
@@ -941,7 +965,7 @@ export default function Inmuebles() {
             herramienta={herramienta}
             elementoSel={elementoSel}
             ladoSel={ladoSel}
-            gps={herramienta === "recorrido" ? gps.pos : null}
+            gps={gpsActivo ? gps.pos : null}
             recorrido={herramienta === "medidas" ? verticesMedidas.map(([lng, lat]) => ({ lng, lat, origen: "manual" as const })) : recorrido}
             verSituacion={verSituacion}
             fondo={fondo}
@@ -1008,15 +1032,26 @@ export default function Inmuebles() {
             </div>
           )}
           </div>
+          {/* Mi ubicación: mientras busca la señal */}
+          {seguirme && !gps.pos && herramienta !== "recorrido" && !avisoMapa && (
+            <div role="status" className="absolute left-2 right-2 top-14 z-20 rounded-md bg-pn-navy px-3 py-2 text-[12.5px] text-white shadow sm:right-auto sm:max-w-sm">
+              Buscando tu ubicación… Si el navegador pregunta, toca «Permitir».
+            </div>
+          )}
+          {!seguirme && herramienta !== "recorrido" && gps.error && !gps.denegado && !avisoMapa && (
+            <div role="status" className="absolute left-2 right-2 top-14 z-20 rounded-md bg-pn-navy px-3 py-2 text-[12.5px] text-white shadow sm:right-auto sm:max-w-sm">
+              {gps.error}
+            </div>
+          )}
           {avisoMapa && (
-            <div role="status" className="absolute bottom-20 left-2 right-2 rounded-md bg-pn-navy px-3 py-2 text-[12.5px] text-white shadow sm:right-auto sm:max-w-sm">
+            <div role="status" className={`absolute left-2 right-2 z-20 rounded-md bg-pn-navy px-3 py-2 text-[12.5px] text-white shadow sm:right-auto sm:max-w-sm ${enTrabajo ? "top-14" : "bottom-20"}`}>
               {avisoMapa}
             </div>
           )}
 
           {/* Herramientas del modo de trabajo: columna a la izquierda en computadora */}
           {enTrabajo && esAncho && (
-            <BarraTrabajo herramienta={herramienta} vertical onAccion={alAccion} className="absolute left-2 top-1/2 z-10 -translate-y-1/2" />
+            <BarraTrabajo herramienta={herramienta} vertical ubicacionActiva={seguirme} onAccion={alAccion} className="absolute left-2 top-1/2 z-10 -translate-y-1/2" />
           )}
 
           {/* Teléfono: el punto tocado espera "Confirmar ubicación" */}
@@ -1222,6 +1257,8 @@ export default function Inmuebles() {
               verSituacion={verSituacion}
               setVerSituacion={setVerSituacion}
               crearPersonal={crearPersonal}
+              editarPersonal={editarPersonal}
+              personales={datos.catalogo ?? []}
               hallazgoSel={hallazgoSel}
               setHallazgoSel={setHallazgoSel}
             />
@@ -1261,6 +1298,7 @@ export default function Inmuebles() {
               <BarraTrabajo
                 herramienta={herramienta}
                 vertical={false}
+                ubicacionActiva={seguirme}
                 onAccion={alAccion}
                 className="fixed left-1/2 z-[45] -translate-x-1/2"
                 style={{ bottom: altoCajonVisible + 8 }}
@@ -1298,6 +1336,8 @@ export default function Inmuebles() {
           predio={predio}
           origenGeo={origenPredio(sel)}
           crearPersonal={crearPersonal}
+          editarPersonal={editarPersonal}
+          personales={datos.catalogo ?? []}
           onHallazgo={(simboloId) => {
             const id = nuevoId("h");
             cambiar((i) => ({ ...i, hallazgos: [...(i.hallazgos ?? []), { id, titulo: "", fecha: new Date().toISOString(), elementoId: simboloId, fotos: [], estado: "propuesta" }] }));

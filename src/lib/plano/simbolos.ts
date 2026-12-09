@@ -1,3 +1,5 @@
+import { ICONOS } from "./iconos";
+import { iconoDeGaleria } from "./iconosGaleria";
 import type { FotoRef } from "./fotos";
 import { OPCIONES_PERFIL, RESOLUCIONES, SENSORES } from "./camaraCatalogo";
 
@@ -84,14 +86,23 @@ export interface SimboloPersonal {
   glifo: string;
   color: string;
   sensible: boolean;
+  /** Apartado del catálogo donde aparece (sin valor: "Mis elementos"). */
+  categoria?: Categoria;
+  /** Icono de la galería (sin valor: van las letras). */
+  icono?: string;
 }
 
 /** Suma al catálogo los elementos personalizados (reemplaza los anteriores). */
 export function registrarPersonalizados(lista: SimboloPersonal[]) {
   for (const k of Object.keys(SIMBOLOS)) if (k.startsWith("personal:")) delete SIMBOLOS[k];
+  for (const k of Object.keys(ICONOS)) if (k.startsWith("personal:")) delete ICONOS[k];
   for (const p of lista) {
     const tipo = `personal:${p.id}` as TipoSimbolo;
-    SIMBOLOS[tipo] = { tipo, etiqueta: p.etiqueta, glifo: p.glifo.slice(0, 2).toUpperCase() || "?", color: p.color, categoria: "personalizado", ...(p.sensible ? { sensible: true } : {}) };
+    const categoria = p.categoria && (CATEGORIAS as readonly string[]).includes(p.categoria) ? p.categoria : "personalizado";
+    SIMBOLOS[tipo] = { tipo, etiqueta: p.etiqueta, glifo: p.glifo.slice(0, 2).toUpperCase() || "?", color: p.color, categoria, ...(p.sensible ? { sensible: true } : {}) };
+    // Con icono de la galería, se dibuja igual que los del catálogo en el mapa, el croquis y el PDF.
+    const icono = iconoDeGaleria(p.icono);
+    if (icono) ICONOS[tipo] = icono.d;
   }
 }
 

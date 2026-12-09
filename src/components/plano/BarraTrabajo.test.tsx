@@ -24,4 +24,10 @@ describe("BarraTrabajo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mi ubicación" }));
     expect(onAccion.mock.calls.map((c) => c[0])).toEqual(["contorno", "ubicacion"]);
   });
+  it("Mi ubicación se ve encendida mientras sigue la posición", () => {
+    const { rerender } = render(<BarraTrabajo herramienta="navegar" vertical={false} onAccion={() => {}} />);
+    expect(screen.getByRole("button", { name: "Mi ubicación" }).getAttribute("aria-pressed")).toBe("false");
+    rerender(<BarraTrabajo herramienta="navegar" vertical={false} ubicacionActiva onAccion={() => {}} />);
+    expect(screen.getByRole("button", { name: "Mi ubicación" }).getAttribute("aria-pressed")).toBe("true");
+  });
 });
